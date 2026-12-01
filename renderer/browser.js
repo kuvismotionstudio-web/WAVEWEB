@@ -1477,7 +1477,7 @@ function createTab(url = null, incognito = false) {
 }
 
 function defaultFavicon() {
-  return `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='9' fill='%23444'/></svg>`;
+  return `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8fa3' stroke-width='1.8' stroke-linecap='round'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18'/></svg>`;
 }
 
 function setWebviewPartition(wv, tab) {
@@ -3402,7 +3402,7 @@ function filterCommands(q) {
       html += `<div class="cmd-category">${esc(cmd.cat)}</div>`;
     }
     html += `<div class="cmd-item${i === 0 ? ' selected' : ''}" data-idx="${i}">
-      <div class="cmd-item-icon">${cmd.icon}</div>
+      <div class="cmd-item-icon">${wwIconHtml(cmd.icon)}</div>
       <div class="cmd-item-info">
         <div class="cmd-item-name">${esc(cmd.name)}</div>
         <div class="cmd-item-desc">${esc(cmd.desc)}</div>
@@ -4238,7 +4238,8 @@ function findInPage(forward = true) {
   if (!tab?.webview || !findInput.value) return;
   tab.webview.findInPage(findInput.value, { forward, matchCase: false });
   tab.webview.addEventListener('found-in-page', e => {
-    findCount.textContent = e.result?.matches ? `${e.result.activeMatchOrdinal}/${e.result.matches}` : t('common.noResults');
+    findCount.textContent = e.result?.matches ? `${e.result.activeMatchOrdinal} ${LANG === 'en' ? 'of' : 'z'} ${e.result.matches}` : t('common.noResults');
+    findBar.classList.toggle('no-match', !e.result?.matches);
   }, { once: true });
 }
 
@@ -4365,10 +4366,10 @@ $('tab-search-overlay').addEventListener('mousedown', e => {
 function showToast(msg, duration = 2500) {
   const container = $('downloads-toast-container');
   const t = document.createElement('div');
-  t.className = 'dl-toast';
-  t.style.padding = '10px 16px';
-  t.style.fontSize = '13px';
-  t.innerHTML = `<div style="display:flex;align-items:center;gap:8px;">${esc(msg)}</div>`;
+  t.className = 'dl-toast ww-toast';
+  const parts = wwToastParts(msg);
+  t.style.setProperty('--toast-ms', duration + 'ms');
+  t.innerHTML = `<span class="ww-toast-icon">${parts.icon}</span><span class="ww-toast-text">${esc(parts.text)}</span><span class="ww-toast-bar"></span>`;
   container.appendChild(t);
   setTimeout(() => closeToast(t), duration);
 }
@@ -4735,8 +4736,13 @@ function createContextMenu(items, x, y, opts = {}) {
     if (item.icon) {
       const icon = document.createElement('span');
       icon.className = 'ctx-icon';
-      icon.textContent = item.icon;
+      wwSetIcon(icon, item.icon);
       btn.appendChild(icon);
+    } else if (!item.dot && !item.active) {
+      // Keeps the labels of icon-less items in line with the others
+      const spacer = document.createElement('span');
+      spacer.className = 'ctx-icon';
+      btn.appendChild(spacer);
     }
 
     const mid = document.createElement('span');
@@ -4767,8 +4773,8 @@ function createContextMenu(items, x, y, opts = {}) {
     }
     if (item.active && !item.dot) {
       const check = document.createElement('span');
-      check.className = 'ctx-icon';
-      check.textContent = '✓';
+      check.className = 'ctx-icon ctx-check';
+      wwSetIcon(check, '✓');
       btn.insertBefore(check, mid);
     }
 

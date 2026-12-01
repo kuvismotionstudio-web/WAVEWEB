@@ -1,0 +1,269 @@
+/* ============================================================
+   WAVEWEB — style pass: context menus, command palette, find bar,
+   toasts, tab loading / muted indicators.
+   Loaded last, so these rules refine the ones in style.css.
+   ============================================================ */
+
+.ww-ic { display: block; flex: none; }
+
+/* ============================================================
+   CONTEXT MENUS
+   ============================================================ */
+.ctx-menu,
+.ctx-submenu {
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid rgba(var(--ink-rgb), 0.10);
+  background: var(--glass-bg);
+  backdrop-filter: blur(30px) saturate(1.4);
+  -webkit-backdrop-filter: blur(30px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(var(--accent-rgb), 0.10),
+    0 0 34px rgba(var(--accent-rgb), 0.16),
+    0 18px 50px rgba(0, 0, 0, calc(0.55 * var(--shadow-k)));
+}
+.ctx-item {
+  gap: 11px;
+  min-height: 32px;
+  padding: 5px 10px 5px 7px;
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+.ctx-icon {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--text-2);
+  opacity: 1;
+  font-size: 12px;
+  transition: color var(--anim-fast), background var(--anim-fast), box-shadow var(--anim-fast);
+}
+.ctx-icon .ww-ic { width: 15px; height: 15px; }
+.ctx-item:hover,
+.ctx-item.active-kb,
+.ctx-item:focus-visible {
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.05));
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.22);
+  color: var(--text-1);
+  outline: none;
+}
+.ctx-item:hover .ctx-icon,
+.ctx-item.active-kb .ctx-icon,
+.ctx-item:focus-visible .ctx-icon {
+  transform: none;
+  color: var(--accent-hi);
+  background: rgba(var(--accent-rgb), 0.16);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.35);
+}
+.ctx-icon:empty { background: none !important; box-shadow: none !important; }
+.ctx-check { color: var(--accent-hi); }
+.ctx-item.disabled { opacity: 0.4; }
+.ctx-item.disabled:hover { background: none; box-shadow: none; }
+.ctx-item.disabled:hover .ctx-icon { color: var(--text-2); background: none; box-shadow: none; }
+.ctx-separator {
+  height: 1px;
+  margin: 5px 10px;
+  background: linear-gradient(90deg, transparent, rgba(var(--ink-rgb), 0.12), transparent);
+}
+
+/* ============================================================
+   COMMAND PALETTE
+   ============================================================ */
+.cmd-item { border-radius: 12px; }
+.cmd-item-icon {
+  display: grid;
+  place-items: center;
+  color: var(--accent-hi);
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.18);
+  font-size: 14px;
+  transition: box-shadow var(--anim-fast), background var(--anim-fast);
+}
+.cmd-item-icon .ww-ic { width: 17px; height: 17px; }
+.cmd-item.selected .cmd-item-icon,
+.cmd-item:hover .cmd-item-icon {
+  background: rgba(var(--accent-rgb), 0.22);
+  box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.45);
+}
+#cmd-input { outline: none; border: none; box-shadow: none; }
+
+/* ============================================================
+   FIND IN PAGE — floating pill
+   ============================================================ */
+#find-bar {
+  position: fixed;
+  z-index: 60;
+  top: calc(var(--tb-h) + var(--tab-h) + var(--nav-h) + 12px);
+  right: 26px;
+  width: auto;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px 0 14px;
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 999px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(28px) saturate(1.4);
+  -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  box-shadow:
+    0 0 28px rgba(var(--accent-rgb), 0.24),
+    0 14px 36px rgba(0, 0, 0, calc(0.5 * var(--shadow-k)));
+  animation: wwFindIn var(--anim-med) both;
+}
+@keyframes wwFindIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+#find-bar.hidden { display: none; }
+body.vertical-tabs #find-bar { top: calc(var(--tb-h) + var(--nav-h) + 12px); }
+#bookmarks-bar:not(.hidden) ~ #find-bar { top: calc(var(--tb-h) + var(--tab-h) + var(--nav-h) + 46px); }
+body:has(.side-panel.open) #find-bar { right: calc(var(--panel-w) + 34px); }
+/* Magnifier in front of the field */
+#find-bar::before {
+  content: '';
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-right: 5px;
+  background: var(--accent-hi);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#find-input {
+  width: 210px;
+  height: 30px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-1);
+  font-size: 13px;
+  outline: none;
+}
+#find-input:focus { border: none; box-shadow: none; }
+#find-count {
+  min-width: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent-hi);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#find-count:empty { display: none; }
+#find-bar.no-match { border-color: rgba(255, 90, 90, 0.5); }
+#find-bar.no-match #find-count { background: rgba(255, 90, 90, 0.14); color: #ff8a8a; }
+#find-bar button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-2);
+}
+#find-bar button:hover {
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--text-1);
+  transform: none;
+}
+#find-bar button .ww-ic { width: 14px; height: 14px; }
+#find-prev .ww-ic,
+#find-next .ww-ic { transform: rotate(90deg); }
+
+/* ============================================================
+   TOASTS
+   ============================================================ */
+.dl-toast.ww-toast {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  max-width: 420px;
+  margin-left: auto;
+  padding: 9px 18px 9px 9px;
+  border: 1px solid rgba(var(--accent-rgb), 0.32);
+  border-radius: 999px;
+  background: var(--glass-bg);
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-1);
+  box-shadow:
+    0 0 26px rgba(var(--accent-rgb), 0.22),
+    0 14px 40px rgba(0, 0, 0, calc(0.55 * var(--shadow-k)));
+}
+.ww-toast-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff;
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.55);
+}
+.ww-toast-icon .ww-ic { width: 15px; height: 15px; stroke-width: 2.2; }
+.ww-toast-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Time left: a hairline that drains along the bottom edge */
+.ww-toast-bar {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.8);
+  transform-origin: left;
+  animation: wwToastBar var(--toast-ms, 2500ms) linear forwards;
+}
+@keyframes wwToastBar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* ============================================================
+   TABS — loading ring, muted icon
+   ============================================================ */
+/* The favicon turns into a spinning ring while the page loads: its picture
+   is pushed out of the box and only the border is left. */
+.tab.loading .tab-favicon {
+  box-sizing: border-box;
+  border: 2px solid rgba(var(--accent-rgb), 0.22);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  object-fit: none;
+  object-position: -40px -40px;
+  filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), 0.6));
+  animation: spin 0.7s linear infinite;
+}
+.tab-muted {
+  font-size: 0;
+  width: 14px;
+  height: 14px;
+  background: var(--text-3);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6h4l5 4V5L8 9z'/%3E%3Cpath d='M17 9.5l4 5M21 9.5l-4 5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6h4l5 4V5L8 9z'/%3E%3Cpath d='M17 9.5l4 5M21 9.5l-4 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.tab.active .tab-muted { background: var(--text-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  #find-bar, .ww-toast-bar { animation: none; }
+  .ww-toast-bar { display: none; }
+}
