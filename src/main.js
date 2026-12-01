@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, session, dialog, shell, Notification, webContents, clipboard, net } = require('electron');
+const { app, BrowserWindow, ipcMain, session, dialog, shell, Notification, webContents, clipboard, net, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -616,6 +616,9 @@ ipcMain.on('download-cancel', (e, id) => {
 });
 
 app.whenReady().then(() => {
+  // Drop Electron's default menu: its hidden accelerators (Ctrl+R, Ctrl+Shift+R,
+  // Ctrl+W) act on the whole app window instead of the active tab.
+  Menu.setApplicationMenu(null);
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -1050,6 +1053,16 @@ ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
 
 function configureWebview(wc) {
   const incognito = !wc.session.isPersistent();
+  // Keys pressed while a page has focus never reach the browser UI's keydown
+  // handlers, so reload the page here.
+  wc.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.alt) return;
+    const ctrl = input.control || input.meta;
+    const isReload = (ctrl && !input.shift && input.key.toLowerCase() === 'r') || (!ctrl && input.key === 'F5');
+    if (!isReload) return;
+    event.preventDefault();
+    wc.reload();
+  });
   wc.setWindowOpenHandler(({ url }) => {
     // OAuth / social login popups must open as real windows (not tabs),
     // because the parent page expects the token back via window.opener.
