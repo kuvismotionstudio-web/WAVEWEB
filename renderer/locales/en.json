@@ -257,7 +257,14 @@
     "greetMorning": "Good morning",
     "greetAfternoon": "Good afternoon",
     "greetEvening": "Good evening",
-    "greetNight": "Good night"
+    "greetNight": "Good night",
+    "weatherError": "Could not load the weather",
+    "weatherNoCity": "No such city found",
+    "weatherNoPlace": "Click 🌍 and enter a city",
+    "greetSubMorning": "Time to start the day",
+    "greetSubAfternoon": "How is your day going?",
+    "greetSubEvening": "Time to slow down a little",
+    "greetSubNight": "A little more, then sleep"
   },
   "panel": {
     "downloads": "Downloads",
@@ -311,7 +318,8 @@
   "splash": {
     "init": "Initializing engine…",
     "core": "Loading AI core…",
-    "almost": "Almost ready…"
+    "almost": "Almost ready…",
+    "tag": "Fast · Private · Yours"
   },
   "search": {
     "urlPlaceholder": "Search or enter URL...",
@@ -545,14 +553,33 @@
     "fGestures": "Gesture-based tab management",
     "fDark": "Configurable dark theme",
     "waveAi": "Wave AI",
-    "loadNow": "⚡ Load AI now",
+    "loadNow": "Load AI now",
     "skip": "Skip",
     "poweredBy": "Powered by Transformers.js — runs locally, offline after first download",
     "accentTitle": "Choose your accent color",
     "accentSub": "Pick a color that matches your style.",
     "done": "Done!",
     "back": "Back",
-    "next": "Next"
+    "next": "Next",
+    "fSpaces": "Workspaces and Wave Dock with apps",
+    "fThemes": "Themes and your own accent colour",
+    "lookTitle": "Choose your look",
+    "lookSub": "Theme and colour change right away — you can always come back to them in settings.",
+    "importTitle": "Bring your things",
+    "importSub": "Take bookmarks and history from Chrome, Edge or Brave. It takes a few seconds.",
+    "importBtn": "Import from another browser",
+    "importHint": "You can also do it later: Settings → General → Import.",
+    "aiSub": "The assistant runs on your computer — no account and no API key. The model (about 2.3 GB) downloads once.",
+    "aiLoad": "Download the model now",
+    "aiLoading": "Downloading in the background…",
+    "doneSub": "WAVEWEB is ready. A few shortcuts to start with:",
+    "kNewTab": "New tab",
+    "kAddress": "Address bar",
+    "kPalette": "Command palette",
+    "kAi": "Wave AI",
+    "kSwitch": "Next tab",
+    "kAll": "All shortcuts",
+    "start": "Let's go"
   },
   "updater": {
     "checking": "Checking for updates…",
@@ -561,17 +588,22 @@
     "availableSub": "Automatic download & install",
     "restartNow": "Restart now",
     "later": "Later",
-    "background": "Background",
+    "background": "Download in the background",
     "readyTitle": "Update ready",
     "readySub": "v{v} downloaded — restart to install",
-    "readyBody": "The new version will be applied after restart. You can keep browsing.",
+    "readyBody": "The new version installs after a restart. You can keep browsing.",
     "failTitle": "Update failed",
     "failSub": "Something went wrong while downloading",
     "retry": "Retry",
     "checkConn": "Check your connection and try again.",
     "pillDownloaded": "Update v{v} ready — click to restart",
     "pillFailed": "Update failed — click for details",
-    "pillAvailable": "Update to v{v} — {pct}%"
+    "pillAvailable": "Update to v{v} — {pct}%",
+    "kicker": "Update",
+    "whatsNew": "What's new",
+    "downloadingTitle": "Downloading the new version",
+    "starting": "Starting the download…",
+    "of": "of"
   },
   "qr": {
     "copyLink": "Copy link"
@@ -688,7 +720,9 @@
     "remove": "Remove from Dock",
     "hide": "Hide Wave Dock",
     "invalidUrl": "Invalid address",
-    "exists": "This site is already in the Dock"
+    "exists": "This site is already in the Dock",
+    "running": "Running in the background",
+    "playing": "Playing sound"
   },
   "media": {
     "goto": "Go to the sound source",
@@ -760,5 +794,21 @@
       "Imported {n} password",
       "Imported {n} passwords"
     ]
+  },
+  "weather": {
+    "clear": "Clear",
+    "mostlyClear": "Mostly clear",
+    "partlyCloudy": "Partly cloudy",
+    "overcast": "Overcast",
+    "fog": "Fog",
+    "drizzle": "Drizzle",
+    "rain": "Rain",
+    "heavyRain": "Heavy rain",
+    "freezingRain": "Freezing rain",
+    "snow": "Snow",
+    "heavySnow": "Heavy snow",
+    "showers": "Showers",
+    "storm": "Thunderstorm",
+    "unknown": ""
   }
 }

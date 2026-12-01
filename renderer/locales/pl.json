@@ -261,7 +261,14 @@
     "greetMorning": "Dzień dobry",
     "greetAfternoon": "Miłego popołudnia",
     "greetEvening": "Dobry wieczór",
-    "greetNight": "Dobrej nocy"
+    "greetNight": "Dobrej nocy",
+    "weatherError": "Nie udało się pobrać pogody",
+    "weatherNoCity": "Nie znaleziono takiego miasta",
+    "weatherNoPlace": "Kliknij 🌍 i wpisz miasto",
+    "greetSubMorning": "Czas zacząć dzień",
+    "greetSubAfternoon": "Jak mija Ci dzień?",
+    "greetSubEvening": "Pora trochę zwolnić",
+    "greetSubNight": "Jeszcze chwila i spać"
   },
   "panel": {
     "downloads": "Pobieranie",
@@ -315,7 +322,8 @@
   "splash": {
     "init": "Inicjalizacja silnika…",
     "core": "Ładowanie rdzenia AI…",
-    "almost": "Prawie gotowe…"
+    "almost": "Prawie gotowe…",
+    "tag": "Szybka · Prywatna · Twoja"
   },
   "search": {
     "urlPlaceholder": "Szukaj lub wpisz adres URL...",
@@ -550,14 +558,33 @@
     "fGestures": "Zarządzanie kartami gestami",
     "fDark": "Konfigurowalny ciemny motyw",
     "waveAi": "Wave AI",
-    "loadNow": "⚡ Wczytaj AI teraz",
+    "loadNow": "Wczytaj AI teraz",
     "skip": "Pomiń",
     "poweredBy": "Powered by Transformers.js — działa lokalnie, offline po pierwszym pobraniu",
     "accentTitle": "Wybierz swój kolor akcentu",
     "accentSub": "Wybierz kolor, który pasuje do Twojego stylu.",
     "done": "Gotowe!",
     "back": "Wstecz",
-    "next": "Dalej"
+    "next": "Dalej",
+    "fSpaces": "Przestrzenie i Wave Dock z aplikacjami",
+    "fThemes": "Motywy i własny kolor akcentu",
+    "lookTitle": "Wybierz swój wygląd",
+    "lookSub": "Motyw i kolor zmieniają się od razu — zawsze możesz do nich wrócić w ustawieniach.",
+    "importTitle": "Przenieś swoje rzeczy",
+    "importSub": "Zabierz zakładki i historię z Chrome, Edge albo Brave. Trwa to kilka sekund.",
+    "importBtn": "Importuj z innej przeglądarki",
+    "importHint": "Możesz to też zrobić później: Ustawienia → Ogólne → Import.",
+    "aiSub": "Asystent działa na Twoim komputerze — bez konta i bez klucza API. Model (ok. 2,3 GB) pobiera się raz.",
+    "aiLoad": "Pobierz model teraz",
+    "aiLoading": "Pobieranie w tle…",
+    "doneSub": "WAVEWEB jest gotowy. Kilka skrótów na dobry początek:",
+    "kNewTab": "Nowa karta",
+    "kAddress": "Pasek adresu",
+    "kPalette": "Paleta poleceń",
+    "kAi": "Wave AI",
+    "kSwitch": "Następna karta",
+    "kAll": "Wszystkie skróty",
+    "start": "Zaczynamy"
   },
   "updater": {
     "checking": "Sprawdzanie aktualizacji…",
@@ -566,17 +593,22 @@
     "availableSub": "Pobieranie i instalacja automatyczna",
     "restartNow": "Uruchom ponownie teraz",
     "later": "Później",
-    "background": "W tle",
+    "background": "Pobieraj w tle",
     "readyTitle": "Aktualizacja gotowa",
     "readySub": "v{v} pobrano — zrestartuj, aby zainstalować",
-    "readyBody": "Nowa wersja zostanie zastosowana po restarcie. Możesz dalej przeglądać.",
+    "readyBody": "Nowa wersja zainstaluje się po ponownym uruchomieniu. Możesz dalej przeglądać.",
     "failTitle": "Aktualizacja nie powiodła się",
     "failSub": "Coś poszło nie tak podczas pobierania",
     "retry": "Ponów",
     "checkConn": "Sprawdź połączenie i spróbuj ponownie.",
     "pillDownloaded": "Aktualizacja v{v} gotowa — kliknij, aby zrestartować",
     "pillFailed": "Aktualizacja nie powiodła się — kliknij, aby zobaczyć szczegóły",
-    "pillAvailable": "Aktualizacja do v{v} — {pct}%"
+    "pillAvailable": "Aktualizacja do v{v} — {pct}%",
+    "kicker": "Aktualizacja",
+    "whatsNew": "Co nowego",
+    "downloadingTitle": "Pobieranie nowej wersji",
+    "starting": "Rozpoczynanie pobierania…",
+    "of": "z"
   },
   "qr": {
     "copyLink": "Kopiuj link"
@@ -693,7 +725,9 @@
     "remove": "Usuń z Docka",
     "hide": "Ukryj Wave Dock",
     "invalidUrl": "Nieprawidłowy adres",
-    "exists": "Ta strona jest już w Docku"
+    "exists": "Ta strona jest już w Docku",
+    "running": "Działa w tle",
+    "playing": "Odtwarza dźwięk"
   },
   "media": {
     "goto": "Przejdź do źródła dźwięku",
@@ -767,5 +801,21 @@
       "Zaimportowano {n} hasła",
       "Zaimportowano {n} haseł"
     ]
+  },
+  "weather": {
+    "clear": "Bezchmurnie",
+    "mostlyClear": "Przeważnie słonecznie",
+    "partlyCloudy": "Częściowe zachmurzenie",
+    "overcast": "Pochmurno",
+    "fog": "Mgła",
+    "drizzle": "Mżawka",
+    "rain": "Deszcz",
+    "heavyRain": "Ulewa",
+    "freezingRain": "Marznący deszcz",
+    "snow": "Śnieg",
+    "heavySnow": "Intensywny śnieg",
+    "showers": "Przelotne opady",
+    "storm": "Burza",
+    "unknown": ""
   }
 }

@@ -509,3 +509,228 @@ body.vertical-tabs.dock-on #content-area { margin-left: 0; }
   .ww-eq i, .dock-app.playing::after, #dock-panel.loading #dock-head::after { animation: none; }
   #dock-panel, #dock-picker, #media-pill { animation: none; }
 }
+
+/* ============================================================
+   WAVE DOCK — second pass on the look
+   Bare icons that grow under the pointer, an edge indicator for
+   the open and the running apps, and a label next to the icon.
+   ============================================================ */
+#wave-dock {
+  width: 62px;
+  margin: 10px 0 10px 10px;
+  padding: 12px 0 10px;
+  gap: 4px;
+  border-radius: 24px;
+  overflow: visible;
+  background:
+    linear-gradient(180deg, rgba(var(--accent-rgb), 0.10), transparent 34%),
+    linear-gradient(180deg, rgba(var(--ink-rgb), 0.06), rgba(var(--ink-rgb), 0.015)),
+    var(--glass-bg);
+  border: 1px solid rgba(var(--ink-rgb), 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(var(--ink-rgb), 0.10),
+    0 0 0 1px rgba(var(--accent-rgb), 0.10),
+    0 0 36px rgba(var(--accent-rgb), 0.18),
+    0 16px 40px rgba(0, 0, 0, calc(0.45 * var(--shadow-k)));
+}
+#dock-apps {
+  gap: 4px;
+  padding: 2px 0;
+  overflow: visible;
+}
+/* Scrolls only when there are more apps than fit */
+#wave-dock.scrolls #dock-apps { overflow-y: auto; }
+
+.dock-app {
+  width: 46px;
+  height: 46px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background: transparent;
+  transform-origin: left center;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1.2, 0.36, 1),
+    background var(--anim-fast), border-color var(--anim-fast), box-shadow var(--anim-fast);
+  /* backwards only: a held end state would pin the transform and cancel the hover growth */
+  animation: dockAppIn 0.5s cubic-bezier(0.22, 1.14, 0.45, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+@keyframes dockAppIn {
+  from { opacity: 0; transform: translateX(-14px) scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+.dock-app img {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, calc(0.45 * var(--shadow-k))));
+  transition: filter var(--anim-fast);
+}
+.dock-app .dock-letter {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff;
+  font-size: 15px;
+}
+/* The icon under the pointer grows, its neighbours follow a little */
+.dock-app:hover {
+  transform: scale(1.22) translateX(2px);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  z-index: 2;
+}
+.dock-app:hover img { filter: drop-shadow(0 0 14px rgba(var(--accent-rgb), 0.65)) drop-shadow(0 6px 10px rgba(0, 0, 0, calc(0.5 * var(--shadow-k)))); }
+.dock-app:hover + .dock-app,
+.dock-app:has(+ .dock-app:hover) { transform: scale(1.09) translateX(1px); }
+.dock-app:active { transform: scale(1.06); }
+
+.dock-app.active,
+.dock-app.active:hover {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.26), rgba(var(--accent-rgb), 0.08));
+  border-color: rgba(var(--accent-rgb), 0.55);
+  box-shadow: 0 0 22px rgba(var(--accent-rgb), 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+/* Edge indicator: a dot for a running app, a bar for the open one */
+.dock-app::before,
+.dock-app.active::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: height 0.25s cubic-bezier(0.22, 1.2, 0.36, 1), margin-top 0.25s cubic-bezier(0.22, 1.2, 0.36, 1), opacity 0.2s, transform 0.2s;
+}
+.dock-app.loaded::before { opacity: 1; transform: none; }
+.dock-app.active::before { opacity: 1; transform: none; height: 22px; margin-top: -11px; }
+/* The old corner dot is replaced by the edge indicator; sound keeps a badge */
+.dock-app.loaded::after { content: none; }
+.dock-app.playing::after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--bg-1);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.9);
+  animation: dockPulse 1s ease-in-out infinite;
+}
+
+/* The add button sits under a hairline divider */
+#dock-add {
+  width: 36px;
+  height: 36px;
+  margin-top: 12px;
+  border: 1px solid rgba(var(--ink-rgb), 0.12);
+  border-radius: 50%;
+  background: rgba(var(--ink-rgb), 0.05);
+  color: var(--text-2);
+  overflow: visible;
+}
+#dock-add::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  width: 24px;
+  height: 1px;
+  margin-left: -12px;
+  background: linear-gradient(90deg, transparent, rgba(var(--ink-rgb), 0.22), transparent);
+}
+#dock-add svg { transition: transform 0.3s cubic-bezier(0.22, 1.2, 0.36, 1); }
+#dock-add:hover {
+  transform: none;
+  background: rgba(var(--accent-rgb), 0.18);
+  border-color: rgba(var(--accent-rgb), 0.55);
+  color: var(--accent-hi);
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.4);
+}
+#dock-add:hover svg { transform: rotate(90deg); }
+
+/* ----- Label next to the hovered icon ----- */
+#dock-tip {
+  position: fixed;
+  z-index: 9200;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 11px;
+  background: var(--bg-2);
+  box-shadow: 0 0 22px rgba(var(--accent-rgb), 0.25), 0 10px 26px rgba(0, 0, 0, calc(0.5 * var(--shadow-k)));
+  color: var(--text-1);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+  animation: dockTipIn 0.16s ease both;
+}
+#dock-tip small { font-size: 10.5px; font-weight: 500; color: var(--accent-hi); }
+#dock-tip::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  transform: rotate(45deg);
+  background: var(--bg-2);
+  border-left: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-bottom: 1px solid rgba(var(--accent-rgb), 0.35);
+}
+@keyframes dockTipIn {
+  from { opacity: 0; transform: translate(-6px, -50%); }
+  to { opacity: 1; transform: translate(0, -50%); }
+}
+
+/* ----- App panel ----- */
+#dock-panel {
+  margin: 10px 0 10px 10px;
+  border-radius: 22px;
+}
+#dock-head {
+  height: 50px;
+  gap: 5px;
+  padding: 0 9px 0 11px;
+  background:
+    radial-gradient(120% 180% at 0% 0%, rgba(var(--accent-rgb), 0.20), transparent 60%),
+    linear-gradient(180deg, rgba(var(--ink-rgb), 0.05), transparent);
+}
+#dock-head-icon {
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  margin-right: 7px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: rgba(var(--ink-rgb), 0.07);
+  border: 1px solid rgba(var(--ink-rgb), 0.10);
+  box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.25);
+}
+#dock-head-title { font-size: 13.5px; letter-spacing: 0.01em; }
+.dock-hbtn { width: 30px; height: 30px; border-radius: 10px; }
+#dock-resize { top: 50px; }
+
+body.vertical-tabs.dock-on #wave-dock { margin-left: 230px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-app { animation: none; transition: none; }
+  #dock-tip { animation: none; }
+}

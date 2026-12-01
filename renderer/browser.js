@@ -950,6 +950,13 @@ $('setting-bg-effect')?.addEventListener('change', (e) => {
 
 // ===== CLOCK =====
 let _quoteTimer = null;
+const GREET_ICONS = {
+  Morning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 17a5.500 5.500 0 0 1 11 0"/><path d="M3 17h18M5 20.500h14M12 4v3.500M4.600 9.200l2.300 2.300M19.400 9.200l-2.300 2.300"/><path d="M9.500 6.500L12 4l2.500 2.500"/></svg>',
+  Afternoon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.300"/><path d="M12 2.800v2.400M12 18.800v2.400M2.800 12h2.400M18.800 12h2.400M5.500 5.500l1.700 1.700M16.800 16.800l1.700 1.700M18.500 5.500l-1.700 1.700M7.200 16.800l-1.700 1.700"/></svg>',
+  Evening: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M6.500 17a5.500 5.500 0 0 1 11 0"/><path d="M3 17h18M5 20.500h14M12 3.500V7M4.600 9.200l2.300 2.300M19.400 9.200l-2.300 2.300"/><path d="M9.500 4.500L12 7l2.500-2.500"/></svg>',
+  Night: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 14.800A7.800 7.800 0 0 1 9.200 4.500a7.800 7.800 0 1 0 10.300 10.300z"/><path d="M16.500 4.200l.600 1.700 1.700.600-1.700.600-.600 1.700-.600-1.700-1.700-.600 1.700-.600z"/></svg>',
+};
+
 function updateClock() {
   const now = new Date();
   const h = now.getHours().toString().padStart(2, '0');
@@ -963,11 +970,17 @@ function updateClock() {
   const greetEl = $('newtab-greet');
   if (greetEl) {
     const hour = now.getHours();
-    const greet = hour >= 5 && hour < 12 ? t('startpage.greetMorning')
-      : hour >= 12 && hour < 18 ? t('startpage.greetAfternoon')
-      : hour >= 18 && hour < 23 ? t('startpage.greetEvening')
-      : t('startpage.greetNight');
-    greetEl.innerHTML = `${greet}<span class="greet-wave">👋</span>`;
+    const part = hour >= 5 && hour < 12 ? 'Morning' : hour >= 12 && hour < 18 ? 'Afternoon' : hour >= 18 && hour < 23 ? 'Evening' : 'Night';
+    // Rebuilt only when the time of day (or the language) changes: this runs
+    // every second and would otherwise restart the entrance animation.
+    const stamp = part + ':' + LANG + ':' + (DICT ? 1 : 0);
+    if (greetEl.dataset.stamp !== stamp) {
+      greetEl.dataset.stamp = stamp;
+      greetEl.dataset.part = part.toLowerCase();
+      const letters = [...t('startpage.greet' + part)].map((ch, i) =>
+        ch === ' ' ? ' ' : `<span style="--i:${i}">${esc(ch)}</span>`).join('');
+      greetEl.innerHTML = `<span class="greet-icon">${GREET_ICONS[part]}</span><span class="greet-body"><span class="greet-text">${letters}</span><span class="greet-sub">${esc(t('startpage.greetSub' + part))}</span></span>`;
+    }
   }
 }
 updateClock();
@@ -3553,37 +3566,70 @@ function updateTabGroups() {
 }
 
 // ===== WEATHER WIDGET =====
+// Weather comes from Open-Meteo (no key needed). A chosen city is looked up
+// by name; without one the location is estimated from the network address.
+const WEATHER_CODES = {
+  0: 'clear', 1: 'mostlyClear', 2: 'partlyCloudy', 3: 'overcast', 45: 'fog', 48: 'fog',
+  51: 'drizzle', 53: 'drizzle', 55: 'drizzle', 56: 'drizzle', 57: 'drizzle',
+  61: 'rain', 63: 'rain', 65: 'heavyRain', 66: 'freezingRain', 67: 'freezingRain',
+  71: 'snow', 73: 'snow', 75: 'heavySnow', 77: 'snow', 80: 'showers', 81: 'showers', 82: 'heavyRain',
+  85: 'snow', 86: 'heavySnow', 95: 'storm', 96: 'storm', 99: 'storm',
+};
+let _weatherPlace = null; // { key, lat, lon, name }
+
+async function weatherJson(url) {
+  const resp = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  return resp.json();
+}
+
+async function weatherPlace(city) {
+  const key = city.toLowerCase();
+  if (_weatherPlace && _weatherPlace.key === key) return _weatherPlace;
+  let place = null;
+  if (city) {
+    const data = await weatherJson('https://geocoding-api.open-meteo.com/v1/search?count=1&language=' + (LANG === 'en' ? 'en' : 'pl') + '&name=' + encodeURIComponent(city));
+    const hit = data.results && data.results[0];
+    if (hit) place = { lat: hit.latitude, lon: hit.longitude, name: [hit.name, hit.admin1].filter(Boolean).join(', ') };
+  } else {
+    const data = await weatherJson('https://ipwho.is/?fields=success,city,region,latitude,longitude');
+    if (data.success) place = { lat: data.latitude, lon: data.longitude, name: [data.city, data.region].filter(Boolean).join(', ') };
+  }
+  if (place) _weatherPlace = { key, ...place };
+  return place;
+}
+
 async function loadWeatherWidget() {
+  const w = document.querySelector('#newtop-widgets .widget-weather');
+  if (!w) return;
+  const sub = w.querySelector('.widget-sub');
+  const fail = key => {
+    w.querySelector('.widget-value').textContent = '--°C';
+    // Stops the locale refresh from putting "Loading…" back
+    sub.dataset.i18n = 'startpage.' + key;
+    sub.textContent = t('startpage.' + key);
+  };
   try {
     const city = (settings.weatherCity || '').trim();
-    const base = city ? `https://wttr.in/${encodeURIComponent(city)}?format=j1` : 'https://wttr.in/?format=j1';
-    const resp = await fetch(base);
-    const data = await resp.json();
-    const cur = data.current_condition?.[0];
-    if (!cur) return;
-    const temp = cur.temp_C;
-    const desc = cur.weatherDesc?.[0]?.value || '';
-    const humidity = cur.humidity;
-    const wind = cur.windspeedKmph;
-    const area = data.nearest_area?.[0];
-    const locName = area ? [area.areaName?.[0]?.value, area.region?.[0]?.value].filter(Boolean).join(', ') : '';
-
-    const container = $('newtop-widgets');
-    if (!container) return;
-    const w = container.querySelector('.widget-weather');
-    if (w) {
-      w.querySelector('.widget-value').textContent = temp + '°C';
-      const sub = locName ? `${locName} · ${desc}` : desc;
-      w.querySelector('.widget-sub').textContent = sub + ' • 💧' + humidity + '% • 💨' + wind + 'km/h';
-      if (city) {
-        const label = $('weather-city-label');
-        if (label) {
-          label.textContent = '📍';
-          label.title = locName || city;
-        }
-      }
+    const place = await weatherPlace(city);
+    if (!place) { fail(city ? 'weatherNoCity' : 'weatherNoPlace'); return; }
+    const data = await weatherJson('https://api.open-meteo.com/v1/forecast?current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code'
+      + '&latitude=' + encodeURIComponent(place.lat) + '&longitude=' + encodeURIComponent(place.lon));
+    const cur = data.current;
+    if (!cur || typeof cur.temperature_2m !== 'number') { fail('weatherError'); return; }
+    const desc = t('weather.' + (WEATHER_CODES[cur.weather_code] || 'unknown'));
+    w.querySelector('.widget-value').textContent = Math.round(cur.temperature_2m) + '°C';
+    delete sub.dataset.i18n;
+    sub.textContent = [place.name, desc].filter(Boolean).join(' · ')
+      + ' • 💧' + Math.round(cur.relative_humidity_2m) + '% • 💨' + Math.round(cur.wind_speed_10m) + ' km/h';
+    const label = $('weather-city-label');
+    if (label) {
+      label.textContent = city ? '📍' : '🌍';
+      label.title = place.name || city;
     }
-  } catch (_) {}
+  } catch (_) {
+    fail('weatherError');
+  }
 }
 
 // Refresh dynamic start-page content when the UI language changes
@@ -4386,293 +4432,18 @@ function showUpdateToast(html, duration) {
   return t;
 }
 
-// ===== AUTO-UPDATER =====
-let _updateModal = null;
-let _updateCard = null;
-let _updateState = null;
-let _updateMinimized = false;
-let _updatePill = null;
-let _updateData = { version: '', percent: 0, speed: '' };
+// The update window and the first-run onboarding live in intro.js.
 
-const _UPD_ICONS = {
-  checking: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
-  available: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
-  downloaded: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
-  error: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
-};
-
-const _UPD_ICON_BG = {
-  checking: 'linear-gradient(135deg,#ff9f43,#ff6b35)',
-  available: 'linear-gradient(135deg,var(--accent),var(--accent2))',
-  downloaded: 'linear-gradient(135deg,#00d4a0,#00b894)',
-  error: 'linear-gradient(135deg,#ff5a5f,#ff2d55)',
-};
-
-const _UPD_PILL_DOT = {
-  checking: '#ff9f43',
-  available: 'var(--accent)',
-  downloaded: '#00d4a0',
-  error: '#ff5a5f',
-};
-
-function _updPillHTML() {
-  const state = _updateState || 'available';
-  const label = state === 'downloaded'
-    ? t('updater.pillDownloaded', { v: _updateData.version })
-    : state === 'error'
-      ? t('updater.pillFailed')
-      : state === 'available'
-        ? t('updater.pillAvailable', { v: _updateData.version, pct: _updateData.percent || 0 })
-        : t('updater.checking');
-  return `
-    <div style="display:flex;align-items:center;gap:10px;">
-      <span class="upd-dot" style="background:${_UPD_PILL_DOT[state] || 'var(--accent)'};box-shadow:0 0 10px ${_UPD_PILL_DOT[state] || 'var(--accent)'};"></span>
-      <span style="font-size:12px;color:var(--text-1);font-weight:600;white-space:nowrap;">${label}</span>
-    </div>`;
-}
-
-function closeUpdateModal() {
-  if (_updateModal) { _updateModal.remove(); _updateModal = null; }
-  if (_updatePill) { _updatePill.remove(); _updatePill = null; }
-  _updateCard = null;
-  _updateState = null;
-  _updateMinimized = false;
-  _updateData = { version: '', percent: 0, speed: '' };
-}
-
-function updateModalFooter(buttons) {
-  const footer = _updateCard?.querySelector('#update-footer');
-  if (!footer) return;
-  footer.innerHTML = '';
-  (buttons || []).forEach(b => {
-    const btn = document.createElement('button');
-    btn.id = b.id;
-    btn.textContent = b.label;
-    btn.className = 'upd-update-btn ' + (b.kind || 'secondary');
-    btn.addEventListener('click', () => b.onClick && b.onClick());
-    footer.appendChild(btn);
-  });
-}
-
-function _seedUpdateParticles(el) {
-  if (!el) return;
-  const colors = ['var(--accent)', 'var(--accent2)', '#00d4a0', '#ff9f43', '#ffffff'];
-  let frag = '';
-  for (let i = 0; i < 18; i++) {
-    const size = 2 + Math.random() * 5;
-    const left = Math.random() * 100;
-    const top = 45 + Math.random() * 55;
-    const dur = 7 + Math.random() * 11;
-    const delay = Math.random() * 9;
-    const color = colors[i % colors.length];
-    const drift = (Math.random() * 120 - 60).toFixed(0);
-    frag += `<span class="upd-particle" style="
-      width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;
-      left:${left.toFixed(1)}%;top:${top.toFixed(1)}%;
-      background:${color};box-shadow:0 0 ${(size * 2.6).toFixed(1)}px ${color};
-      animation-duration:${dur.toFixed(1)}s;animation-delay:${delay.toFixed(1)}s;
-      --upd-drift:${drift}px;"
-    ></span>`;
-  }
-  el.innerHTML = frag;
-}
-
-function showUpdateModal(cfg) {
-  closeUpdateModal();
-  _updateState = cfg.state || 'available';
-  _updateData = Object.assign(_updateData, cfg.data || {});
-  _updateModal = document.createElement('div');
-  _updateModal.id = 'update-modal-overlay';
-  _updateModal.dataset.state = _updateState;
-  _updateModal.innerHTML = `
-    <div class="upd-halo"></div>
-    <div class="upd-particles" id="update-particles"></div>
-    <div id="update-modal">
-      <div class="upd-corner upd-corner-tl"></div>
-      <div class="upd-corner upd-corner-br"></div>
-      <div class="upd-sheen"></div>
-      <div class="upd-head">
-        <div id="update-modal-icon" class="${_updateState === 'downloaded' ? 'upd-icon-success' : ''}" style="background:${_UPD_ICON_BG[_updateState] || _UPD_ICON_BG.available};">
-          ${_UPD_ICONS[_updateState] || _UPD_ICONS.available}
-        </div>
-        <div style="flex:1;min-width:0;">
-          <div class="upd-title">${cfg.title || ''}</div>
-          <div class="upd-sub">${cfg.sub || ''}</div>
-        </div>
-        ${cfg.minimize === false ? '' : '<button id="update-modal-min" title="Minimize to pill"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>'}
-      </div>
-      <div id="update-modal-body">${cfg.body || ''}</div>
-      <div id="update-footer"></div>
-    </div>`;
-  document.body.appendChild(_updateModal);
-  _updateCard = _updateModal.querySelector('#update-modal');
-  _updateModal.querySelector('#update-modal-min')?.addEventListener('click', minimizeUpdateModal);
-  _seedUpdateParticles(_updateModal.querySelector('#update-particles'));
-  updateModalFooter(cfg.buttons || []);
-}
-
-function minimizeUpdateModal() {
-  if (!_updateModal) return;
-  _updateModal.remove();
-  _updateModal = null;
-  _updateCard = null;
-  _updateMinimized = true;
-  _updatePill = document.createElement('div');
-  _updatePill.id = 'update-pill';
-  _updatePill.className = 'upd-pill';
-  _updatePill.innerHTML = _updPillHTML();
-  _updatePill.addEventListener('click', () => {
-    const prevState = _updateState;
-    const prevData = _updateData;
-    closeUpdateModal();
-    if (prevState === 'checking' || prevState === 'error') return;
-    showUpdateModal({
-      state: prevState,
-      title: prevState === 'downloaded' ? 'Aktualizacja gotowa' : `Dostępna aktualizacja v${esc(prevData.version)}`,
-      sub: prevState === 'downloaded'
-        ? `v${esc(prevData.version)} pobrano — zrestartuj, aby zainstalować`
-        : 'Pobieranie i instalacja automatyczna',
-      body: updProgressHTML(prevData.percent),
-      buttons: updFooterButtons(prevState),
-    });
-  });
-  document.body.appendChild(_updatePill);
-}
-
-function updProgressHTML(pct) {
-  const v = pct || 0;
-  return `
-    <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
-      <span style="font-size:12px;color:var(--text-3);">Pobieranie aktualizacji…</span>
-      <span style="font-size:12px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;"><span id="update-pct">${v}</span>%</span>
-    </div>
-    <div style="display:flex;align-items:center;gap:10px;">
-      <div class="upd-progress-track">
-        <div id="update-bar" class="upd-progress-bar" style="width:${v}%;"></div>
-        <span id="update-tip" class="upd-progress-tip" style="left:${v}%;"></span>
-        <div class="upd-progress-shimmer"></div>
-      </div>
-      <span id="update-speed" style="font-size:11px;color:var(--text-3);white-space:nowrap;"></span>
-    </div>`;
-}
-
-function updFooterButtons(state) {
-  if (state === 'downloaded') {
-    return [
-      { id: 'update-restart-btn', label: t('updater.restartNow'), kind: 'primary', onClick: () => window.electronAPI.updateInstall() },
-      { id: 'update-later-btn', label: t('updater.later'), kind: 'secondary', onClick: closeUpdateModal },
-    ];
-  }
-  return [
-    { id: 'update-min-btn', label: t('updater.background'), kind: 'secondary', onClick: minimizeUpdateModal },
-  ];
-}
-
-function updateUpdaterProgress(pct, speed) {
-  _updateData.percent = pct;
-  if (speed) _updateData.speed = speed;
-  if (_updateMinimized) {
-    if (_updatePill) _updatePill.innerHTML = _updPillHTML();
-    return;
-  }
-  const bar = _updateCard?.querySelector('#update-bar');
-  const pctEl = _updateCard?.querySelector('#update-pct');
-  const speedEl = _updateCard?.querySelector('#update-speed');
-  const tip = _updateCard?.querySelector('#update-tip');
-  if (bar) bar.style.width = pct + '%';
-  if (tip) tip.style.left = pct + '%';
-  if (pctEl) pctEl.textContent = pct;
-  if (speedEl && speed) speedEl.textContent = speed;
-}
-
-function initUpdater() {
-  window.electronAPI.updateCheck();
-
-  window.electronAPI.on('update-checking', () => {
-    showUpdateModal({
-      state: 'checking',
-      title: t('updater.checking'),
-      sub: t('updater.checkingSub'),
-      body: '<div style="display:flex;justify-content:center;padding:6px 0 2px;"><div class="upd-spinner"></div></div>',
-      buttons: [],
-      minimize: false,
-      data: {},
-    });
-  });
-
-  window.electronAPI.on('update-available', (data) => {
-    const ver = data?.version || 'new';
-    _updateData.version = ver;
-    showUpdateModal({
-      state: 'available',
-      title: t('updater.availableTitle', { v: esc(ver) }),
-      sub: t('updater.availableSub'),
-      body: updProgressHTML(0),
-      buttons: updFooterButtons('available'),
-      data: { version: ver },
-    });
-  });
-
-  window.electronAPI.on('update-not-available', () => {
-    if (_updateState === 'checking' || _updateState === 'error') closeUpdateModal();
-  });
-
-  window.electronAPI.on('update-download-progress', (data) => {
-    const pct = data?.percent ? Math.round(data.percent) : 0;
-    const speed = data?.bytesPerSecond ? formatBytes(data.bytesPerSecond) + '/s' : '';
-    updateUpdaterProgress(pct, speed);
-  });
-
-  window.electronAPI.on('update-downloaded', (data) => {
-    const ver = data?.version || 'new';
-    _updateData.version = ver;
-    _updateData.percent = 100;
-    if (_updateMinimized) {
-      if (_updatePill) _updatePill.innerHTML = _updPillHTML();
-      _updatePill?.addEventListener('click', () => {
-        closeUpdateModal();
-        showUpdateModal({
-          state: 'downloaded',
-          title: t('updater.readyTitle'),
-          sub: t('updater.readySub', { v: esc(ver) }),
-body: '<div style="display:flex;align-items:center;gap:10px;"><div class="upd-dot" style="background:#00d4a0;box-shadow:0 0 10px #00d4a0;"></div><span style="font-size:12.5px;color:var(--text-2);">' + t('updater.readyBody') + '</span></div>',
-          buttons: updFooterButtons('downloaded'),
-        });
-      });
-      return;
-    }
-    showUpdateModal({
-      state: 'downloaded',
-      title: t('updater.readyTitle'),
-      sub: t('updater.readySub', { v: esc(ver) }),
-      body: '<div style="display:flex;align-items:center;gap:10px;"><div class="upd-dot" style="background:#00d4a0;box-shadow:0 0 10px #00d4a0;"></div><span style="font-size:12.5px;color:var(--text-2);">Nowa wersja zostanie zastosowana po restarcie. Możesz dalej przeglądać.</span></div>',
-      buttons: updFooterButtons('downloaded'),
-    });
-  });
-
-  window.electronAPI.on('update-error', (msg) => {
-    console.warn('[updater] error:', msg);
-    _updateState = 'error';
-    if (_updateMinimized) {
-      if (_updatePill) _updatePill.innerHTML = _updPillHTML();
-      return;
-    }
-    showUpdateModal({
-      state: 'error',
-      title: t('updater.failTitle'),
-      sub: t('updater.failSub'),
-      body: `<div style="display:flex;gap:10px;align-items:flex-start;">
-        <div style="width:32px;height:32px;border-radius:9px;background:rgba(255,90,95,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-          ${_UPD_ICONS.error}
-        </div>
-        <span style="font-size:12.5px;color:var(--text-2);line-height:1.5;">${esc(msg) || t('updater.checkConn')}</span>
-      </div>`,
-      buttons: [
-        { id: 'update-retry-btn', label: t('updater.retry'), kind: 'primary', onClick: () => { closeUpdateModal(); window.electronAPI.updateCheck(); } },
-        { id: 'update-close-btn', label: t('common.close'), kind: 'secondary', onClick: closeUpdateModal },
-      ],
-    });
-  });
+// The intro plays for at least a moment even when start-up is instant, so
+// it reads as an intro and not as a flicker.
+function dismissSplash() {
+  const splash = $('splash');
+  if (!splash) return;
+  const wait = Math.max(0, 2100 - performance.now());
+  setTimeout(() => {
+    splash.classList.add('fade-out');
+    setTimeout(() => splash.remove(), 750);
+  }, wait);
 }
 
 // ===== ESCAPE HELPER =====
@@ -6442,86 +6213,6 @@ document.addEventListener('keydown', e => {
   }
 });
 
-// ===== ONBOARDING =====
-let _obStep = 0;
-const ONBOARDING_STEPS = 4;
-
-function startOnboarding() {
-  const overlay = $('onboarding-overlay');
-  overlay.classList.remove('hidden');
-  _obStep = 0;
-  showObStep(0);
-}
-
-function showObStep(step) {
-  _obStep = step;
-  document.querySelectorAll('.onboarding-step').forEach(el => el.classList.add('hidden'));
-  document.querySelector(`.onboarding-step[data-step="${step}"]`)?.classList.remove('hidden');
-
-  document.querySelectorAll('.ob-step').forEach(el => el.classList.toggle('active', parseInt(el.dataset.step) === step));
-  document.querySelectorAll('.ob-dot').forEach(el => el.classList.toggle('active', parseInt(el.dataset.step) === step));
-
-  $('ob-prev').style.visibility = step === 0 ? 'hidden' : 'visible';
-  $('ob-next').textContent = step === ONBOARDING_STEPS - 1 ? 'Get Started' : 'Next';
-
-  if (step === 2) {
-    // Sync accent picker
-    const saved = localStorage.getItem('ww_accent_color') || 'ff1a35';
-    document.querySelectorAll('#ob-accent-picker .accent-opt').forEach(b => {
-      b.classList.toggle('active', b.dataset.color === saved);
-    });
-  }
-}
-
-$('ob-next').addEventListener('click', () => {
-  if (_obStep === 2) {
-    // Save chosen accent
-    const active = document.querySelector('#ob-accent-picker .accent-opt.active');
-    if (active) {
-      selectAccent(active.dataset.color);
-    }
-  }
-  if (_obStep >= ONBOARDING_STEPS - 1) {
-    closeOnboarding();
-    return;
-  }
-  showObStep(_obStep + 1);
-});
-
-$('ob-prev').addEventListener('click', () => {
-  if (_obStep > 0) showObStep(_obStep - 1);
-});
-
-$('ob-skip-ai')?.addEventListener('click', () => {
-  showObStep(_obStep + 1);
-});
-
-$('ob-start-ai')?.addEventListener('click', async () => {
-  if (!aiPipeline) await loadAIModel();
-  if (aiPipeline) $('ai-api-setup').classList.add('hidden');
-  showObStep(_obStep + 1);
-});
-
-// Accent picker in onboarding
-document.querySelectorAll('#ob-accent-picker .accent-opt').forEach(btn => {
-  btn.addEventListener('click', function () {
-    document.querySelectorAll('#ob-accent-picker .accent-opt').forEach(b => b.classList.remove('active'));
-    this.classList.add('active');
-  });
-});
-
-function closeOnboarding() {
-  localStorage.setItem('ww_onboarded', 'true');
-  const overlay = $('onboarding-overlay');
-  if (overlay.classList.contains('hidden') || overlay.classList.contains('closing')) return;
-  overlay.inert = true;
-  overlay.classList.add('closing');
-  afterAnimation(overlay, 'backdropFadeOut', () => {
-    overlay.classList.add('hidden');
-    overlay.classList.remove('closing');
-    overlay.inert = false;
-  });
-}
 
 // ===== INIT =====
 (async function init() {
@@ -6599,16 +6290,10 @@ function closeOnboarding() {
   console.log('%c🌊 WAVEWEB', 'color:#ff1a35;font-weight:900;font-size:18px;');
   console.log('%cBrowser ready', 'color:#ff4444;font-size:12px;');
 
-  // Dismiss splash screen
-  const splash = $('splash');
-  if (splash) {
-    splash.classList.add('fade-out');
-    setTimeout(() => splash.remove(), 600);
-  }
+  dismissSplash();
   } catch (err) {
     console.error('[WAVEWEB] Init error:', err);
-    const splash = $('splash');
-    if (splash) { splash.classList.add('fade-out'); setTimeout(() => splash.remove(), 600); }
+    dismissSplash();
   }
 
   function renderClipboardPanel() {

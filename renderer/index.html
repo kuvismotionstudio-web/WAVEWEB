@@ -8,6 +8,24 @@
   <link rel="stylesheet" href="features.css" />
   <link rel="stylesheet" href="extras.css" />
   <link rel="stylesheet" href="polish.css" />
+  <link rel="stylesheet" href="intro.css" />
+  <script>
+    // Paint the saved theme and accent before the first frame, so the intro
+    // does not flash the default colours.
+    (function () {
+      try {
+        var root = document.documentElement;
+        var theme = localStorage.getItem('ww_theme');
+        if (theme === 'system') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'default';
+        if (theme && theme !== 'default') root.dataset.theme = theme;
+        var accent = localStorage.getItem('ww_accent_color');
+        if (/^[0-9a-f]{6}$/i.test(accent || '')) {
+          root.style.setProperty('--accent', '#' + accent);
+          root.style.setProperty('--accent-rgb', [0, 2, 4].map(function (i) { return parseInt(accent.substr(i, 2), 16); }).join(', '));
+        }
+      } catch (_) {}
+    })();
+  </script>
 </head>
 <body>
 
@@ -1346,82 +1364,7 @@
   </div>
 
   <!-- ===== ONBOARDING OVERLAY ===== -->
-  <div id="onboarding-overlay" class="hidden">
-    <div id="onboarding-modal">
-      <div id="onboarding-progress">
-        <div class="ob-step active" data-step="0"></div>
-        <div class="ob-step" data-step="1"></div>
-        <div class="ob-step" data-step="2"></div>
-        <div class="ob-step" data-step="3"></div>
-      </div>
-      <div id="onboarding-body">
-        <!-- Step 0: Welcome -->
-        <div class="onboarding-step" data-step="0">
-          <div class="ob-icon">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
-              <path d="M2 12 Q6 4 12 12 Q18 20 22 12" stroke="url(#obG)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-              <defs><linearGradient id="obG" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:var(--accent)"/><stop offset="100%" style="stop-color:var(--accent2)"/></linearGradient></defs>
-            </svg>
-          </div>
-          <h2 data-i18n="onboard.welcome" data-i18n-mode="text">Witaj w WAVEWEB</h2>
-          <p class="ob-sub" data-i18n="onboard.sub" data-i18n-mode="text">Twoja przeglądarka z AI — szybka, nowoczesna i prywatna.</p>
-          <div class="ob-features">
-            <div class="ob-feature"><span class="ob-f-icon">🤖</span><span data-i18n="onboard.fLocalAi" data-i18n-mode="text">Lokalne AI — bez konfiguracji, bez klucza API</span></div>
-            <div class="ob-feature"><span class="ob-f-icon">🛡</span><span data-i18n="onboard.fAdblock" data-i18n-mode="text">Wbudowane blokowanie reklam i trackerów</span></div>
-            <div class="ob-feature"><span class="ob-f-icon">📑</span><span data-i18n="onboard.fGestures" data-i18n-mode="text">Zarządzanie kartami gestami</span></div>
-            <div class="ob-feature"><span class="ob-f-icon">🎨</span><span data-i18n="onboard.fDark" data-i18n-mode="text">Konfigurowalny ciemny motyw</span></div>
-          </div>
-        </div>
-        <!-- Step 1: AI Setup -->
-        <div class="onboarding-step hidden" data-step="1">
-          <div class="ob-icon">🤖</div>
-          <h2 data-i18n="onboard.waveAi" data-i18n-mode="text">Wave AI</h2>
-          <p class="ob-sub">AI assistant działa wprost w przeglądarce — zero instalacji, zero kluczy API. Model (~2.3GB) pobiera się raz.</p>
-          <div class="ob-input-group">
-            <button id="ob-start-ai" class="settings-btn" style="flex:1;background:var(--accent);color:#fff;border:none" data-i18n="onboard.loadNow" data-i18n-mode="text">⚡ Wczytaj AI teraz</button>
-            <button id="ob-skip-ai" class="settings-btn" style="background:transparent;border:1px solid var(--border);color:var(--text-2)" data-i18n="onboard.skip" data-i18n-mode="text">Pomiń</button>
-          </div>
-          <p style="font-size:11px;color:var(--text-3);margin-top:6px" data-i18n="onboard.poweredBy" data-i18n-mode="text">Powered by Transformers.js — działa lokalnie, offline po pierwszym pobraniu.</p>
-        </div>
-        <!-- Step 2: Theme -->
-        <div class="onboarding-step hidden" data-step="2">
-          <div class="ob-icon">🎨</div>
-          <h2 data-i18n="onboard.accentTitle" data-i18n-mode="text">Wybierz swój kolor akcentu</h2>
-          <p class="ob-sub" data-i18n="onboard.accentSub" data-i18n-mode="text">Wybierz kolor, który pasuje do Twojego stylu.</p>
-          <div id="ob-accent-picker">
-            <button class="accent-opt" data-color="6c63ff" style="background:#6c63ff" title="Fioletowy"></button>
-            <button class="accent-opt" data-color="0078d4" style="background:#0078d4" title="Niebieski"></button>
-            <button class="accent-opt" data-color="00d4a0" style="background:#00d4a0" title="Morski"></button>
-            <button class="accent-opt active" data-color="ff1a35" style="background:#ff1a35" title="Czerwony"></button>
-            <button class="accent-opt" data-color="ff8844" style="background:#ff8844" title="Pomarańczowy"></button>
-            <button class="accent-opt" data-color="ffd060" style="background:#ffd060" title="Żółty"></button>
-          </div>
-        </div>
-        <!-- Step 3: Ready -->
-        <div class="onboarding-step hidden" data-step="3">
-          <div class="ob-icon">🚀</div>
-          <h2 data-i18n="onboard.done" data-i18n-mode="text">Gotowe!</h2>
-          <p class="ob-sub">WAVEWEB jest gotowy do pracy. Zacznij przeglądać lub sprawdź skróty klawiaturowe klawiszem <kbd style="background:var(--bg-4);padding:2px 8px;border-radius:4px">?</kbd></p>
-          <div class="ob-summary">
-            <div><span>Ctrl+T</span> Nowa karta</div>
-            <div><span>Ctrl+W</span> Zamknij kartę</div>
-            <div><span>Ctrl+L</span> Przejdź do paska adresu</div>
-            <div><span>Ctrl+I</span> Otwórz panel AI</div>
-          </div>
-        </div>
-      </div>
-      <div id="onboarding-footer">
-        <button id="ob-prev" class="settings-btn" style="background:transparent;border:1px solid var(--border);color:var(--text-2);visibility:hidden" data-i18n="onboard.back" data-i18n-mode="text">Wstecz</button>
-        <div id="ob-dots">
-          <span class="ob-dot active" data-step="0"></span>
-          <span class="ob-dot" data-step="1"></span>
-          <span class="ob-dot" data-step="2"></span>
-          <span class="ob-dot" data-step="3"></span>
-        </div>
-        <button id="ob-next" class="settings-btn" data-i18n="onboard.next" data-i18n-mode="text">Dalej</button>
-      </div>
-    </div>
-  </div>
+  <div id="onboarding-overlay" class="hidden"></div>
 
   <!-- ===== TAB SEARCH ===== -->
   <div id="tab-search-overlay" class="hidden">
@@ -1442,33 +1385,25 @@
 
   <!-- ===== SPLASH SCREEN ===== -->
   <div id="splash">
-    <div class="splash-bg">
-      <div class="splash-orb splash-orb-1"></div>
-      <div class="splash-orb splash-orb-2"></div>
-      <div class="splash-orb splash-orb-3"></div>
-    </div>
-    <div class="splash-inner">
-      <div class="splash-wave">
-        <div class="splash-ring"></div>
-        <div class="splash-ring ring-2"></div>
-        <svg width="84" height="84" viewBox="0 0 24 24" fill="none">
-          <path d="M2 12 Q6 4 12 12 Q18 20 22 12" pathLength="100" stroke="url(#sg)" stroke-width="2" stroke-linecap="round" fill="none"/>
-          <path d="M2 16 Q6 8 12 16 Q18 24 22 16" pathLength="100" stroke="url(#sg)" stroke-width="1.4" stroke-linecap="round" fill="none" opacity="0.35"/>
-          <defs><linearGradient id="sg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:var(--accent)"/><stop offset="100%" style="stop-color:var(--accent2)"/></linearGradient></defs>
-        </svg>
+    <div class="sp-aurora"><i></i><i></i><i></i></div>
+    <div class="sp-grid"></div>
+    <svg class="sp-waves" viewBox="0 0 1200 120" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-linecap="round">
+      <path d="M0 60 Q75 10 150 60 T300 60 T450 60 T600 60 T750 60 T900 60 T1050 60 T1200 60" stroke-width="2"/>
+      <path d="M0 84 Q75 44 150 84 T300 84 T450 84 T600 84 T750 84 T900 84 T1050 84 T1200 84" stroke-width="1.4" opacity="0.5"/>
+    </svg>
+    <div class="sp-center">
+      <div class="sp-mark">
+        <span class="sp-ring sp-ring-2"></span>
+        <span class="sp-ring"></span>
+        <div class="sp-tile"><img src="../assets/logowaveweb.png" alt="" draggable="false" /></div>
       </div>
-      <div class="splash-logo" aria-label="WAVEWEB">
+      <div class="sp-word" aria-label="WAVEWEB">
         <span style="--i:0">W</span><span style="--i:1">A</span><span style="--i:2">V</span><span style="--i:3">E</span><span style="--i:4">W</span><span style="--i:5">E</span><span style="--i:6">B</span>
       </div>
-      <div class="splash-tagline">Twoja przeglądarka z AI</div>
-      <div class="splash-bar"><div class="splash-bar-fill"></div></div>
-      <div class="splash-status">
-        <span style="--p:0" data-i18n="splash.init" data-i18n-mode="text">Inicjalizacja silnika&hellip;</span>
-        <span style="--p:1" data-i18n="splash.core" data-i18n-mode="text">Ładowanie rdzenia AI&hellip;</span>
-        <span style="--p:2" data-i18n="splash.almost" data-i18n-mode="text">Prawie gotowe&hellip;</span>
-      </div>
+      <div class="sp-tag" data-i18n="splash.tag" data-i18n-mode="text">Szybka · Prywatna · Twoja</div>
+      <div class="sp-line"><i></i></div>
     </div>
-    <div class="splash-footer"><b>WAVEWEB</b> &nbsp;&middot;&nbsp; Powered by ASTROWORLD</div>
+    <div class="sp-foot"><b>WAVEWEB</b> &nbsp;&middot;&nbsp; Powered by ASTROWORLD</div>
   </div>
 
   <!-- QR SHARE POPUP -->
@@ -1484,6 +1419,7 @@
 
   <script src="qr.js"></script>
   <script src="polish.js"></script>
+  <script src="intro.js"></script>
   <script src="browser.js"></script>
   <script src="features.js"></script>
   <script src="extras.js"></script>

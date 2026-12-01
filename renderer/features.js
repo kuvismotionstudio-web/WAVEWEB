@@ -298,11 +298,17 @@ function renderDock() {
   $('btn-dock')?.classList.toggle('active', dock.enabled);
   if ($('setting-dock')) $('setting-dock').checked = dock.enabled;
   list.textContent = '';
-  dock.apps.forEach(app => {
+  dock.apps.forEach((app, index) => {
     const btn = document.createElement('button');
     btn.className = 'dock-app';
     btn.dataset.id = app.id;
-    btn.title = app.name;
+    btn.setAttribute('aria-label', app.name);
+    // The entrance animation is staggered, and plays only the first time
+    if (dock.drawn) btn.style.animation = 'none';
+    else btn.style.setProperty('--i', index);
+    btn.addEventListener('mouseenter', () => dockTip(btn, app));
+    btn.addEventListener('mouseleave', dockTipHide);
+    btn.addEventListener('mousedown', dockTipHide);
     btn.classList.toggle('active', dock.active === app.id);
     btn.classList.toggle('loaded', dockViews.has(app.id));
     btn.appendChild(dockIconEl(app));
@@ -310,8 +316,35 @@ function renderDock() {
     btn.addEventListener('contextmenu', e => { e.preventDefault(); dockAppMenu(app, e.clientX, e.clientY); });
     list.appendChild(btn);
   });
+  dock.drawn = true;
+  // Icons may grow past the rail, so it only clips when it really has to scroll
+  rail.classList.toggle('scrolls', list.scrollHeight > list.clientHeight + 4);
   dockRenderPanel();
   mediaRefresh();
+}
+
+// Label beside the hovered icon: the app's name and, if so, that it is running.
+function dockTip(btn, app) {
+  dockTipHide();
+  const tip = document.createElement('div');
+  tip.id = 'dock-tip';
+  tip.appendChild(document.createTextNode(app.name));
+  const media = mediaSources.get('dock:' + app.id);
+  const state = media && media.playing && media.audible ? t('dock.playing') : dockViews.has(app.id) ? t('dock.running') : '';
+  if (state) {
+    const small = document.createElement('small');
+    small.textContent = state;
+    tip.appendChild(small);
+  }
+  const r = btn.getBoundingClientRect();
+  const rail = $('wave-dock').getBoundingClientRect();
+  tip.style.left = Math.round(rail.right + 12) + 'px';
+  tip.style.top = Math.round(r.top + r.height / 2) + 'px';
+  document.body.appendChild(tip);
+}
+
+function dockTipHide() {
+  $('dock-tip')?.remove();
 }
 
 function dockWebview(app) {

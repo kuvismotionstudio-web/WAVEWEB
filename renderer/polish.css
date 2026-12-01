@@ -267,3 +267,96 @@ body:has(.side-panel.open) #find-bar { right: calc(var(--panel-w) + 34px); }
   #find-bar, .ww-toast-bar { animation: none; }
   .ww-toast-bar { display: none; }
 }
+
+/* ============================================================
+   NEW TAB — greeting
+   An icon and a colour for each time of day, the words in a
+   soft gradient, and one quiet line underneath.
+   ============================================================ */
+#newtab-page #newtab-greet {
+  --g1: #ffb347;
+  --g2: #ff7a59;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 14px;
+  font-size: 0;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 1;
+  color: var(--text-1);
+  background: none;
+  -webkit-text-fill-color: initial;
+}
+#newtab-page #newtab-greet[data-part="afternoon"] { --g1: #ffd75e; --g2: #ff9a3c; }
+#newtab-page #newtab-greet[data-part="evening"] { --g1: #ff8a5c; --g2: #d25cff; }
+#newtab-page #newtab-greet[data-part="night"] { --g1: #8fa8ff; --g2: #b57bff; }
+#newtab-greet .greet-icon {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  color: var(--g1);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--g1) 24%, transparent), color-mix(in srgb, var(--g2) 12%, transparent));
+  border: 1px solid color-mix(in srgb, var(--g1) 42%, transparent);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--g1) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  animation: greetIcon 0.7s cubic-bezier(0.22, 1.14, 0.45, 1) both;
+}
+#newtab-greet .greet-icon svg {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--g1) 80%, transparent));
+  animation: greetBob 5s ease-in-out 0.8s infinite;
+}
+@keyframes greetIcon {
+  from { opacity: 0; transform: scale(0.5) rotate(-18deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes greetBob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-2px) rotate(6deg); }
+}
+#newtab-greet .greet-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#newtab-greet .greet-text {
+  font-size: 25px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+/* Each letter carries its slice of one gradient that spans the whole phrase */
+#newtab-greet .greet-text span {
+  display: inline-block;
+  background: linear-gradient(100deg, var(--text-1) 0%, var(--g1) 55%, var(--g2) 100%);
+  background-size: 14em 100%;
+  background-position: calc(var(--i) * -0.56em) 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--g1) 30%, transparent));
+  animation: greetLetter 0.6s cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
+  animation-delay: calc(0.12s + var(--i) * 0.028s);
+}
+@keyframes greetLetter {
+  from { opacity: 0; transform: translateY(10px); filter: blur(6px); }
+  to { opacity: 1; transform: none; }
+}
+#newtab-greet .greet-sub {
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+  animation: spFade 0.8s ease 0.5s backwards;
+}
+@media (max-height: 720px) {
+  #newtab-page #newtab-greet { margin-bottom: 8px; gap: 11px; }
+  #newtab-greet .greet-icon { width: 38px; height: 38px; border-radius: 12px; }
+  #newtab-greet .greet-icon svg { width: 20px; height: 20px; }
+  #newtab-greet .greet-text { font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #newtab-greet .greet-icon, #newtab-greet .greet-icon svg, #newtab-greet .greet-text span, #newtab-greet .greet-sub { animation: none; }
+}
