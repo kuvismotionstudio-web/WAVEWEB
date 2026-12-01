@@ -436,15 +436,6 @@ function createWindow() {
   });
   mainWindow.on('closed', endIncognitoSession);
 
-  // Spoof user-agent to look like regular Chrome (avoid site blocks)
-  const defaultUA = mainWindow.webContents.getUserAgent();
-  const chromiumVersion = defaultUA.match(/Chrome\/([\d.]+)/)?.[1] || '136.0.0.0';
-  const cleanUA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromiumVersion} Safari/537.36`;
-  session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
-    details.requestHeaders['User-Agent'] = cleanUA;
-    callback({ requestHeaders: details.requestHeaders });
-  });
-
   mainWindow.on('enter-full-screen', () => {
     mainWindow.webContents.send('fullscreen-changed', true);
   });
@@ -683,10 +674,11 @@ ipcMain.on('history-clear', () => saveJSON(historyFile, []));
 // Clear browsing data
 ipcMain.handle('clear-browsing-data', async (e, types) => {
   const ses = session.defaultSession;
+  types = types || {};
   if (types.history) saveJSON(historyFile, []);
   if (types.cache) await ses.clearCache();
-  if (types.cookies) await ses.clearStorageData({ storages: ['cookies', 'localStorage', 'sessionStorage'] });
-  if (types.downloads) saveJSON(path.join(userDataPath, 'downloads.json'), []);
+  if (types.cookies || types.indexedDB || types.localStorage) await ses.clearStorageData({ storages: ['cookies', 'localStorage', 'sessionStorage', 'indexdb', 'indexeddb'] });
+  if (types.downloads || types.download) saveJSON(path.join(userDataPath, 'downloads.json'), []);
   return true;
 });
 
@@ -772,6 +764,18 @@ ipcMain.on('show-in-folder', (e, filePath) => {
 ipcMain.handle('settings-get', () => loadJSON(settingsFile, { adBlock: true, theme: 'dark', searchEngine: 'google' }));
 ipcMain.on('settings-set', (e, settings) => {
   saveJSON(settingsFile, settings);
+});
+
+// ===== I18N: locale loader =====
+const LOCALES_DIR = path.join(__dirname, '../renderer/locales');
+const SUPPORTED_LOCALES = ['pl', 'en'];
+ipcMain.handle('locale-get', (e, lang) => {
+  const code = SUPPORTED_LOCALES.includes(lang) ? lang : 'en';
+  const file = path.join(LOCALES_DIR, code + '.json');
+  try {
+    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (_) {}
+  return {};
 });
 
 // Download path selector

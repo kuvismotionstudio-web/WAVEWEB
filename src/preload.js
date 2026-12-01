@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Settings
   settingsGet: () => ipcRenderer.invoke('settings-get'),
   settingsSet: (s) => ipcRenderer.send('settings-set', s),
+  localeGet: (lang) => ipcRenderer.invoke('locale-get', lang),
   selectDownloadPath: () => ipcRenderer.invoke('select-download-path'),
 
   // Context menu

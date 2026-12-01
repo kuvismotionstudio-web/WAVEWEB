@@ -55,6 +55,7 @@ const PANELS = {
 let tabs = [];
 let activeTabId = null;
 let incognitoPartition = null;
+let incognitoDarkHosts = [];
 let activePanel = null;
 let aiModel = 'local';
 let aiPipeline = null;
@@ -64,8 +65,13 @@ let adsBlockedCount = parseInt(localStorage.getItem('ww_ads_blocked') || '0');
 let zoomHideTimeout;
 let _webviewPreloadPath = null;
 let activeDownloads = {};
+let splitContext = null; // { enabled, tabId, active, ratio, panes:{A:{url,webview},B:{url,webview}}, activeUrl:{A,B} }
 let downloadHistoryCount = 0;
 let closedTabs = JSON.parse(localStorage.getItem('ww_closed_tabs') || '[]');
+
+// ===== I18N =====
+let LANG = 'pl';
+let DICT = null;
 
 // ===== SEARCH ENGINES =====
 const SEARCH_ENGINES = {
@@ -80,8 +86,6 @@ const SEARCH_ENGINES = {
 const SAFETY_CATEGORIES = {
   adult: {
     icon: '🔞',
-    title: 'Wykryto treści dla dorosłych',
-    reason: 'Ta strona zawiera treści dla dorosłych, które mogą nie być odpowiednie dla wszystkich odbiorców.',
     domains: [
       'pornhub.com', 'xvideos.com', 'xnxx.com', 'xhamster.com', 'redtube.com',
       'youporn.com', 'brazzers.com', 'bangbros.com', 'realitykings.com', 'mofos.com',
@@ -97,8 +101,6 @@ const SAFETY_CATEGORIES = {
   },
   gambling: {
     icon: '🎰',
-    title: 'Wykryto witrynę hazardową',
-    reason: 'Ta strona wydaje się być platformą hazardową online. Hazard może być uzależniający i powodować szkody finansowe.',
     domains: [
       'bet365.com', 'paddypower.com', 'williamhill.com', 'ladbrokes.com', 'coral.co.uk',
       'betfair.com', 'skybet.com', 'bwin.com', 'unibet.com', 'betway.com',
@@ -114,8 +116,6 @@ const SAFETY_CATEGORIES = {
   },
   phishing: {
     icon: '🎣',
-    title: 'Wykryto witrynę phishingową / oszustwo',
-    reason: 'Ta strona została zidentyfikowana jako potencjalne oszustwo phishingowe. Podawanie danych osobowych może zagrażać Twojemu bezpieczeństwu.',
     domains: [
       'paypa1.com', 'g00gle.com', 'amaz0n.com', 'appld.com', 'micr0soft.com',
       'faceb00k.com', 'tw1tter.com', '1nstagram.com', 'linkedln.com',
@@ -128,8 +128,6 @@ const SAFETY_CATEGORIES = {
   },
   malware: {
     icon: '🦠',
-    title: 'Wykryto złośliwą / niebezpieczną witrynę',
-    reason: 'Ta strona jest znana z rozpowszechniania złośliwego oprogramowania lub innych zagrożeń bezpieczeństwa.',
     domains: [
       'cracksnow.com', 'keygenguru.com', 'warezworld.com', 'piratebaymirror.com',
       'megaupload-link.com', 'rapidshare-hack.com', 'free-torrents.com',
@@ -138,8 +136,6 @@ const SAFETY_CATEGORIES = {
   },
   drugs: {
     icon: '💊',
-    title: 'Wykryto witrynę z nielegalnymi substancjami',
-    reason: 'Ta strona wydaje się być związana ze sprzedażą lub dystrybucją nielegalnych substancji.',
     domains: [
       'silkroad.com', 'silkroad6berutulxyl.onion', 'dreammarket.com',
       'wallstreetmarket.com', 'dark0de.com', 'versus-market.com',
@@ -169,8 +165,8 @@ function showSafetyScreen(info) {
   const el = $('safety-screen');
   if (!el) return;
   $('safety-icon').textContent = info.icon;
-  $('safety-title').textContent = info.title;
-  $('safety-reason').textContent = info.reason;
+  $('safety-title').textContent = t(`safety.${info.category}Title`);
+  $('safety-reason').textContent = t(`safety.${info.category}Reason`);
   $('safety-url').textContent = info.url;
   el.classList.remove('hidden');
   el._safetyUrl = info.url;
@@ -254,8 +250,11 @@ html { filter: invert(0.88) hue-rotate(180deg) !important; }
 img, video, canvas, svg, iframe, embed, object, [style*="background-image"] { filter: invert(1) hue-rotate(180deg) !important; }
 `;
 
-function applyDarkMode(wv) {
-  if (!wv || !settings.darkMode) return;
+function applyDarkMode(wv, host) {
+  if (!wv) return;
+  const forcedHosts = wv.hasAttribute('partition') ? incognitoDarkHosts : settings.forcedDarkHosts || [];
+  const forced = host && forcedHosts.includes(host);
+  if (!settings.darkMode && !forced) return;
   try {
     wv.executeJavaScript(`
       (function() {
@@ -279,6 +278,274 @@ function removeDarkMode(wv) {
   } catch (_) {}
 }
 
+// Per-site forced dark mode toggle (independent of the global setting)
+function toggleForcedDark() {
+  const tab = tabs.find(t => t.id === activeTabId);
+  const host = getHost(tab?.url || '');
+  if (!host) { showToast(t('toast.noDarkHost')); return; }
+  const hosts = tab.incognito ? incognitoDarkHosts : settings.forcedDarkHosts || [];
+  const enabled = !hosts.includes(host);
+  const updatedHosts = enabled ? [...hosts, host] : hosts.filter(h => h !== host);
+  if (tab.incognito) {
+    incognitoDarkHosts = updatedHosts;
+  } else {
+    settings.forcedDarkHosts = updatedHosts;
+    saveSettings();
+  }
+  if (tab?.webview) {
+    if (enabled) applyDarkMode(tab.webview, host);
+    else if (!settings.darkMode) removeDarkMode(tab.webview);
+  }
+  $('btn-dark')?.classList.toggle('active', enabled);
+  showToast((enabled ? t('toast.darkOn') : t('toast.darkOff')) + ' ' + host);
+}
+$('btn-dark')?.addEventListener('click', toggleForcedDark);
+
+// ===== QR SHARE (send to phone) =====
+function renderQR(url) {
+  const canvas = $('qr-canvas');
+  const wrap = $('qr-canvas-wrap');
+  try {
+    const qr = window.WWQR.encode(url);
+    const cell = 9;
+    const pad = 4;
+    const px = qr.size * cell + pad * 2;
+    canvas.width = px;
+    canvas.height = px;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, px, px);
+    ctx.fillStyle = '#000000';
+    for (let r = 0; r < qr.size; r++)
+      for (let c = 0; c < qr.size; c++)
+        if (qr.modules[r][c]) ctx.fillRect(pad + c * cell, pad + r * cell, cell, cell);
+    $('qr-popup-url').textContent = url;
+    $('qr-popup-url').title = url;
+    $('qr-popup').classList.remove('hidden');
+  } catch (_) {
+    showToast(t('toast.qrFail'));
+  }
+}
+function closeQRPopup() { $('qr-popup').classList.add('hidden'); }
+$('btn-qr')?.addEventListener('click', () => {
+  const tab = tabs.find(t => t.id === activeTabId);
+  const url = tab?.url || urlBar.value || '';
+  if (!url || url === 'about:blank' || url.startsWith('chrome://')) {
+    showToast(t('toast.qrNoUrl'));
+    return;
+  }
+  renderQR(url);
+});
+$('qr-close')?.addEventListener('click', closeQRPopup);
+$('qr-popup')?.addEventListener('click', (e) => {
+  if (e.target === $('qr-popup')) closeQRPopup();
+});
+$('qr-copy')?.addEventListener('click', () => {
+  navigator.clipboard.writeText($('qr-popup-url').textContent || '')
+    .then(() => showToast(t('toast.qrCopied')))
+    .catch(() => showToast(t('toast.copyFail')));
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('qr-popup') && !$('qr-popup').classList.contains('hidden')) {
+    closeQRPopup();
+  }
+});
+
+// ===== SPLIT SCREEN VIEW =====
+function splitPaneWebview(tab) {
+  const wv = document.createElement('webview');
+  setWebviewPartition(wv, tab);
+  if (_webviewPreloadPath) wv.setAttribute('preload', _webviewPreloadPath);
+  wv.setAttribute('allowpopups', '');
+  wv.setAttribute('webpreferences', 'contextIsolation=yes');
+  wv.style.position = 'absolute';
+  wv.style.width = '100%';
+  wv.style.height = '100%';
+  wv.style.display = 'flex';
+  return wv;
+}
+
+function splitBarEl(id, pane, url) {
+  const bar = document.createElement('div');
+  bar.className = 'split-bar';
+  const back = document.createElement('button');
+  back.className = 'split-bar-btn';
+  back.textContent = '←';
+  back.dataset.action = 'back';
+  bar.appendChild(back);
+  const input = document.createElement('input');
+  input.className = 'split-bar-input';
+  input.dataset.pane = pane;
+  input.value = url && url !== 'about:blank' ? url : '';
+  input.placeholder = t('split.placeholder');
+  bar.appendChild(input);
+  const fwd = document.createElement('button');
+  fwd.className = 'split-bar-btn';
+  fwd.textContent = '→';
+  fwd.dataset.action = 'forward';
+  bar.appendChild(fwd);
+  const reload = document.createElement('button');
+  reload.className = 'split-bar-btn';
+  reload.textContent = '↻';
+  reload.dataset.action = 'reload';
+  bar.appendChild(reload);
+  return bar;
+}
+
+function enterSplit() {
+  const tab = tabs.find(t => t.id === activeTabId);
+  if (!tab?.webview) return;
+  exitSplit(false);
+  const wvB = splitPaneWebview(tab);
+  wvB.src = 'about:blank';
+  webviewContainer.appendChild(wvB);
+
+  const barA = splitBarEl('barA', 'A', tab.url);
+  const barB = splitBarEl('barB', 'B', '');
+  webviewContainer.appendChild(barA);
+  webviewContainer.appendChild(barB);
+
+  const paneB = document.createElement('div');
+  paneB.className = 'split-pane';
+  paneB.dataset.pane = 'B';
+  paneB.appendChild(wvB);
+  webviewContainer.appendChild(paneB);
+
+  splitContext = {
+    enabled: true,
+    tabId: activeTabId,
+    ratio: 0.5,
+    panes: {
+      A: { url: tab.url || '', webview: tab.webview, bar: barA },
+      B: { url: 'about:blank', webview: wvB, bar: barB }
+    }
+  };
+  webviewContainer.classList.add('split');
+  const divider = document.createElement('div');
+  divider.className = 'split-divider';
+  divider.innerHTML = '<span class="split-handle">⠿</span>';
+  webviewContainer.appendChild(divider);
+  updateSplitDivider(splitContext.ratio);
+  setupSplitInteractions();
+  $('btn-split')?.classList.add('active');
+  // Focus the empty right pane's urlbar so user can type immediately
+  barB.querySelector('.split-bar-input')?.focus();
+  showToast(t('split.toast'));
+}
+
+function exitSplit(clearUrl = true) {
+  if (!splitContext) return;
+  const tab = tabs.find(t => t.id === splitContext.tabId);
+  if (tab?.webview) {
+    tab.webview.style.top = '';
+    tab.webview.style.bottom = '';
+    tab.webview.style.left = '';
+    tab.webview.style.width = '';
+    tab.webview.style.height = '';
+    tab.webview.style.inset = '';
+    tab.webview.style.boxShadow = '';
+  }
+  document.querySelectorAll('.split-divider, .split-pane, .split-bar').forEach(el => el.remove());
+  if (splitContext.panes) {
+    splitContext.panes.B.webview?.remove();
+  }
+  webviewContainer.classList.remove('split');
+  webviewContainer.style.removeProperty('--split-pos');
+  $('btn-split')?.classList.remove('active');
+  splitContext = null;
+  setUrlBar('');
+  if (clearUrl && tab) { setUrlBar(tab?.url || ''); updateNavButtons(tab); }
+  if (tab?.loading) { /* noop */ }
+}
+
+function toggleSplit() {
+  if (splitContext?.enabled && splitContext.tabId === activeTabId) {
+    exitSplit();
+  } else {
+    enterSplit();
+  }
+}
+
+function splitNavWv(pane) {
+  return splitContext?.enabled ? splitContext.panes[pane].webview : null;
+}
+
+function setupSplitInteractions() {
+  document.querySelectorAll('.split-bar').forEach(bar => {
+    const pane = bar.querySelector('.split-bar-input')?.dataset.pane;
+    bar.querySelector('.split-bar-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const wv = splitNavWv(pane);
+        if (wv) { wv.src = resolveUrl(e.target.value); }
+        e.target.blur();
+      }
+    });
+    bar.querySelectorAll('.split-bar-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const wv = splitNavWv(pane);
+        if (!wv) return;
+        if (btn.dataset.action === 'back' && wv.canGoBack()) wv.goBack();
+        else if (btn.dataset.action === 'forward' && wv.canGoForward()) wv.goForward();
+        else if (btn.dataset.action === 'reload') wv.reload();
+      });
+    });
+  });
+  const divEl = webviewContainer.querySelector('.split-divider');
+  if (divEl) {
+    divEl.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      splitContext.dragging = true;
+    });
+  }
+}
+
+function updateSplitDivider(ratio) {
+  if (!splitContext) return;
+  splitContext.ratio = Math.min(0.85, Math.max(0.15, ratio));
+  const pct = (splitContext.ratio * 100) + '%';
+  const rest = (100 - splitContext.ratio * 100) + '%';
+  const a = splitContext.panes.A.webview;
+  const paneB = webviewContainer.querySelector('.split-pane[data-pane="B"]');
+  a.style.top = '34px';
+  a.style.bottom = '0';
+  a.style.left = '0';
+  a.style.width = pct;
+  if (paneB) {
+    paneB.style.top = '34px';
+    paneB.style.bottom = '0';
+    paneB.style.left = pct;
+    paneB.style.width = rest;
+  }
+  const b = splitContext.panes.B.webview;
+  b.style.top = '0';
+  b.style.left = '0';
+  b.style.width = '100%';
+  b.style.height = '100%';
+  webviewContainer.style.setProperty('--split-pos', pct);
+  const barA = splitContext.panes.A.bar;
+  const barB = splitContext.panes.B.bar;
+  if (barA) { barA.style.width = pct; }
+  if (barB) { barB.style.left = pct; barB.style.width = rest; }
+}
+
+$('btn-split')?.addEventListener('click', toggleSplit);
+
+// Divider drag
+document.addEventListener('mousemove', (e) => {
+  if (!splitContext?.dragging) return;
+  const rect = webviewContainer.getBoundingClientRect();
+  const ratio = (e.clientX - rect.left) / rect.width;
+  updateSplitDivider(ratio);
+});
+document.addEventListener('mouseup', () => {
+  if (splitContext) splitContext.dragging = false;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && splitContext?.enabled) {
+    exitSplit();
+  }
+});
+
 // ===== CALCULATOR =====
 function calcMath(expr) {
   // Only safe chars
@@ -296,12 +563,83 @@ function calcMath(expr) {
 }
 
 // ===== SETTINGS INIT =====
+function t(key, args) {
+  if (!DICT) return key;
+  let node = DICT;
+  for (const part of key.split('.')) {
+    node = node && typeof node === 'object' ? node[part] : undefined;
+  }
+  if (typeof node !== 'string') return key;
+  if (args) {
+    for (const [k, v] of Object.entries(args)) {
+      node = node.replace(`{${k}}`, String(v));
+    }
+  }
+  return node;
+}
+
+function dictGet(ns, key) { return t(`${ns}.${key}`); }
+
+// Pluralized lookup: node value is an array of forms [one, few, many] (PL) or [one, other] (EN)
+function tp(key, n, args) {
+  if (!DICT) return key;
+  let node = DICT;
+  for (const part of key.split('.')) {
+    node = node && typeof node === 'object' ? node[part] : undefined;
+  }
+  if (!Array.isArray(node) || node.length === 0) return t(key, args);
+  let idx = 0;
+  if (LANG === 'en') {
+    idx = n === 1 ? 0 : 1;
+  } else {
+    const mod10 = Math.abs(n) % 10;
+    const mod100 = Math.abs(n) % 100;
+    if (n === 1) idx = 0;
+    else if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) idx = 1;
+    else idx = 2;
+  }
+  let out = node.length > idx ? node[idx] : node[0];
+  if (args) {
+    for (const [k, v] of Object.entries(args)) out = out.replace(`{${k}}`, String(v));
+  }
+  return out;
+}
+
+function applyI18nToStatic() {
+  if (!DICT) return;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    let val = t(key);
+    if (val === key) return;
+    let args = null;
+    if (el.dataset.i18nArgs) { try { args = JSON.parse(el.dataset.i18nArgs); } catch (_) {} }
+    if (args) { for (const [k, v] of Object.entries(args)) val = val.replace(`{${k}}`, String(v)); }
+    const mode = el.dataset.i18nMode || 'text';
+    if (mode === 'placeholder') el.setAttribute('placeholder', val);
+    else if (mode === 'title') el.setAttribute('title', val);
+    else if (mode === 'html') el.innerHTML = val;
+    else el.textContent = val;
+  });
+}
+
+async function loadLocale() {
+  const lang = settings.lang || 'pl';
+  LANG = (lang === 'en') ? 'en' : 'pl';
+  try {
+    DICT = await window.electronAPI.localeGet(LANG);
+  } catch (_) { DICT = null; }
+  document.documentElement.lang = LANG;
+  applyI18nToStatic();
+  try { window.dispatchEvent(new CustomEvent('i18n-applied', { detail: { lang: LANG } })); } catch (_) {}
+}
+
 async function initSettings() {
   const s = await window.electronAPI.settingsGet();
   settings = { ...settings, ...s };
 
   $('setting-search-engine').value = settings.searchEngine || 'google';
   $('setting-homepage').value = settings.homepage || '';
+  $('setting-lang').value = settings.lang || 'pl';
   $('setting-adblock').checked = settings.adBlock !== false;
   $('setting-history').checked = settings.saveHistory !== false;
   $('setting-show-bookmarks-bar').checked = settings.showBookmarksBar === true;
@@ -338,6 +676,7 @@ async function initSettings() {
 function saveSettings() {
   settings.searchEngine = $('setting-search-engine').value;
   settings.homepage = $('setting-homepage').value;
+  settings.lang = $('setting-lang').value;
   settings.adBlock = $('setting-adblock').checked;
   settings.saveHistory = $('setting-history').checked;
   settings.clearOnExit = $('setting-clear-on-exit').checked;
@@ -348,9 +687,11 @@ function saveSettings() {
   settings.safetyScreen = $('setting-safety-screen').checked;
   window.electronAPI.settingsSet(settings);
   loadBookmarksBar();
-  // Apply/remove dark mode from all webviews
+  // Apply/remove dark mode from all webviews (respecting per-site forced dark)
   tabs.forEach(t => {
-    if (settings.darkMode) applyDarkMode(t.webview);
+    const host = getHost(t.url);
+    const forced = host && (settings.forcedDarkHosts || []).includes(host);
+    if (settings.darkMode || forced) applyDarkMode(t.webview, host);
     else removeDarkMode(t.webview);
   });
 }
@@ -361,6 +702,13 @@ document.querySelectorAll('#settings-content select, #settings-content input[typ
 
 $('setting-homepage').addEventListener('blur', saveSettings);
 
+// Live language reload (foundation: static labels + injected strings refresh)
+$('setting-lang')?.addEventListener('change', async (e) => {
+  settings.lang = e.target.value;
+  await loadLocale();
+  showToast(t('common.ok'));
+});
+
 function updateDownloadPathLabel(path) {
   const label = $('download-path-label');
   if (!label) return;
@@ -370,7 +718,7 @@ function updateDownloadPathLabel(path) {
     label.textContent = short;
     label.title = path;
   } else {
-    label.textContent = 'Domyślny folder pobierania';
+    label.textContent = t('settingsLbl.downloadsSub');
     label.title = '';
   }
 }
@@ -447,15 +795,25 @@ if (savedAccent) {
 }
 
 // ===== CLOCK =====
+let _quoteTimer = null;
 function updateClock() {
   const now = new Date();
   const h = now.getHours().toString().padStart(2, '0');
   const m = now.getMinutes().toString().padStart(2, '0');
   const s = now.getSeconds().toString().padStart(2, '0');
-  const date = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const date = now.toLocaleDateString(LANG === 'pl' ? 'pl-PL' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const clockEl = $('newtab-clock');
   if (clockEl) {
     clockEl.innerHTML = `<span class="clock-time"><span class="clock-hh">${h}</span><span class="clock-colon">:</span><span class="clock-mm">${m}</span><span class="clock-sec">${s}</span></span><span class="clock-date">${esc(date)}</span>`;
+  }
+  const greetEl = $('newtab-greet');
+  if (greetEl) {
+    const hour = now.getHours();
+    const greet = hour >= 5 && hour < 12 ? t('startpage.greetMorning')
+      : hour >= 12 && hour < 18 ? t('startpage.greetAfternoon')
+      : hour >= 18 && hour < 23 ? t('startpage.greetEvening')
+      : t('startpage.greetNight');
+    greetEl.innerHTML = `${greet}<span class="greet-wave">👋</span>`;
   }
 }
 updateClock();
@@ -537,24 +895,24 @@ function showAddSiteModal() {
     <div class="as-card" role="dialog" aria-modal="true">
       <div class="as-card-glow"></div>
       <div class="as-icon">＋</div>
-      <h3 class="as-title">Add site</h3>
-      <p class="as-sub">Pin a shortcut to your start page</p>
+      <h3 class="as-title">${t('addSite.title')}</h3>
+      <p class="as-sub">${t('addSite.subtitle')}</p>
       <div class="as-field">
-        <label class="as-label" for="add-site-url">URL</label>
+        <label class="as-label" for="add-site-url">${t('addSite.urlLabel')}</label>
         <div class="as-input-wrap">
           <img id="as-favicon" class="as-favicon" src="" alt="" hidden />
           <input id="add-site-url" type="text" placeholder="https://example.com" autocomplete="off" spellcheck="false" />
         </div>
       </div>
       <div class="as-field">
-        <label class="as-label" for="add-site-title">Name</label>
+        <label class="as-label" for="add-site-title">${t('addSite.nameLabel')}</label>
         <div class="as-input-wrap">
-          <input id="add-site-title" type="text" placeholder="My Site" autocomplete="off" spellcheck="false" />
+          <input id="add-site-title" type="text" placeholder="${t('addSite.namePlaceholder')}" autocomplete="off" spellcheck="false" />
         </div>
       </div>
       <div class="as-actions">
-        <button id="add-site-cancel" class="as-btn as-btn-ghost">Cancel</button>
-        <button id="add-site-confirm" class="as-btn as-btn-primary">Add site</button>
+        <button id="add-site-cancel" class="as-btn as-btn-ghost">${t('addSite.cancel')}</button>
+        <button id="add-site-confirm" class="as-btn as-btn-primary">${t('addSite.confirm')}</button>
       </div>
     </div>
   `;
@@ -619,11 +977,11 @@ function renderTopSites() {
       return `<div class="top-site" data-url="${esc(s.url)}" data-index="${i}">
         ${icon}
         <span class="top-site-title">${esc(s.title)}</span>
-        <button class="top-site-remove" data-index="${i}" title="Usuń">✕</button>
+        <button class="top-site-remove" data-index="${i}" title="${esc(t('startpage.removeShortcut'))}">✕</button>
       </div>`;
-    }).join('') + `<div class="top-site top-site-add" id="top-site-add-btn" title="Dodaj stronę">
+    }).join('') + `<div class="top-site top-site-add" id="top-site-add-btn" title="${esc(t('addSite.title'))}">
       <div class="ql-icon">+</div>
-      <span class="top-site-title">Add</span>
+      <span class="top-site-title">${esc(t('startpage.addShortcut'))}</span>
     </div>`;
 
     container.querySelectorAll('.top-site:not(.top-site-add)').forEach(el => {
@@ -717,31 +1075,94 @@ const MOTIVATIONAL_QUOTES = [
 function renderNewtabQuote() {
   const el = $('newtab-quote');
   if (!el) return;
-  const idx = Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length);
-  el.textContent = MOTIVATIONAL_QUOTES[idx];
+  const quotes = (DICT?.quotes && DICT.quotes.length) ? DICT.quotes : MOTIVATIONAL_QUOTES;
+  const idx = Math.floor(Math.random() * quotes.length);
+  el.textContent = quotes[idx];
+  el.classList.remove('quote-fade');
+  void el.offsetWidth;
+  el.classList.add('quote-fade');
+  if (_quoteTimer) clearTimeout(_quoteTimer);
+  _quoteTimer = setTimeout(renderNewtabQuote, 15000);
+}
+
+// ===== NEW TAB WAVE CANVAS =====
+function initNewtabWaves() {
+  const canvas = $('newtab-waves');
+  const ctx = canvas?.getContext('2d');
+  if (!ctx) return;
+
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let visible = false;
+  let frame = 0;
+  let previousTime;
+  let phase = 0;
+  let width = 0;
+  let height = 0;
+  let accent;
+
+  function drawLayer(offsetY, amplitude, speed, color, opacity, offset) {
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = opacity;
+    ctx.lineWidth = 1.2;
+    ctx.moveTo(0, offsetY + Math.sin(phase * speed + offset) * amplitude);
+    for (let x = 4; x <= width; x += 4) {
+      const y = offsetY + Math.sin(x / width * Math.PI * 4 + phase * speed + offset) * amplitude;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  function draw(time) {
+    if (previousTime !== undefined) phase += (time - previousTime) * 0.0003;
+    previousTime = time;
+    ctx.clearRect(0, 0, width, height);
+    const base = height * 0.78;
+    drawLayer(base, 18, 1, accent, 0.10, 0);
+    drawLayer(base + 24, 30, 1.35, accent, 0.07, 1.8);
+    drawLayer(base + 52, 44, 1.7, '#00d4a0', 0.05, 3.1);
+    if (!motion.matches) frame = requestAnimationFrame(draw);
+  }
+
+  function refresh() {
+    cancelAnimationFrame(frame);
+    previousTime = undefined;
+    if (visible && !document.hidden && width && height) draw(performance.now());
+  }
+
+  function updateAccent() {
+    accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff1a35';
+    refresh();
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    refresh();
+  }
+
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    refresh();
+  }).observe(canvas);
+  new ResizeObserver(resize).observe(canvas);
+  new MutationObserver(updateAccent).observe(document.documentElement, { attributeFilter: ['style'] });
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', refresh);
+  motion.addEventListener('change', refresh);
+  updateAccent();
 }
 
 // ===== PANELS =====
-let closePanelsTimer = null;
-
 function closeAllPanels(clearActive = true) {
-  if (closePanelsTimer) {
-    clearTimeout(closePanelsTimer);
-    closePanelsTimer = null;
-  }
-  Object.values(PANELS).forEach(p => {
-    if (!p.classList.contains('hidden')) {
-      p.classList.remove('open');
-      p.classList.add('closing');
-    }
+  Object.values(PANELS).forEach(panel => {
+    panel.classList.remove('open');
+    panel.inert = true;
   });
-  closePanelsTimer = setTimeout(() => {
-    Object.values(PANELS).forEach(p => {
-      p.classList.add('hidden');
-      p.classList.remove('closing', 'open');
-    });
-    closePanelsTimer = null;
-  }, 300);
   if (clearActive) {
     activePanel = null;
     [btnDownloads, btnHistory, btnBookmarksPanel, btnSettings, btnAISidebar, $('btn-notes'), btnPasswords, btnClipboard, btnPerf, btnScripts]
@@ -750,40 +1171,17 @@ function closeAllPanels(clearActive = true) {
 }
 
 function openPanel(name) {
+  const panel = PANELS[name];
+  if (!panel) return;
   if (activePanel === name) {
     closeAllPanels();
     return;
   }
-  if (closePanelsTimer) {
-    clearTimeout(closePanelsTimer);
-    closePanelsTimer = null;
-  }
 
-  const prevName = activePanel;
-  const prev = prevName ? PANELS[prevName] : null;
-
+  closeAllPanels(false);
   activePanel = name;
-
-  // Show new panel (removes display:none, element starts at hidden transform)
-  if (PANELS[name]) {
-    PANELS[name].classList.remove('hidden', 'closing');
-  }
-  // Force reflow so browser registers visible element before transitioning
-  void PANELS[name]?.offsetHeight;
-  // Trigger slide-in transition
-  if (PANELS[name]) {
-    PANELS[name].classList.add('open');
-  }
-
-  // Animate old panel out (overlaps with new panel opening)
-  if (prev && prev !== PANELS[name] && !prev.classList.contains('hidden')) {
-    prev.classList.remove('open');
-    prev.classList.add('closing');
-    setTimeout(() => {
-      prev.classList.add('hidden');
-      prev.classList.remove('closing');
-    }, 300);
-  }
+  panel.classList.add('open');
+  panel.inert = false;
 
   // Highlight active btn
   const btns = {
@@ -977,7 +1375,7 @@ function attachWebview(tab, url) {
   wv.addEventListener('did-start-loading', () => onStartLoading(tab.id));
   wv.addEventListener('did-stop-loading', () => {
     onStopLoading(tab.id);
-    applyDarkMode(wv);
+    applyDarkMode(wv, getHost(tab.url));
   });
   wv.addEventListener('did-fail-load', (e) => {
     if (e.errorCode === -3) return; // Aborted, ignore
@@ -1065,6 +1463,7 @@ function attachWebview(tab, url) {
 }
 
 function switchTab(id) {
+  if (splitContext?.enabled && splitContext.tabId !== id) exitSplit();
   activeTabId = id;
 
   document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
@@ -1087,6 +1486,11 @@ function switchTab(id) {
     setUrlBar(tab.url);
     updateNavButtons(tab);
     checkBookmarkState(tab.url);
+    if ($('btn-dark')) {
+      const h = getHost(tab.url);
+      const hosts = tab.incognito ? incognitoDarkHosts : settings.forcedDarkHosts || [];
+      $('btn-dark').classList.toggle('active', Boolean(h && hosts.includes(h)));
+    }
   } else {
     newtabPage.classList.add('active');
     hideSafetyScreen();
@@ -1102,12 +1506,19 @@ function switchTab(id) {
   }
 }
 
+function afterAnimation(element, name, complete) {
+  const animation = element.getAnimations().find(candidate => candidate.animationName === name);
+  if (animation) animation.finished.then(complete, complete);
+  else complete();
+}
+
 function closeTab(id) {
   const idx = tabs.findIndex(t => t.id === id);
   if (idx === -1) return;
 
   const tab = tabs[idx];
   if (tab.pinned) return; // Don't close pinned tabs via button
+  if (splitContext?.enabled && splitContext.tabId === id) exitSplit(false);
 
   // Save to recently closed (if not incognito and has URL)
   if (tab.url && !tab.incognito) {
@@ -1118,16 +1529,16 @@ function closeTab(id) {
 
   const tabEl = document.querySelector(`[data-tab-id="${id}"]`);
   if (tabEl) {
+    tabEl.inert = true;
     tabEl.classList.add('closing');
-    tabEl.addEventListener('animationend', () => {
-      tabEl.remove();
-    }, { once: true });
+    afterAnimation(tabEl, 'tabClose', () => tabEl.remove());
   }
   if (tab.webview) tab.webview.remove();
   tabs.splice(idx, 1);
   if (tab.incognito && !tabs.some(other => other.incognito)) {
     window.electronAPI.setIncognitoState(false);
     incognitoPartition = null;
+    incognitoDarkHosts = [];
   }
 
   if (tabs.length === 0) { createTab(); return; }
@@ -1145,15 +1556,15 @@ function reopenClosedTab() {
     localStorage.setItem('ww_closed_tabs', JSON.stringify(closedTabs));
     createTab(entry.url);
   } else {
-    showToast('Brak ostatnio zamkniętych kart', 1500);
+    showToast(t('toast.noClosedTabs'), 1500);
   }
 }
 
 function setTabTitle(id, title) {
   const tab = tabs.find(t => t.id === id);
-  if (tab) tab.title = title || 'Bez tytułu';
+  if (tab) tab.title = title || t('common.untitled');
   const el = document.querySelector(`[data-tab-id="${id}"] .tab-title`);
-  if (el) el.textContent = title || 'Bez tytułu';
+  if (el) el.textContent = title || t('common.untitled');
 }
 
 function setTabFavicon(id, url) {
@@ -1352,19 +1763,24 @@ urlBar.addEventListener('keydown', e => {
 });
 
 // Nav buttons
+function activeNavWebview() {
+  return tabs.find(t => t.id === activeTabId)?.webview;
+}
 btnBack.addEventListener('click', () => {
-  const tab = tabs.find(t => t.id === activeTabId);
-  if (tab?.webview?.canGoBack()) tab.webview.goBack();
+  const wv = activeNavWebview();
+  if (wv?.canGoBack()) wv.goBack();
 });
 btnForward.addEventListener('click', () => {
-  const tab = tabs.find(t => t.id === activeTabId);
-  if (tab?.webview?.canGoForward()) tab.webview.goForward();
+  const wv = activeNavWebview();
+  if (wv?.canGoForward()) wv.goForward();
 });
 btnReload.addEventListener('click', () => {
-  const tab = tabs.find(t => t.id === activeTabId);
-  if (tab?.webview) {
-    if (tab.loading) tab.webview.stop();
-    else tab.webview.reload();
+  const wv = activeNavWebview();
+  if (wv) {
+    const isSplit = splitContext?.enabled;
+    const busy = isSplit ? wv.isLoading() : tabs.find(t => t.id === activeTabId)?.loading;
+    if (busy) wv.stop();
+    else wv.reload();
   }
 });
 btnHome.addEventListener('click', () => {
@@ -1438,12 +1854,12 @@ btnBookmarkPage.addEventListener('click', async () => {
     window.electronAPI.bookmarksRemove(tab.url);
     btnBookmarkPage.classList.remove('bookmarked');
     btnBookmarkPage.title = 'Zapisz stronę w zakładkach';
-    showToast('Usunięto z zakładek');
+    showToast(t('toast.unbookmarked'));
   } else {
     window.electronAPI.bookmarksAdd({ url: tab.url, title: tab.title, favicon: tab.favicon });
     btnBookmarkPage.classList.add('bookmarked');
     btnBookmarkPage.title = 'Usuń z zakładek';
-    showToast('Zapisano w zakładkach ⭐');
+    showToast(t('toast.bookmarked'));
   }
   if (activePanel === 'bookmarks') loadBookmarksPanel();
   loadBookmarksBar();
@@ -1492,7 +1908,7 @@ $('btn-translate')?.addEventListener('click', e => {
   if (!popup.classList.contains('hidden')) { hideTranslatePopup(); return; }
   const tab = tabs.find(t => t.id === activeTabId);
   if (!tab?.url || tab.url.startsWith('about:') || tab.url.startsWith('chrome')) {
-    showToast('Nie można przetłumaczyć tej strony');
+    showToast(t('toast.translateFail'));
     return;
   }
   renderTranslateLangs();
@@ -1541,8 +1957,8 @@ function saveReadingList(list) {
 function toggleReadingList(url, title, favicon) {
   let list = getReadingList();
   const idx = list.findIndex(item => item.url === url);
-  if (idx >= 0) { list.splice(idx, 1); showToast('Usunięto z listy do przeczytania'); }
-  else { list.unshift({ url, title: title || url, favicon: favicon || '', date: Date.now() }); showToast('Zapisano na listę do przeczytania 📖'); }
+  if (idx >= 0) { list.splice(idx, 1); showToast(t('toast.rlistRemoved')); }
+  else { list.unshift({ url, title: title || url, favicon: favicon || '', date: Date.now() }); showToast(t('toast.rlistAdded')); }
   saveReadingList(list);
   renderReadingList();
 }
@@ -1591,11 +2007,11 @@ $('history-search').addEventListener('input', async function () {
 });
 $('bm-export-btn').addEventListener('click', async () => {
   const ok = await window.electronAPI.bookmarksExport();
-  showToast(ok ? 'Zakładki wyeksportowane' : 'Eksport anulowany');
+  showToast(ok ? t('toast.bookmarksExported') : t('toast.exportCancelled'));
 });
 $('bm-import-btn').addEventListener('click', async () => {
   const count = await window.electronAPI.bookmarksImport();
-  showToast(count > 0 ? `Zaimportowano ${count} zakładek` : 'Nie znaleziono nowych zakładek');
+  showToast(count > 0 ? tp('toast.bookmarksImported', count, { n: count }) : t('toast.noNewBookmarks'));
   loadBookmarksPanel();
   loadBookmarksBar();
 });
@@ -1612,7 +2028,7 @@ function renderFilteredBookmarks(bookmarks, q) {
   const filtered = q ? bookmarks.filter(b => b.title?.toLowerCase().includes(q.toLowerCase()) || b.url?.toLowerCase().includes(q.toLowerCase())) : bookmarks;
 
   if (!filtered.length) {
-    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">⭐</div><span>Brak zakładek.<br>Kliknij gwiazdkę na pasku adresu, aby zapisywać strony.</span></div>`;
+    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">⭐</div><span>${t('panel.emptyBookmarks')}</span></div>`;
     return;
   }
   list.innerHTML = filtered.map(b => `
@@ -1655,7 +2071,7 @@ function loadBookmarksBar() {
 
   window.electronAPI.bookmarksGet().then(bookmarks => {
     if (!bookmarks.length) {
-      listEl.innerHTML = `<span class="bb-drop-hint">Przeciągnij adresy URL tutaj, aby dodać do zakładek</span>`;
+      listEl.innerHTML = `<span class="bb-drop-hint">${t('panel.bbDropHint')}</span>`;
       return;
     }
     listEl.innerHTML = bookmarks.slice(0, 30).map(b => `
@@ -1703,7 +2119,7 @@ bookmarksBar.addEventListener('drop', e => {
   if (url && /^https?:\/\//i.test(url)) {
     window.electronAPI.bookmarksAdd({ url, title: url, favicon: '' });
     loadBookmarksBar();
-    showToast('⭐ Dodano do zakładek');
+    showToast(t('toast.bookmarked'));
   }
 });
 
@@ -1741,7 +2157,7 @@ function updateAdblockStats() {
           <span class="ab-domain-count">${count}</span>
         </div>
       `).join('')
-      : `<div style="padding:12px;text-align:center;color:var(--text-3);font-size:11px">Brak danych — przeglądaj internet, aby zobaczyć zablokowane domeny</div>`;
+      : `<div style="padding:12px;text-align:center;color:var(--text-3);font-size:11px">${t('adblock.noData')}</div>`;
   });
 }
 
@@ -1759,7 +2175,7 @@ $('ab-reset-stats')?.addEventListener('click', () => {
   adsBlockedCount = 0;
   localStorage.setItem('ww_ads_blocked', '0');
   updateAdblockStats();
-  showToast('Zresetowano statystyki');
+  showToast(t('toast.resetStats'));
 });
 
 // Whitelist
@@ -1788,7 +2204,7 @@ $('ab-whitelist-add')?.addEventListener('click', () => {
     window.electronAPI.adblockWhitelistAdd(val);
     $('ab-whitelist-input').value = '';
     loadWhitelist();
-    showToast(`Dodano do białej listy: ${val}`);
+    showToast(`${t('toast.whitelistAdded')}: ${val}`);
   }
 });
 $('ab-whitelist-input')?.addEventListener('keydown', e => {
@@ -1821,7 +2237,7 @@ $('ab-filter-add')?.addEventListener('click', () => {
     window.electronAPI.adblockCustomFilterAdd(val);
     $('ab-filter-input').value = '';
     loadCustomFilters();
-    showToast('Dodano filtr');
+    showToast(t('toast.filterAdded'));
   }
 });
 $('ab-filter-input')?.addEventListener('keydown', e => {
@@ -1856,10 +2272,10 @@ function renderSubscriptions(subs) {
   }
   el.innerHTML = subs.map(s => {
     const st = subStatuses[s.id];
-    const statusTxt = st?.status === 'updating' ? 'Aktualizowanie…'
-      : st?.status === 'error' ? `⚠ ${esc(st.error || 'Błąd')}`
-      : s.lastUpdate ? `${s.rules.toLocaleString()} reguł · ${timeAgo(new Date(s.lastUpdate).toISOString())}`
-      : s.updating ? 'Aktualizowanie…' : `${s.rules.toLocaleString()} reguł · Nie pobrano`;
+    const statusTxt = st?.status === 'updating' ? t('adblock.updating')
+      : st?.status === 'error' ? `⚠ ${esc(st.error || t('adblock.error'))}`
+      : s.lastUpdate ? `${t('adblock.rulesCount', { n: s.rules.toLocaleString() })} · ${timeAgo(new Date(s.lastUpdate).toISOString())}`
+      : s.updating ? t('adblock.updating') : `${t('adblock.rulesCount', { n: s.rules.toLocaleString() })} · ${t('adblock.notLoaded')}`;
     return `
       <div class="ab-sub-item ${st?.status === 'error' ? 'error' : ''}" data-id="${s.id}">
         <div class="ab-sub-main">
@@ -1887,7 +2303,7 @@ function renderSubscriptions(subs) {
         await window.electronAPI.adblockSubscriptionUpdate(id);
       } else if (btn.dataset.act === 'remove') {
         window.electronAPI.adblockSubscriptionRemove(id);
-        showToast('Usunięto listę filtrów');
+        showToast(t('toast.filterListRemoved'));
       }
     });
   });
@@ -1912,10 +2328,10 @@ async function loadSubscriptions() {
 
 $('ab-sub-add-preset')?.addEventListener('click', async () => {
   const url = $('ab-sub-preset').value;
-  if (!url) { showToast('Najpierw wybierz listę'); return; }
+  if (!url) { showToast(t('toast.chooseListFirst')); return; }
   const preset = SUBSCRIPTION_PRESETS.find(p => p.url === url);
   const res = await window.electronAPI.adblockSubscriptionAdd({ name: preset?.name, url });
-  showToast(res.ok ? `Dodano: ${preset?.name}` : res.error || 'Nie udało się');
+  showToast(res.ok ? t('toast.subscriptionAdded', { name: preset?.name }) : res.error || t('toast.addFail'));
 });
 
 $('ab-sub-add-custom')?.addEventListener('click', async () => {
@@ -1923,16 +2339,16 @@ $('ab-sub-add-custom')?.addEventListener('click', async () => {
   if (!url) return;
   const res = await window.electronAPI.adblockSubscriptionAdd({ name: '', url });
   if (res.ok) $('ab-sub-custom-url').value = '';
-  showToast(res.ok ? 'Dodano listę filtrów' : res.error || 'Nie udało się');
+  showToast(res.ok ? t('toast.filterListAdded') : res.error || t('toast.addFail'));
 });
 $('ab-sub-custom-url')?.addEventListener('keydown', e => {
   if (e.key === 'Enter') $('ab-sub-add-custom')?.click();
 });
 
 $('ab-sub-update-all')?.addEventListener('click', async () => {
-  showToast('Aktualizowanie wszystkich list filtrów…');
+  showToast(t('toast.updatingFilters'));
   await window.electronAPI.adblockSubscriptionsUpdateAll();
-  showToast('✓ Zaktualizowano listy filtrów');
+  showToast(t('toast.filtersUpdated'));
 });
 
 window.electronAPI.on('adblock-sub-status', (data) => {
@@ -1958,10 +2374,8 @@ const btnAdblock = (() => {
   btn.title = 'Ad Blocker';
   btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2l9 4v6c0 5-3.5 9.7-9 11-5.5-1.3-9-6-9-11V6l9-4z" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M8 12l3 3 5-5" stroke="#00d4a0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   btn.addEventListener('click', () => { openPanel('adblock'); updateAdblockStats(); loadWhitelist(); loadCustomFilters(); loadSubscriptions(); });
-  // Insert before settings
-  const settingsBtn = $('btn-settings');
-  if (settingsBtn) settingsBtn.parentNode.insertBefore(btn, settingsBtn);
-  else $('nav-right')?.appendChild(btn);
+  // Mount inside the main menu (privacy group)
+  ($('am-group-privacy') || $('nav-right'))?.appendChild(btn);
   return btn;
 })();
 
@@ -2028,10 +2442,10 @@ function renderFilteredHistory(history, q) {
 
   const todayCount = history.filter(h => new Date(h.date).toDateString() === new Date().toDateString()).length;
   const statsEl = $('history-stats');
-  if (statsEl) statsEl.textContent = history.length + ' łącznie' + (todayCount ? ' · ' + todayCount + ' dziś' : '');
+  if (statsEl) statsEl.textContent = t('panel.historyTotal', { n: history.length }) + (todayCount ? ' · ' + t('panel.historyToday', { n: todayCount }) : '');
 
   if (!filtered.length) {
-    const msg = q ? `Brak wyników dla „${esc(q)}"` : 'Brak historii przeglądania.';
+    const msg = q ? t('panel.historyNoSearch', { q: esc(q) }) : t('panel.historyEmpty');
     list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">🕐</div><span>${msg}</span></div>`;
     return;
   }
@@ -2087,16 +2501,16 @@ function renderFilteredHistory(history, q) {
         if (action === 'open-new') {
           createTab(url);
           closeAllPanels();
-          showToast('Otwarto w nowej karcie');
+          showToast(t('toast.openedNewTab'));
         } else if (action === 'copy') {
           await navigator.clipboard.writeText(url);
-          showToast('Skopiowano adres URL');
+          showToast(t('toast.urlCopied'));
         } else if (action === 'delete') {
           await window.electronAPI.historyDelete(url);
           el.style.opacity = '0';
           el.style.transform = 'translateX(30px)';
           setTimeout(() => el.remove(), 200);
-          showToast('Usunięto wpis');
+          showToast(t('toast.entryRemoved'));
         }
       });
     });
@@ -2125,17 +2539,17 @@ $('history-clear-btn').addEventListener('click', async () => {
     <div class="as-card hist-clear-card" role="dialog" aria-modal="true">
       <div class="as-card-glow"></div>
       <div class="as-icon">🗑</div>
-      <h3 class="as-title">Wyczyść historię</h3>
-      <p class="as-sub">Wybierz, co usunąć z historii przeglądania</p>
+      <h3 class="as-title">${t('panel.histClearTitle')}</h3>
+      <p class="as-sub">${t('panel.histClearSub')}</p>
       <div class="hist-clear-opts">
-        <button class="as-btn as-btn-ghost" data-range="3600000">Ostatnia godzina</button>
-        <button class="as-btn as-btn-ghost" data-range="86400000">Ostatnie 24 godziny</button>
-        <button class="as-btn as-btn-ghost" data-range="604800000">Ostatnie 7 dni</button>
-        <button class="as-btn as-btn-ghost" data-range="2592000000">Ostatnie 30 dni</button>
-        <button class="as-btn as-btn-danger" data-range="all">Wyczyść wszystko</button>
+        <button class="as-btn as-btn-ghost" data-range="3600000">${t('panel.histClear1h')}</button>
+        <button class="as-btn as-btn-ghost" data-range="86400000">${t('panel.histClear24h')}</button>
+        <button class="as-btn as-btn-ghost" data-range="604800000">${t('panel.histClear7d')}</button>
+        <button class="as-btn as-btn-ghost" data-range="2592000000">${t('panel.histClear30d')}</button>
+        <button class="as-btn as-btn-danger" data-range="all">${t('common.clearAll')}</button>
       </div>
       <div class="as-actions">
-        <button class="as-btn as-btn-ghost" id="hist-clear-cancel">Anuluj</button>
+        <button class="as-btn as-btn-ghost" id="hist-clear-cancel">${t('common.cancel')}</button>
       </div>
     </div>
   `;
@@ -2154,7 +2568,7 @@ $('history-clear-btn').addEventListener('click', async () => {
       }
       close();
       loadHistoryPanel();
-      showToast('Wyczyszczono historię');
+      showToast(t('toast.clearedHistory'));
     });
   });
 });
@@ -2312,7 +2726,7 @@ function cancelDownload(id) {
   removeActiveDownloadUI(id);
   updateDlBadge();
   _refreshDlSummary();
-  showToast('Anulowano pobieranie');
+  showToast(t('toast.downloadCancelled'));
 }
 
 function syncDownloadButtons(id) {
@@ -2408,9 +2822,9 @@ async function loadDownloadsHistory() {
         <div class="dl-meta">${formatBytes(dl.size)} · ${timeAgo(dl.date)}</div>
       </div>
       <div class="dl-actions">
-        <button class="dl-act-btn" data-action="open" data-path="${esc(dl.savePath)}" title="Otwórz plik"><svg viewBox="0 0 24 24" width="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></button>
-        <button class="dl-act-btn" data-action="folder" data-path="${esc(dl.savePath)}" title="Pokaż w folderze"><svg viewBox="0 0 24 24" width="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
-        <button class="dl-act-btn danger" data-action="delete" data-id="${esc(dl.id)}" title="Usuń z listy"><svg viewBox="0 0 24 24" width="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>
+        <button class="dl-act-btn" data-action="open" data-path="${esc(dl.savePath)}" title="${t('panel.dlOpen')}"><svg viewBox="0 0 24 24" width="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></button>
+        <button class="dl-act-btn" data-action="folder" data-path="${esc(dl.savePath)}" title="${t('panel.dlFolder')}"><svg viewBox="0 0 24 24" width="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
+        <button class="dl-act-btn danger" data-action="delete" data-id="${esc(dl.id)}" title="${t('panel.dlRemove')}"><svg viewBox="0 0 24 24" width="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></button>
       </div>
     </div>`;
   }).join('');
@@ -2448,10 +2862,10 @@ document.querySelectorAll('.dl-tab').forEach(tab => {
 });
 
 $('dl-clear-btn').addEventListener('click', () => {
-  if (confirm('Wyczyścić całą historię pobierania?')) {
+  if (confirm(t('panel.dlClearConfirm'))) {
     window.electronAPI.downloadsClear();
     loadDownloadsHistory();
-    showToast('Wyczyszczono historię pobierania');
+    showToast(t('toast.clearedDownloadHistory'));
   }
 });
 
@@ -2480,8 +2894,10 @@ function showDownloadToast(id) {
 }
 
 function closeToast(toast) {
+  if (!toast?.isConnected || toast.classList.contains('closing')) return;
+  toast.inert = true;
   toast.classList.add('closing');
-  setTimeout(() => toast.remove(), 200);
+  afterAnimation(toast, 'toastSlideOut', () => toast.remove());
 }
 
 function updateToastProgress(id, pct, speed) {
@@ -2503,10 +2919,10 @@ function finishToast(id, filename, savePath) {
     t.innerHTML = `
       <div class="dl-toast-header">
         <span>✅</span>
-        <span class="dl-toast-title">${esc(filename)} — zakończono</span>
+        <span class="dl-toast-title">${esc(filename)} — ${t('panel.done')}</span>
         <button class="dl-toast-close">✕</button>
       </div>
-      <div class="dl-toast-meta"><span style="color:var(--green);opacity:1">Pobieranie zakończone</span><button class="dl-toast-open" data-path="${esc(savePath)}">Otwórz</button></div>
+      <div class="dl-toast-meta"><span style="color:var(--green);opacity:1">${t('panel.doneSub')}</span><button class="dl-toast-open" data-path="${esc(savePath)}">${t('panel.openNow')}</button></div>
     `;
     t.querySelector('.dl-toast-close').addEventListener('click', () => closeToast(t));
     t.querySelector('.dl-toast-open')?.addEventListener('click', () => window.electronAPI.openFile(savePath));
@@ -2517,13 +2933,13 @@ function finishToast(id, filename, savePath) {
   toast.innerHTML = `
     <div class="dl-toast-header">
       <span>✅</span>
-      <span class="dl-toast-title">${esc(filename)} — zakończono</span>
+      <span class="dl-toast-title">${esc(filename)} — ${t('panel.done')}</span>
       <button class="dl-toast-close">✕</button>
     </div>
     <div class="dl-toast-bar"><div class="dl-toast-fill" style="width:100%"></div></div>
     <div class="dl-toast-meta">
-      <span style="color:var(--green);opacity:1">Zakończono</span>
-      <button class="dl-toast-open" data-path="${esc(savePath)}">Otwórz</button>
+      <span style="color:var(--green);opacity:1">${t('panel.done')}</span>
+      <button class="dl-toast-open" data-path="${esc(savePath)}">${t('panel.openNow')}</button>
     </div>
   `;
   toast.querySelector('.dl-toast-close').addEventListener('click', () => closeToast(toast));
@@ -2534,7 +2950,7 @@ function finishToast(id, filename, savePath) {
 function failToast(id) {
   const toast = $(`toast-${id}`);
   if (toast) {
-    toast.innerHTML = `<div class="dl-toast-header"><span>❌</span><span class="dl-toast-title">Nie udało się pobrać</span><button class="dl-toast-close">✕</button></div>`;
+    toast.innerHTML = `<div class="dl-toast-header"><span>❌</span><span class="dl-toast-title">${t('panel.dlDownloadFail')}</span><button class="dl-toast-close">✕</button></div>`;
     toast.querySelector('.dl-toast-close').addEventListener('click', () => closeToast(toast));
     setTimeout(() => closeToast(toast), 4000);
   }
@@ -2558,13 +2974,13 @@ async function loadPasswordsPanel() {
     $('wp-vault').classList.add('hidden');
     $('wp-unlock-error').textContent = '';
     $('wp-lock-icon').textContent = '🔑';
-    $('wp-lock-title').textContent = 'Witaj w WavePass';
-    $('wp-lock-sub').textContent = 'Wybierz główny PIN (4-6 cyfr), aby zabezpieczyć swoje hasła';
-    $('wp-unlock-input').placeholder = 'Utwórz PIN';
+    $('wp-lock-title').textContent = t('wp.welcomeTitle');
+    $('wp-lock-sub').textContent = t('wp.welcomeSub');
+    $('wp-unlock-input').placeholder = t('wp.createPinPlaceholder');
     $('wp-unlock-input').value = '';
     $('wp-unlock-input').classList.remove('hidden');
     $('wp-unlock-input').focus();
-    $('wp-unlock-btn').textContent = 'Ustaw PIN';
+    $('wp-unlock-btn').textContent = t('wp.setPin');
     $('wp-unlock-btn').classList.remove('hidden');
     $('wp-setup-btn').classList.add('hidden');
     return;
@@ -2581,13 +2997,13 @@ async function loadPasswordsPanel() {
     $('wp-vault').classList.add('hidden');
     $('wp-unlock-error').textContent = '';
     $('wp-lock-icon').textContent = '🔐';
-    $('wp-lock-title').textContent = 'Sejf zablokowany';
-    $('wp-lock-sub').textContent = 'Wpisz główny PIN, aby odblokować';
-    $('wp-unlock-input').placeholder = 'Wpisz PIN';
+    $('wp-lock-title').textContent = t('wp.lockedTitle');
+    $('wp-lock-sub').textContent = t('wp.lockedSub');
+    $('wp-unlock-input').placeholder = t('wp.pinPlaceholder');
     $('wp-unlock-input').value = '';
     $('wp-unlock-input').classList.remove('hidden');
     $('wp-unlock-input').focus();
-    $('wp-unlock-btn').textContent = 'Odblokuj';
+    $('wp-unlock-btn').textContent = t('wp.unlock');
     $('wp-unlock-btn').classList.remove('hidden');
     $('wp-setup-btn').classList.add('hidden');
   }
@@ -2620,7 +3036,7 @@ function passwordStrength(pwd) {
   if (/[a-z]/.test(pwd) && /[A-Z]/.test(pwd)) score++;
   if (/\d/.test(pwd)) score++;
   if (/[^A-Za-z0-9]/.test(pwd)) score++;
-  return { label: ['Bardzo słabe', 'Słabe', 'Średnie', 'Dobre', 'Silne', 'Bardzo silne'][score], score };
+  return { label: t(`wp.strength${score}`), score };
 }
 
 function updateGeneratedPassword() {
@@ -2659,7 +3075,7 @@ function renderPasswordsList() {
   const q = ($('wp-search')?.value || '').toLowerCase();
   const items = q ? _wpFiltered : _wpData;
   if (!items.length) {
-    const msg = q ? `Brak haseł pasujących do „${q}"` : 'Brak zapisanych haseł.<br>Zaloguj się na stronie, a WavePass zaproponuje zapisanie.';
+    const msg = q ? t('wp.noMatch', { q }) : t('wp.noPasswords');
     list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">🔑</div><span>${msg}</span></div>`;
     return;
   }
@@ -2678,9 +3094,9 @@ function renderPasswordsList() {
         ${pwRow}
       </div>
       <div class="wp-item-actions">
-        <button class="wp-item-btn" data-action="reveal" title="${revealed ? 'Ukryj hasło' : 'Pokaż hasło'}">${revealed ? '🙈' : '👁'}</button>
-        <button class="wp-item-btn" data-action="copy-user" title="Kopiuj nazwę użytkownika">👤</button>
-        <button class="wp-item-btn" data-action="copy-pass" title="Kopiuj hasło">🔑</button>
+        <button class="wp-item-btn" data-action="reveal" title="${revealed ? t('wp.hidePassword') : t('wp.showPassword')}">${revealed ? '🙈' : '👁'}</button>
+        <button class="wp-item-btn" data-action="copy-user" title="${t('wp.copyUser')}">👤</button>
+        <button class="wp-item-btn" data-action="copy-pass" title="${t('wp.copyPwd')}">🔑</button>
         <button class="wp-item-btn" data-action="edit" title="Edytuj wpis">✏️</button>
         <button class="wp-item-btn danger" data-action="delete" title="Usuń">🗑</button>
       </div>
@@ -2695,7 +3111,7 @@ function renderPasswordsList() {
       const action = btn.dataset.action;
       if (action === 'copy-user') {
         await navigator.clipboard.writeText(entry.username);
-        showToast('Skopiowano nazwę użytkownika');
+        showToast(t('toast.userCopied'));
       } else if (action === 'copy-pass') {
         copySensitive(entry.password, 'Hasło');
       } else if (action === 'reveal') {
@@ -2704,12 +3120,12 @@ function renderPasswordsList() {
       } else if (action === 'edit') {
         openPasswordEditor(entry);
       } else if (action === 'delete') {
-        if (!confirm('Usunąć to hasło?')) return;
+        if (!confirm(t('wp.deleteConfirm'))) return;
         await window.electronAPI.passwordsDelete(entry.id);
         _wpData = _wpData.filter(p => p.id !== entry.id);
         filterPasswordsList();
         renderPasswordsList();
-        showToast('Usunięto hasło');
+        showToast(t('toast.passwordRemoved'));
       }
     });
   });
@@ -2764,17 +3180,29 @@ const CMD_COMMANDS = [
   { name: 'Otwórz wydajność', desc: 'Monitor systemu', icon: '📊', action: () => { openPanel('perf'); renderPerfPanel(); }, cat: 'Panele' },
   { name: 'Otwórz bloker reklam', desc: 'Ustawienia blokera reklam', icon: '🛡', action: () => openPanel('adblock'), cat: 'Panele' },
 
-  { name: 'Przełącz tryb ciemny', desc: 'Odwróć kolory stron', icon: '🌙', action: () => { settings.darkMode = !settings.darkMode; applyDarkMode(); saveSettings(); }, cat: 'Funkcje' },
+  { name: 'Przełącz tryb ciemny', desc: 'Globalny tryb ciemny stron', icon: '🌙', shortcut: 'Ctrl+Shift+D', action: () => { settings.darkMode = !settings.darkMode; tabs.forEach(t => { if (settings.darkMode) applyDarkMode(t.webview, getHost(t.url)); else removeDarkMode(t.webview); }); saveSettings(); showToast(t('toast.darkGlobal') + (settings.darkMode ? ' ✓' : ' ✗')); }, cat: 'Funkcje' },
   { name: 'Tryb czytnika', desc: 'Czysty widok do czytania', icon: '📖', action: () => toggleReaderMode(), cat: 'Funkcje' },
   { name: 'Przetłumacz stronę', desc: 'Przetłumacz tę stronę', icon: '🌐', action: () => { const lang = prompt('Tłumacz na (kod języka):', 'pl'); if (lang) translatePage(lang); }, cat: 'Funkcje' },
   { name: 'Wyczyść dane przeglądania', desc: 'Wyczyść pamięć podręczną, cookies, historię', icon: '🗑', action: () => clearBrowsingData(), cat: 'Funkcje' },
   { name: 'Nowa karta incognito', desc: 'Prywatne przeglądanie', icon: '🕵', action: () => createIncognitoTab(), cat: 'Funkcje' },
   { name: 'DevTools', desc: 'Otwórz narzędzia deweloperskie', icon: '🔧', shortcut: 'F12', action: () => toggleDevTools(), cat: 'Funkcje' },
   { name: 'Wycisz wszystkie karty', desc: 'Wycisz / odcisz wszystkie karty', icon: '🔇', shortcut: 'Ctrl+M', action: () => { const anyMuted = tabs.some(t => t.muted); muteAllTabs(!anyMuted); }, cat: 'Funkcje' },
+  { name: 'Zablokuj hasła', desc: 'Zablokuj skarbiec haseł', icon: '🔒', action: () => lockPasswords(), cat: 'Funkcje' },
+  { name: 'Podział ekranu', desc: 'Włącz / wyłącz podział ekranu', icon: '🖥️', shortcut: 'Ctrl+Shift+2', action: () => toggleSplit(), cat: 'Funkcje' },
+  { name: 'Wyślij na telefon (QR)', desc: 'QR kod bieżącej strony', icon: '📱', action: () => { const t = tabs.find(t => t.id === activeTabId); if (t?.url) renderQR(t.url); }, cat: 'Funkcje' },
+  { name: 'Wyczyść schowek', desc: 'Wyczyść historię schowka', icon: '🧹', action: () => { if (confirm(t('toast.clipboardClearConfirm'))) { window.electronAPI.clipboardClear(true); renderClipboardPanel(); } }, cat: 'Funkcje' },
+  { name: 'Wyczyść pobierania', desc: 'Wyczyść historię pobierania', icon: '🧹', action: () => { if (confirm(t('panel.dlClearConfirm'))) { window.electronAPI.downloadsClear(); loadDownloadsHistory(); showToast(t('toast.clearedDownloadHistory')); } }, cat: 'Funkcje' },
+  { name: 'Nowa notatka', desc: 'Dodaj szybką notatkę', icon: '✏️', action: () => { openPanel('notes'); $('notes-new-btn')?.click(); }, cat: 'Panele' },
 ];
 
 let _cmdIdx = 0;
 let _cmdFiltered = [];
+
+// Lock WavePass vault (used by command palette)
+async function lockPasswords() {
+  await window.electronAPI.passwordsLock();
+  showVaultLocked();
+}
 
 function openCommandPalette() {
   const el = $('cmd-palette');
@@ -2910,7 +3338,7 @@ function showGroupMenu(tabId, x, y) {
 
   menu.querySelector('[data-action="none"]').addEventListener('click', () => { tab.group = ''; closeGroupMenu(); updateTabGroups(); });
   menu.querySelector('[data-action="new"]').addEventListener('click', () => {
-    const name = prompt('Nazwa grupy:', 'Grupa');
+    const name = prompt(t('ctxMenu.groupNamePrompt'), t('ctxMenu.group'));
     if (name) { tab.group = name; tab.groupColor = GROUP_COLORS[Math.floor(Math.random() * GROUP_COLORS.length)]; closeGroupMenu(); updateTabGroups(); }
   });
   menu.querySelectorAll('.group-color-dot').forEach(dot => {
@@ -2987,6 +3415,16 @@ async function loadWeatherWidget() {
   } catch (_) {}
 }
 
+// Refresh dynamic start-page content when the UI language changes
+window.addEventListener('i18n-applied', () => {
+  try { renderTopSites(); } catch (_) {}
+  try { renderNewtabQuote(); } catch (_) {}
+  try {
+    const weatherValue = document.querySelector('#newtop-widgets .widget-weather .widget-value');
+    if (weatherValue && weatherValue.textContent !== '--°C') loadWeatherWidget();
+  } catch (_) {}
+});
+
 function showWeatherCityInput() {
   const box = document.querySelector('.widget-city-input');
   const input = $('weather-city-input');
@@ -3005,11 +3443,11 @@ function applyWeatherCity() {
   if (city) {
     settings.weatherCity = city;
     window.electronAPI.settingsSet(settings);
-    showToast('Ustawiono lokalizację pogody: ' + city);
+    showToast(t('toast.weatherSet') + ': ' + city);
   } else {
     delete settings.weatherCity;
     window.electronAPI.settingsSet(settings);
-    showToast('Pogoda — powrót do automatycznej lokalizacji');
+    showToast(t('toast.weatherAuto'));
     $('weather-city-label').textContent = '🌍';
   }
   box.classList.add('hidden');
@@ -3034,18 +3472,56 @@ $('weather-city-input')?.addEventListener('blur', (e) => {
 });
 
 // ===== SEARCH HISTORY =====
+function siteFavicon(url) {
+  const host = getHost(url);
+  if (!host) return '';
+  return 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=64';
+}
 function renderSearchHistory() {
   const list = $('newtab-recent-list');
   if (!list) return;
   const history = JSON.parse(localStorage.getItem('ww_search_history') || '[]');
   if (!history.length) return;
-  list.innerHTML = history.slice(0, 6).map(h => `
-    <div class="newtab-recent-item" data-url="${esc(h.url)}">
-      <span>${esc(h.title || h.url)}</span>
-    </div>
-  `).join('');
+  list.innerHTML = history.slice(0, 6).map(h => {
+    const host = getHost(h.url);
+    const initial = (h.title || host || '?').trim().charAt(0).toUpperCase() || '🌐';
+    const title = (h.title || h.url || '').replace(/^(https?:\/\/)/i, '').replace(/\/$/, '');
+    return `
+      <div class="newtab-recent-item" role="button" tabindex="0" data-url="${esc(h.url)}" title="${esc(h.title || title)}" data-initial="${esc(initial)}">
+        <div class="newtab-recent-card">
+          <img class="newtab-recent-fav" alt="" src="${esc(siteFavicon(h.url))}" onerror="this.style.display='none';this.parentNode.querySelector('.newtab-recent-initial').style.display='flex'">
+          <span class="newtab-recent-initial">${esc(initial)}</span>
+          <span class="newtab-recent-host">${esc(host || title)}</span>
+          <span class="newtab-recent-title">${esc(title.length > 46 ? title.slice(0, 45) + '…' : title)}</span>
+        </div>
+        <span class="newtab-recent-x" title="${t('common.removeFromList')}">✕</span>
+      </div>`;
+  }).join('');
   list.querySelectorAll('.newtab-recent-item').forEach(el => {
-    el.addEventListener('click', () => navigateTo(el.dataset.url));
+    const url = el.dataset.url;
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.newtab-recent-x')) return; // let remove handler own it
+      navigate(url);
+    });
+    el.addEventListener('auxclick', (e) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        const activeBefore = activeTabId;
+        const id = createTab(url);
+        if (id && activeBefore !== undefined) switchTab(activeBefore);
+      }
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(url); }
+    });
+    el.querySelector('.newtab-recent-x')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      let hist = JSON.parse(localStorage.getItem('ww_search_history') || '[]');
+      hist = hist.filter(x => x.url !== url);
+      localStorage.setItem('ww_search_history', JSON.stringify(hist));
+      renderSearchHistory();
+      showToast(t('toast.recentRemoved'));
+    });
   });
 }
 function saveSearchHistory(url, title) {
@@ -3086,7 +3562,7 @@ async function showSavePasswordPrompt(webview, url, username, password) {
 
   const el = $('wp-save-prompt');
   $('wp-save-prompt-url').textContent = getHost(url) || url;
-  $('wp-save-prompt-title').textContent = sameUser ? 'Zaktualizować hasło?' : 'Zapisać hasło?';
+  $('wp-save-prompt-title').textContent = sameUser ? t('wp.updatePrompt') : t('wp.savePrompt');
   el.classList.remove('hidden');
 
   const cleanup = () => { el.classList.add('hidden'); };
@@ -3095,7 +3571,7 @@ async function showSavePasswordPrompt(webview, url, username, password) {
     _wpData = await window.electronAPI.passwordsGetAll();
     filterPasswordsList();
     if (activePanel === 'passwords') renderPasswordsList();
-    showToast(sameUser ? 'Zaktualizowano hasło' : 'Zapisano hasło');
+    showToast(sameUser ? t('wp.updated') : t('wp.saved'));
     cleanup();
   };
   $('wp-save-prompt-ignore').onclick = () => {
@@ -3172,7 +3648,7 @@ $('wp-unlock-input').addEventListener('keydown', wpPinEnter);
 
 $('wp-unlock-btn').addEventListener('click', async () => {
   const pin = $('wp-unlock-input').value;
-  if (!pin || !/^\d{4,6}$/.test(pin)) { $('wp-unlock-error').textContent = 'PIN musi mieć 4-6 cyfr'; wpShake(); return; }
+  if (!pin || !/^\d{4,6}$/.test(pin)) { $('wp-unlock-error').textContent = t('wp.pinInvalid'); wpShake(); return; }
 
   const hasPin = await window.electronAPI.passwordsHasPin();
   if (!hasPin) {
@@ -3186,7 +3662,7 @@ $('wp-unlock-btn').addEventListener('click', async () => {
         confirmEl.type = 'password';
         confirmEl.id = 'wp-unlock-confirm';
         confirmEl.className = 'wp-pin-input';
-        confirmEl.placeholder = 'Potwierdź PIN';
+        confirmEl.placeholder = t('wp.confirmPinPlaceholder');
         confirmEl.maxLength = 6;
         confirmEl.autocomplete = 'off';
         confirmEl.style.marginTop = '8px';
@@ -3194,11 +3670,11 @@ $('wp-unlock-btn').addEventListener('click', async () => {
         $('wp-unlock-input').parentNode.insertBefore(confirmEl, $('wp-unlock-error'));
         confirmEl.focus();
       }
-      $('wp-unlock-error').textContent = 'Wpisz PIN ponownie, aby potwierdzić';
-      $('wp-unlock-btn').textContent = 'Potwierdź';
+      $('wp-unlock-error').textContent = t('wp.confirmPinSub');
+      $('wp-unlock-btn').textContent = t('wp.confirm');
       return;
     }
-    if (pin !== confirm) { $('wp-unlock-error').textContent = 'Piny nie są identyczne'; $('wp-unlock-confirm').value = ''; wpShake(); return; }
+    if (pin !== confirm) { $('wp-unlock-error').textContent = t('wp.pinsMismatch'); $('wp-unlock-confirm').value = ''; wpShake(); return; }
     await window.electronAPI.passwordsSetPin(pin);
     _wpUnlocked = true;
     _wpData = [];
@@ -3207,14 +3683,14 @@ $('wp-unlock-btn').addEventListener('click', async () => {
     $('wp-lock-btn').classList.remove('hidden');
     $('wp-unlock-confirm')?.remove();
     renderPasswordsList();
-    showToast('WavePass gotowy');
+    showToast(t('toast.wavepassReady'));
     return;
   }
 
   // Unlock mode
   const ok = await window.electronAPI.passwordsCheckPin(pin);
   if (!ok) {
-    $('wp-unlock-error').textContent = 'Błędny PIN';
+    $('wp-unlock-error').textContent = t('wp.wrongPin');
     $('wp-unlock-input').value = '';
     wpShake();
     return;
@@ -3241,13 +3717,13 @@ function showVaultLocked() {
   const err = $('wp-unlock-error');
   if (err) err.textContent = '';
   $('wp-unlock-input').value = '';
-  $('wp-unlock-input').placeholder = 'Wpisz PIN';
+  $('wp-unlock-input').placeholder = t('wp.pinPlaceholder');
   $('wp-unlock-input').classList.remove('hidden');
-  $('wp-unlock-btn').textContent = 'Odblokuj';
+  $('wp-unlock-btn').textContent = t('wp.unlock');
   $('wp-unlock-btn').classList.remove('hidden');
   $('wp-lock-icon').textContent = '🔐';
-  $('wp-lock-title').textContent = 'Sejf zablokowany';
-  $('wp-lock-sub').textContent = 'Wpisz główny PIN, aby odblokować';
+  $('wp-lock-title').textContent = t('wp.lockedTitle');
+  $('wp-lock-sub').textContent = t('wp.lockedSub');
   $('wp-unlock-confirm')?.remove();
 }
 
@@ -3261,7 +3737,7 @@ function wpShake() {
 
 function copySensitive(text, label) {
   navigator.clipboard.writeText(text);
-  showToast(`${label} skopiowano · czyści się po 30 s`);
+  showToast(`${label} ${t('toast.clippedAuto')}`);
   setTimeout(() => { navigator.clipboard.writeText(''); }, 30000);
 }
 
@@ -3280,23 +3756,23 @@ function openPasswordEditor(entry) {
     <div class="as-card wp-editor" role="dialog" aria-modal="true">
       <div class="as-card-glow"></div>
       <div class="as-icon">🔑</div>
-      <h3 class="as-title">${entry ? 'Edytuj wpis' : 'Dodaj wpis'}</h3>
-      <p class="as-sub">${entry ? esc(getHost(entry.url) || 'Zapisane dane logowania') : 'Zapisz dane logowania do strony internetowej'}</p>
+      <h3 class="as-title">${entry ? t('wp.editTitle') : t('wp.editTitleNew')}</h3>
+      <p class="as-sub">${entry ? esc(getHost(entry.url) || t('wp.editDataSavedLogin')) : t('wp.editDataPrompt')}</p>
       <div class="as-field">
         <label class="as-label" for="wp-ed-url">URL</label>
         <div class="as-input-wrap"><input id="wp-ed-url" type="text" value="${esc(url)}" placeholder="https://example.com" autocomplete="off" spellcheck="false" /></div>
       </div>
       <div class="as-field">
-        <label class="as-label" for="wp-ed-user">Nazwa użytkownika</label>
+        <label class="as-label" for="wp-ed-user">${t('wp.editUsername')}</label>
         <div class="as-input-wrap"><input id="wp-ed-user" type="text" value="${esc(username)}" placeholder="you@example.com" autocomplete="off" spellcheck="false" /></div>
       </div>
       <div class="as-field">
-        <label class="as-label" for="wp-ed-pass">Hasło</label>
+        <label class="as-label" for="wp-ed-pass">${t('wp.password')}</label>
         <div class="as-input-wrap"><input id="wp-ed-pass" type="password" value="${esc(password)}" placeholder="••••••" autocomplete="off" /><button class="wp-ed-eye" id="wp-ed-eye" tabindex="-1">👁</button></div>
       </div>
       <div class="as-actions">
-        <button class="as-btn as-btn-ghost" id="wp-ed-cancel">Anuluj</button>
-        <button class="as-btn as-btn-primary" id="wp-ed-save">Zapisz</button>
+        <button class="as-btn as-btn-ghost" id="wp-ed-cancel">${t('common.cancel')}</button>
+        <button class="as-btn as-btn-primary" id="wp-ed-save">${t('common.save')}</button>
       </div>
     </div>
   `;
@@ -3327,7 +3803,7 @@ function openPasswordEditor(entry) {
     filterPasswordsList();
     renderPasswordsList();
     close();
-    showToast(entry ? 'Zaktualizowano wpis' : 'Zapisano wpis');
+    showToast(entry ? t('wp.editSaved') : t('wp.editSavedNew'));
   });
 
   urlInput.addEventListener('keydown', (e) => {
@@ -3367,7 +3843,7 @@ $('wp-auto-lock')?.addEventListener('change', () => {
 window.electronAPI.on('passwords-locked', () => {
   if (!_wpUnlocked) return;
   showVaultLocked();
-  showToast('WavePass zablokowany automatycznie');
+  showToast(t('toast.wavepassAutoLock'));
 });
 
 $('wp-add-btn')?.addEventListener('click', () => openPasswordEditor(null));
@@ -3415,7 +3891,7 @@ function watchLoginForm(webview, url) {
 $('setting-ai-model')?.addEventListener('change', function () {
   // Changing model requires reloading the pipeline
   aiPipeline = null;
-  showToast('Model załaduje się przy następnej wiadomości AI');
+  showToast(t('toast.aiModelOnMsg'));
 });
 
 $('clear-all-data-btn').addEventListener('click', async () => {
@@ -3425,10 +3901,10 @@ $('clear-all-data-btn').addEventListener('click', async () => {
     cookies: $('cd-cookies').checked,
     downloads: $('cd-downloads').checked,
   };
-  if (!Object.values(types).some(Boolean)) return showToast('Wybierz co najmniej jeden typ danych');
-  if (!confirm('Wyczyścić wybrane dane przeglądania? Tej operacji nie można cofnąć.')) return;
+  if (!Object.values(types).some(Boolean)) return showToast(t('toast.pickDataType'));
+  if (!confirm(t('settingsLbl.clearDataConfirm'))) return;
   await window.electronAPI.clearBrowsingData(types);
-  showToast('Wyczyszczono wybrane dane');
+  showToast(t('toast.clearedSelected'));
 });
 
 // ===== AI SIDEBAR =====
@@ -3460,13 +3936,13 @@ async function loadAIModel() {
     _aiLoadPromise = null;
     _aiLoadMsg = null;
     document.querySelector('.ai-bubble:last-child')?.remove();
-    addAIMessage('bot', '✅ Model AI gotowy! O co chcesz zapytać?');
+    addAIMessage('bot', t('ai.modelReady'));
     return true;
   }).catch(err => {
     _aiLoadPromise = null;
     _aiLoadMsg = null;
     document.querySelector('.ai-bubble:last-child')?.remove();
-    addAIMessage('bot', '❌ Nie udało się wczytać modelu AI: ' + err.message);
+    addAIMessage('bot', t('ai.modelFail') + err.message);
     return false;
   });
   return _aiLoadPromise;
@@ -3547,27 +4023,27 @@ $('ai-load-model').addEventListener('click', async () => {
 
 $('ai-summarize').addEventListener('click', () => {
   const tab = tabs.find(t => t.id === activeTabId);
-  if (tab?.url && !tab.url.startsWith('about')) sendAIMessage(`Podsumuj zawartość tej strony: ${tab.url}`);
-  else addAIMessage('bot', 'Najpierw otwórz stronę internetową, wtedy mogę ją podsumować.');
+  if (tab?.url && !tab.url.startsWith('about')) sendAIMessage(t('ai.summarizePrompt', { url: tab.url }));
+  else addAIMessage('bot', t('ai.noPageToSummarize'));
 });
 
 $('ai-translate').addEventListener('click', () => {
   const tab = tabs.find(t => t.id === activeTabId);
-  if (tab?.url) sendAIMessage(`Strona, na której jestem, to: ${tab.url} — czy możesz pomóc mi przetłumaczyć lub zrozumieć jej treść?`);
-  else addAIMessage('bot', 'Najpierw otwórz stronę internetową.');
+  if (tab?.url) sendAIMessage(t('ai.translatePrompt', { url: tab.url }));
+  else addAIMessage('bot', t('ai.noPage'));
 });
 
 $('ai-explain').addEventListener('click', () => {
   const tab = tabs.find(t => t.id === activeTabId);
-  if (tab?.url) sendAIMessage(`Wyjaśnij, o czym jest witryna ${tab.url} i co mogę na niej zrobić.`);
-  else addAIMessage('bot', 'Najpierw otwórz stronę internetową.');
+  if (tab?.url) sendAIMessage(t('ai.explainPrompt', { url: tab.url }));
+  else addAIMessage('bot', t('ai.noPage'));
 });
 
 $('ai-clear-chat').addEventListener('click', () => {
   aiMessages.innerHTML = `
     <div class="ai-msg ai-msg-bot">
       <div class="ai-avatar">W</div>
-      <div class="ai-bubble">Czat wyczyszczony. W czym mogę pomóc?</div>
+      <div class="ai-bubble">${t('ai.chatCleared')}</div>
     </div>
   `;
 });
@@ -3591,7 +4067,7 @@ function findInPage(forward = true) {
   if (!tab?.webview || !findInput.value) return;
   tab.webview.findInPage(findInput.value, { forward, matchCase: false });
   tab.webview.addEventListener('found-in-page', e => {
-    findCount.textContent = e.result?.matches ? `${e.result.activeMatchOrdinal}/${e.result.matches}` : 'Brak wyników';
+    findCount.textContent = e.result?.matches ? `${e.result.activeMatchOrdinal}/${e.result.matches}` : t('common.noResults');
   }, { once: true });
 }
 
@@ -3723,7 +4199,7 @@ function showToast(msg, duration = 2500) {
   t.style.fontSize = '13px';
   t.innerHTML = `<div style="display:flex;align-items:center;gap:8px;">${esc(msg)}</div>`;
   container.appendChild(t);
-  setTimeout(() => t.remove(), duration);
+  setTimeout(() => closeToast(t), duration);
 }
 
 function showUpdateToast(html, duration) {
@@ -3734,7 +4210,7 @@ function showUpdateToast(html, duration) {
   t.style.fontSize = '13px';
   t.innerHTML = html;
   container.appendChild(t);
-  if (duration) setTimeout(() => { if (t.parentNode) t.remove(); }, duration);
+  if (duration) setTimeout(() => closeToast(t), duration);
   return t;
 }
 
@@ -3770,12 +4246,12 @@ const _UPD_PILL_DOT = {
 function _updPillHTML() {
   const state = _updateState || 'available';
   const label = state === 'downloaded'
-    ? `Aktualizacja v${_updateData.version} gotowa — kliknij, aby zrestartować`
+    ? t('updater.pillDownloaded', { v: _updateData.version })
     : state === 'error'
-      ? 'Aktualizacja nie powiodła się — kliknij, aby zobaczyć szczegóły'
+      ? t('updater.pillFailed')
       : state === 'available'
-        ? `Aktualizacja do v${_updateData.version} — ${_updateData.percent || 0}%`
-        : `Sprawdzanie aktualizacji…`;
+        ? t('updater.pillAvailable', { v: _updateData.version, pct: _updateData.percent || 0 })
+        : t('updater.checking');
   return `
     <div style="display:flex;align-items:center;gap:10px;">
       <span class="upd-dot" style="background:${_UPD_PILL_DOT[state] || 'var(--accent)'};box-shadow:0 0 10px ${_UPD_PILL_DOT[state] || 'var(--accent)'};"></span>
@@ -3911,12 +4387,12 @@ function updProgressHTML(pct) {
 function updFooterButtons(state) {
   if (state === 'downloaded') {
     return [
-      { id: 'update-restart-btn', label: 'Uruchom ponownie teraz', kind: 'primary', onClick: () => window.electronAPI.updateInstall() },
-      { id: 'update-later-btn', label: 'Później', kind: 'secondary', onClick: closeUpdateModal },
+      { id: 'update-restart-btn', label: t('updater.restartNow'), kind: 'primary', onClick: () => window.electronAPI.updateInstall() },
+      { id: 'update-later-btn', label: t('updater.later'), kind: 'secondary', onClick: closeUpdateModal },
     ];
   }
   return [
-    { id: 'update-min-btn', label: 'W tle', kind: 'secondary', onClick: minimizeUpdateModal },
+    { id: 'update-min-btn', label: t('updater.background'), kind: 'secondary', onClick: minimizeUpdateModal },
   ];
 }
 
@@ -3943,8 +4419,8 @@ function initUpdater() {
   window.electronAPI.on('update-checking', () => {
     showUpdateModal({
       state: 'checking',
-      title: 'Sprawdzanie aktualizacji…',
-      sub: 'Szukanie nowszej wersji',
+      title: t('updater.checking'),
+      sub: t('updater.checkingSub'),
       body: '<div style="display:flex;justify-content:center;padding:6px 0 2px;"><div class="upd-spinner"></div></div>',
       buttons: [],
       minimize: false,
@@ -3957,8 +4433,8 @@ function initUpdater() {
     _updateData.version = ver;
     showUpdateModal({
       state: 'available',
-      title: `Dostępna aktualizacja v${esc(ver)}`,
-      sub: 'Pobieranie i instalacja automatyczna',
+      title: t('updater.availableTitle', { v: esc(ver) }),
+      sub: t('updater.availableSub'),
       body: updProgressHTML(0),
       buttons: updFooterButtons('available'),
       data: { version: ver },
@@ -3985,9 +4461,9 @@ function initUpdater() {
         closeUpdateModal();
         showUpdateModal({
           state: 'downloaded',
-          title: 'Aktualizacja gotowa',
-          sub: `v${esc(ver)} pobrano — zrestartuj, aby zainstalować`,
-          body: '<div style="display:flex;align-items:center;gap:10px;"><div class="upd-dot" style="background:#00d4a0;box-shadow:0 0 10px #00d4a0;"></div><span style="font-size:12.5px;color:var(--text-2);">Nowa wersja zostanie zastosowana po restarcie. Możesz dalej przeglądać.</span></div>',
+          title: t('updater.readyTitle'),
+          sub: t('updater.readySub', { v: esc(ver) }),
+body: '<div style="display:flex;align-items:center;gap:10px;"><div class="upd-dot" style="background:#00d4a0;box-shadow:0 0 10px #00d4a0;"></div><span style="font-size:12.5px;color:var(--text-2);">' + t('updater.readyBody') + '</span></div>',
           buttons: updFooterButtons('downloaded'),
         });
       });
@@ -3995,8 +4471,8 @@ function initUpdater() {
     }
     showUpdateModal({
       state: 'downloaded',
-      title: 'Aktualizacja gotowa',
-      sub: `v${esc(ver)} pobrano — zrestartuj, aby zainstalować`,
+      title: t('updater.readyTitle'),
+      sub: t('updater.readySub', { v: esc(ver) }),
       body: '<div style="display:flex;align-items:center;gap:10px;"><div class="upd-dot" style="background:#00d4a0;box-shadow:0 0 10px #00d4a0;"></div><span style="font-size:12.5px;color:var(--text-2);">Nowa wersja zostanie zastosowana po restarcie. Możesz dalej przeglądać.</span></div>',
       buttons: updFooterButtons('downloaded'),
     });
@@ -4011,17 +4487,17 @@ function initUpdater() {
     }
     showUpdateModal({
       state: 'error',
-      title: 'Aktualizacja nie powiodła się',
-      sub: 'Coś poszło nie tak podczas pobierania',
+      title: t('updater.failTitle'),
+      sub: t('updater.failSub'),
       body: `<div style="display:flex;gap:10px;align-items:flex-start;">
         <div style="width:32px;height:32px;border-radius:9px;background:rgba(255,90,95,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
           ${_UPD_ICONS.error}
         </div>
-        <span style="font-size:12.5px;color:var(--text-2);line-height:1.5;">${esc(msg) || 'Sprawdź połączenie i spróbuj ponownie.'}</span>
+        <span style="font-size:12.5px;color:var(--text-2);line-height:1.5;">${esc(msg) || t('updater.checkConn')}</span>
       </div>`,
       buttons: [
-        { id: 'update-retry-btn', label: 'Ponów', kind: 'primary', onClick: () => { closeUpdateModal(); window.electronAPI.updateCheck(); } },
-        { id: 'update-close-btn', label: 'Zamknij', kind: 'secondary', onClick: closeUpdateModal },
+        { id: 'update-retry-btn', label: t('updater.retry'), kind: 'primary', onClick: () => { closeUpdateModal(); window.electronAPI.updateCheck(); } },
+        { id: 'update-close-btn', label: t('common.close'), kind: 'secondary', onClick: closeUpdateModal },
       ],
     });
   });
@@ -4280,38 +4756,38 @@ function showTabContextMenu(tabId, x, y) {
   const isPinned = tab?.pinned;
   const groupColor = tab?.group || '';
   const groupItems = GROUP_COLORS.map(c => ({
-    label: c || 'None',
+    label: c || t('ctxMenu.none'),
     dot: c || null,
     active: c === groupColor,
     action: () => setGroupColor(tabId, c),
   }));
 
   createContextMenu([
-    { icon: '➕', label: 'Nowa karta', action: () => createTab() },
-    { icon: '🔄', label: 'Odśwież', action: () => tab?.webview?.reload() },
-    { icon: '📋', label: 'Zduplikuj kartę', action: () => { if (tab?.url) createTab(tab.url, tab.incognito); } },
-    { icon: '🔇', label: 'Wycisz kartę', action: () => muteTab(tabId) },
-    { icon: '📋', label: 'Kopiuj adres URL', action: () => { if (tab?.url) { navigator.clipboard.writeText(tab.url); showToast('Skopiowano adres URL'); } } },
-    { icon: '🔍', label: 'Inspekcja', action: () => { const t = tabs.find(t2 => t2.id === tabId); if (t?.webview) t.webview.openDevTools(); } },
+    { icon: '➕', label: t('ctxMenu.newTab'), action: () => createTab() },
+    { icon: '🔄', label: t('ctxMenu.reload'), action: () => tab?.webview?.reload() },
+    { icon: '📋', label: t('ctxMenu.duplicateTab'), action: () => { if (tab?.url) createTab(tab.url, tab.incognito); } },
+    { icon: '🔇', label: t('ctxMenu.muteTab'), action: () => muteTab(tabId) },
+    { icon: '📋', label: t('ctxMenu.copyUrl'), action: () => { if (tab?.url) { navigator.clipboard.writeText(tab.url); showToast(t('toast.urlCopied')); } } },
+    { icon: '🔍', label: t('ctxMenu.inspect'), action: () => { const t = tabs.find(t2 => t2.id === tabId); if (t?.webview) t.webview.openDevTools(); } },
     { separator: true },
-    { icon: '📌', label: isPinned ? 'Odepnij kartę' : 'Przypnij kartę', action: () => pinTab(tabId) },
-    { icon: '🏷', label: 'Ustaw nazwę grupy', action: () => {
-      const name = prompt('Nazwa grupy:', tab?.group || '');
+    { icon: '📌', label: isPinned ? t('ctxMenu.unpinTab') : t('ctxMenu.pinTab'), action: () => pinTab(tabId) },
+    { icon: '🏷', label: t('ctxMenu.setGroupName'), action: () => {
+      const name = prompt(t('ctxMenu.groupNamePrompt'), tab?.group || '');
       if (name !== null) {
         tab.group = name;
         updateTabGroups();
       }
     }},
-    { icon: '🎨', label: 'Kolor grupy', submenu: groupItems },
+    { icon: '🎨', label: t('ctxMenu.groupColor'), submenu: groupItems },
     { separator: true },
-    { icon: '✕', label: 'Zamknij kartę', action: () => closeTab(tabId) },
-    { label: 'Zamknij karty po prawej', action: () => { const idx = tabs.findIndex(t => t.id === tabId); if (idx >= 0) tabs.filter((t,i) => i > idx).forEach(t => closeTab(t.id)); } },
-    { label: 'Zamknij pozostałe karty', action: () => { tabs.filter(t => t.id !== tabId).forEach(t => closeTab(t.id)); } },
+    { icon: '✕', label: t('ctxMenu.closeTab'), action: () => closeTab(tabId) },
+    { label: t('ctxMenu.closeRight'), action: () => { const idx = tabs.findIndex(t => t.id === tabId); if (idx >= 0) tabs.filter((t,i) => i > idx).forEach(t => closeTab(t.id)); } },
+    { label: t('ctxMenu.closeOthers'), action: () => { tabs.filter(t => t.id !== tabId).forEach(t => closeTab(t.id)); } },
     { separator: true },
-    { label: 'Kopiuj adresy URL wszystkich kart', action: () => {
+    { label: t('ctxMenu.copyAllUrls'), action: () => {
       const urls = tabs.filter(t => t.url && t.incognito === tab?.incognito).map(t => t.url);
       navigator.clipboard.writeText(urls.join('\n'));
-      showToast('Skopiowano adresy URL ' + urls.length + ' kart');
+      showToast(tp('toast.urlsCopied', urls.length, { n: urls.length }));
     } },
   ], x, y);
 }
@@ -4492,9 +4968,9 @@ window.electronAPI.on('bookmark-url', async (data) => {
   const bookmarks = await window.electronAPI.bookmarksGet();
   if (!bookmarks.find(b => b.url === url)) {
     window.electronAPI.bookmarksAdd({ url, title: data?.title || url });
-    showToast('Zapisano w zakładkach ⭐');
+    showToast(t('toast.bookmarked'));
   } else {
-    showToast('Ta strona jest już w zakładkach');
+    showToast(t('toast.alreadyBookmarked'));
   }
   if (activePanel === 'bookmarks') loadBookmarksPanel();
   loadBookmarksBar();
@@ -4506,9 +4982,9 @@ window.electronAPI.on('bookmark-page', async (url) => {
   const bookmarks = await window.electronAPI.bookmarksGet();
   if (!bookmarks.find(b => b.url === target)) {
     window.electronAPI.bookmarksAdd({ url: target, title: tab?.title || target });
-    showToast('Zapisano w zakładkach ⭐');
+    showToast(t('toast.bookmarked'));
   } else {
-    showToast('Ta strona jest już w zakładkach');
+    showToast(t('toast.alreadyBookmarked'));
   }
   if (activePanel === 'bookmarks') loadBookmarksPanel();
   loadBookmarksBar();
@@ -4555,13 +5031,13 @@ window.electronAPI.on('show-context-menu-renderer', (data) => {
 function toggleBookmarksBar() {
   settings.showBookmarksBar = !settings.showBookmarksBar;
   loadBookmarksBar();
-  showToast(settings.showBookmarksBar ? 'Pasek zakładek widoczny' : 'Pasek zakładek ukryty');
+  showToast(settings.showBookmarksBar ? t('toast.barVisible') : t('toast.barHidden'));
 }
 
 // ===== PICTURE-IN-PICTURE TOGGLE =====
 function togglePiP() {
   const tab = tabs.find(t => t.id === activeTabId);
-  if (!tab?.webview) { showToast('Brak strony dla trybu obraz w obrazie'); return; }
+  if (!tab?.webview) { showToast(t('toast.noPipPage')); return; }
   tab.webview.executeJavaScript(`
     (function() {
       const video = document.querySelector('video');
@@ -4570,13 +5046,12 @@ function togglePiP() {
         else video.requestPictureInPicture();
       }
     })()
-  `).catch(() => showToast('Tryb obraz w obrazie niedostępny'));
+  `).catch(() => showToast(t('toast.pipUnavailable')));
 }
 
 // ===== CLEAR BROWSING DATA =====
 function clearBrowsingData() {
-  window.electronAPI.clearBrowsingData(['cache', 'cookies', 'history', 'indexedDB', 'localStorage']);
-  showToast('Wyczyszczono dane przeglądania');
+  window.electronAPI.clearBrowsingData({ history: true, cache: true, cookies: true, download: true }).then(() => showToast(t('toast.clearedBrowsing')));
 }
 
 // ===== KEYBOARD SHORTCUTS =====
@@ -4616,6 +5091,17 @@ document.addEventListener('keydown', e => {
   if (e.shiftKey && e.key.toLowerCase() === 't') {
     e.preventDefault(); reopenClosedTab(); return;
   }
+  if (e.shiftKey && e.key.toLowerCase() === 'd') {
+    e.preventDefault();
+    settings.darkMode = !settings.darkMode;
+    tabs.forEach(t => {
+      if (settings.darkMode) applyDarkMode(t.webview, getHost(t.url));
+      else removeDarkMode(t.webview);
+    });
+    saveSettings();
+    showToast(t('toast.darkGlobal') + (settings.darkMode ? ' ✓' : ' ✗'));
+    return;
+  }
   switch (e.key.toLowerCase()) {
     case 't': e.preventDefault(); createTab(); break;
     case 'w': e.preventDefault(); closeTab(activeTabId); break;
@@ -4632,7 +5118,7 @@ document.addEventListener('keydown', e => {
     case '-': e.preventDefault(); setZoom(-0.1); break;
     case '0': e.preventDefault(); {
       const tab = tabs.find(t => t.id === activeTabId);
-      if (tab?.webview) { tab.zoom = 1; tab.webview.setZoomFactor(1); showToast('Zresetowano powiększenie do 100%'); }
+      if (tab?.webview) { tab.zoom = 1; tab.webview.setZoomFactor(1); showToast(t('toast.zoomReset')); }
       break;
     }
     case 'm': e.preventDefault(); {
@@ -4779,12 +5265,12 @@ function renderNotesList() {
   $('notes-editor-view').classList.add('hidden');
 
   if (!notes.length) {
-    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📝</div><span>Brak notatek.<br>Kliknij „+ Nowa”, aby utworzyć.</span></div>`;
+    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📝</div><span>${t('notes.empty')}</span></div>`;
     return;
   }
   list.innerHTML = notes.map(n => `
     <div class="note-item" data-id="${n.id}">
-      <div class="note-item-title">${esc(n.title || 'Bez tytułu')}</div>
+      <div class="note-item-title">${esc(n.title || t('common.untitled'))}</div>
       <div class="note-item-preview">${esc(n.body.slice(0, 80))}</div>
       <div class="note-item-meta">${timeAgo(n.updated)}</div>
     </div>
@@ -4837,7 +5323,7 @@ $('notes-delete-btn').addEventListener('click', () => {
     if (!activeNoteId) return;
     const note = notes.find(n => n.id === activeNoteId);
     if (!note) return;
-    note.title = $('notes-title-input').value || 'Bez tytułu';
+    note.title = $('notes-title-input').value || t('common.untitled');
     note.body = $('notes-textarea').value;
     note.updated = new Date().toISOString();
     clearTimeout(_noteSaveTimer);
@@ -4854,7 +5340,7 @@ const btnSessions = $('btn-sessions') || (() => {
   btn.title = 'Sessions (Ctrl+Shift+E)';
   btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 4h16v16H4z" stroke="currentColor" stroke-width="1.8" rx="2"/><path d="M8 8h8M8 12h8M8 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
   btn.addEventListener('click', () => { openPanel('sessions'); renderSessionsList(); });
-  $('nav-right')?.appendChild(btn);
+  ($('am-group-productivity') || $('nav-right'))?.appendChild(btn);
   return btn;
 })();
 
@@ -4862,15 +5348,15 @@ function renderSessionsList() {
   const list = $('sessions-list');
   window.electronAPI.sessionsList().then(sessions => {
     if (!sessions.length) {
-      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📦</div><span>Brak zapisanych sesji.<br>Kliknij „+ Zapisz bieżącą”, aby zapisać otwarte karty.</span></div>`;
+      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📦</div><span>${t('session.empty')}</span></div>`;
       return;
     }
     list.innerHTML = sessions.map(s => `
       <div class="session-item" data-id="${s.id}">
         <div class="session-item-icon">📑</div>
         <div class="session-item-info">
-          <div class="session-item-title">${esc(s.name || 'Unnamed Session')}</div>
-          <div class="session-item-sub">${s.tabs?.length || 0} tabs · ${timeAgo(s.date)}</div>
+          <div class="session-item-title">${esc(s.name || t('session.unnamed'))}</div>
+          <div class="session-item-sub">${tp('session.tabsCount', s.tabs?.length || 0, { n: s.tabs?.length || 0 })} · ${timeAgo(s.date)}</div>
         </div>
         <div class="session-item-actions">
           <button class="session-item-btn" data-action="restore" title="Przywróć">▶</button>
@@ -4884,10 +5370,10 @@ function renderSessionsList() {
         const action = e.target.closest('[data-action]')?.dataset.action;
         if (action === 'restore') { restoreSession(el.dataset.id); return; }
         if (action === 'delete') {
-          if (confirm('Usunąć tę sesję?')) {
+          if (confirm(t('session.deleteConfirm'))) {
             window.electronAPI.sessionDelete(el.dataset.id);
             renderSessionsList();
-            showToast('Usunięto sesję');
+            showToast(t('toast.sessionRemoved'));
           }
           return;
         }
@@ -4907,7 +5393,7 @@ function getSessionTabs() {
 
 function saveCurrentSession(name) {
   const tabData = getSessionTabs();
-  if (!tabData.length) { showToast('Brak kart z adresami URL do zapisania'); return; }
+  if (!tabData.length) { showToast(t('toast.noTabsToSave')); return; }
   const session = {
     id: uid(),
     name: name || `Sesja ${new Date().toLocaleDateString()}`,
@@ -4915,15 +5401,15 @@ function saveCurrentSession(name) {
     date: new Date().toISOString(),
   };
   window.electronAPI.sessionSave(session);
-  showToast('✅ Zapisano sesję');
+  showToast(t('toast.sessionSaved'));
   renderSessionsList();
 }
 
 function restoreSession(id) {
   window.electronAPI.sessionGet(id).then(session => {
-    if (!session?.tabs?.length) { showToast('Sesja jest pusta'); return; }
+    if (!session?.tabs?.length) { showToast(t('toast.sessionEmpty')); return; }
     session.tabs.forEach(t => createTab(t.url));
-    showToast(`📑 Przywrócono ${session.tabs.length} kart`);
+    showToast(tp('toast.sessionTabsRestored', session.tabs.length, { n: session.tabs.length }));
     closeAllPanels();
   });
 }
@@ -4951,7 +5437,7 @@ async function checkLastSession() {
       if (restoreBtn) {
         restoreBtn.addEventListener('click', () => {
           last.tabs.forEach(t => createTab(t.url));
-          showToast(`📑 Przywrócono ${last.tabs.length} kart z ostatniej sesji`);
+          showToast('📑 ' + tp('toast.lastSessionTabsRestored', last.tabs.length, { n: last.tabs.length }));
           bar.style.display = 'none';
         });
       }
@@ -4961,7 +5447,7 @@ async function checkLastSession() {
 
 // Session save dialog
 $('session-save-btn')?.addEventListener('click', () => {
-  const name = prompt('Nazwij tę sesję:', `Sesja ${new Date().toLocaleDateString()}`);
+  const name = prompt(t('session.namePrompt'), `Sesja ${new Date().toLocaleDateString()}`);
   if (name !== null) saveCurrentSession(name);
 });
 
@@ -4976,7 +5462,7 @@ function renderExtensionsList() {
   const list = $('extensions-list');
   window.electronAPI.extensionsList().then(exts => {
     if (!exts.length) {
-      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">🧩</div><span>Brak zainstalowanych rozszerzeń.<br>Dodaj foldery do <code style="font-size:11px;background:var(--bg-4);padding:1px 5px;border-radius:2px">userData/extensions/</code></span></div>`;
+      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">🧩</div><span>${t('extensions.empty')}</span></div>`;
       return;
     }
     list.innerHTML = exts.map(ext => `
@@ -5000,7 +5486,7 @@ function renderExtensionsList() {
       cb.addEventListener('change', function () {
         const id = exts[i].id;
         window.electronAPI.extensionToggle(id, this.checked);
-        showToast(this.checked ? 'Rozszerzenie włączone' : 'Rozszerzenie wyłączone');
+        showToast(this.checked ? t('extensions.enabled') : t('extensions.disabled'));
       });
     });
   });
@@ -5010,7 +5496,7 @@ function renderExtensionsList() {
 $('ext-reload-btn')?.addEventListener('click', () => {
   window.electronAPI.extensionReloadAll();
   setTimeout(renderExtensionsList, 300);
-  showToast('Przeładowano rozszerzenia');
+  showToast(t('toast.extReloaded'));
 });
 
 // Reload on event
@@ -5026,7 +5512,7 @@ const btnExtensions = (() => {
   btn.title = 'Rozszerzenia';
   btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M10 4h4v3h-4zM17 10h3v4h-3zM4 10h3v4H4z" stroke="currentColor" stroke-width="1.8"/><path d="M10 17h4v3h-4z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>`;
   btn.addEventListener('click', () => { openPanel('extensions'); renderExtensionsList(); });
-  $('nav-right')?.appendChild(btn);
+  ($('am-group-system') || $('nav-right'))?.appendChild(btn);
   return btn;
 })();
 
@@ -5139,30 +5625,104 @@ async function toggleReaderMode() {
         const title = document.title;
         const h1 = document.querySelector('h1')?.innerText || '';
         // Try to find main content
-        const selectors = ['article', 'main', '[role="main"]', '.post-content', '.article-body', '.entry-content', '#content', '.content'];
+        const selectors = ['article', 'main', '[role="main"]', '.post-content', '.article-body', '.entry-content', '#content', '.content', 'body'];
         let el = null;
         for (const s of selectors) { el = document.querySelector(s); if (el) break; }
         if (!el) el = document.body;
-        // Remove scripts, ads, navs
+        const base = document.baseURI;
+        const abs = (u) => {
+          if (!u) return '';
+          try { return new URL(u, base).href; } catch (_) { return u; }
+        };
+        // Remove scripts, ads, navs, social, footers
         const clone = el.cloneNode(true);
-        clone.querySelectorAll('script,style,nav,footer,header,aside,.ad,.advertisement,[class*="ad-"]').forEach(e => e.remove());
-        return { title, h1, html: clone.innerHTML };
+        clone.querySelectorAll('script,style,nav,footer,header,aside,.ad,.advertisement,[class*="ad-"],[class*="social"],[class*="share"],[id*="cookie"],[class*="cookie"],[class*="newsletter"],[class*="comment"],iframe,form,input,button,figure').forEach(e => e.remove());
+        // Drop empty / too-short paragraphs to reduce cruft
+        clone.querySelectorAll('p').forEach(p => {
+          const t = (p.innerText || '').trim();
+          if (t.length < 8) p.remove();
+        });
+        // Drop headings with no following text (junk)
+        clone.querySelectorAll('h1,h2,h3,h4').forEach(h => {
+          if (!(h.innerText || '').trim()) h.remove();
+        });
+        // Rewrite relative URLs so images/links work in the overlay
+        clone.querySelectorAll('a[href]').forEach(a => a.setAttribute('href', abs(a.getAttribute('href'))));
+        clone.querySelectorAll('img[src]').forEach(i => {
+          const s = abs(i.getAttribute('src'));
+          if (s) i.setAttribute('src', s);
+        });
+        const html = clone.innerHTML;
+        const words = (clone.innerText || '').trim().split(/\\s+/).filter(w => w.length > 0).length;
+        return { title, h1, html, words, url: location.href };
       })()
     `);
+
+    const words = result.words || 0;
+    const mins = Math.max(1, Math.round(words / 200));
+    const meta = $('reader-meta');
+    meta.textContent = (result.h1 || tab.url || '') + '';
+    // Show source + reading stats meta line
+    const srcHost = getHost(result.url || tab.url || '');
+    meta.innerHTML = '';
+    const metaHost = document.createElement('span');
+    metaHost.className = 'reader-meta-src';
+    metaHost.textContent = srcHost || tab.url || '';
+    const metaWords = document.createElement('span');
+    metaWords.className = 'reader-meta-stats';
+    metaWords.textContent = words > 0 ? t('reader.metaStats', { w: words.toLocaleString('pl'), m: mins }) : '';
+    meta.appendChild(metaHost);
+    if (metaWords.textContent) meta.appendChild(metaWords);
 
     $('reader-content').innerHTML = `
       <h1>${esc(result.h1 || result.title)}</h1>
       ${result.html}
     `;
+    // Intercept link clicks to navigate within the webview
+    $('reader-content').querySelectorAll('a[href]').forEach(a => {
+      a.addEventListener('click', (e) => {
+        const href = a.getAttribute('href');
+        if (!href || href.startsWith('#')) { e.preventDefault(); return; }
+        if (e.ctrlKey || e.metaKey || e.button === 1) return;
+        e.preventDefault();
+        toggleReaderMode();     // close reader (toggles)
+        setTimeout(() => navigate(href), 0);
+      });
+    });
+    // Reset styles for this page
     $('reader-content').style.fontFamily = 'Georgia,serif';
     $('reader-content').style.fontSize = readerFontSize + 'px';
     overlay.classList.remove('hidden');
     readerActive = true;
     $('btn-reader').classList.add('active');
   } catch (e) {
-    showToast('Tryb czytnika niedostępny dla tej strony');
+    showToast(t('toast.readerUnavailable'));
   }
 }
+
+$('reader-copy')?.addEventListener('click', () => {
+  const text = $('reader-content').querySelectorAll('h1,h2,h3,p,li,blockquote').length
+    ? Array.from($('reader-content').querySelectorAll('h1,h2,h3,p,li,blockquote')).map(n => n.innerText.trim()).filter(Boolean).join('\n\n')
+    : $('reader-content').innerText;
+  if (!text) { showToast(t('toast.readerNoText')); return; }
+  navigator.clipboard.writeText(text).then(() => showToast(t('toast.readerCopied')))
+    .catch(() => showToast(t('toast.copyFail')));
+});
+
+$('reader-dl')?.addEventListener('click', () => {
+  const text = Array.from($('reader-content').querySelectorAll('h1,h2,h3,p,li,blockquote')).map(n => n.innerText.trim()).filter(Boolean).join('\n\n');
+  if (!text) { showToast(t('toast.readerNoSave')); return; }
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = (getHost(tabs.find(t => t.id === activeTabId)?.url || '') || 'artykul') + '.txt';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(href); a.remove(); }, 100);
+  showToast(t('toast.readerSaved'));
+});
 
 $('btn-reader').addEventListener('click', toggleReaderMode);
 $('reader-close').addEventListener('click', () => {
@@ -5259,8 +5819,8 @@ async function showPageStats() {
       headings: document.querySelectorAll('h1,h2,h3').length,
       paragraphs: document.querySelectorAll('p').length,
     })`);
-    showToast(`📊 ${stats.images} obrazów · ${stats.scripts} skryptów · ${stats.videos} filmów · ${stats.links} linków · ${stats.iframes} ramek · ${stats.headings} nagłówków · ${(stats.totalSize/1024).toFixed(0)}KB HTML`);
-  } catch (_) { showToast('Nie udało się pobrać statystyk strony'); }
+    showToast(t('toast.pageStats', { i: stats.images, s: stats.scripts, v: stats.videos, l: stats.links, f: stats.iframes, h: stats.headings, k: (stats.totalSize/1024).toFixed(0) }));
+  } catch (_) { showToast(t('toast.statsFail')); }
 }
 
 // ===== READING TIME ESTIMATOR =====
@@ -5279,11 +5839,11 @@ async function showReadingTime() {
     `);
     if (wordCount > 50) {
       const mins = Math.max(1, Math.round(wordCount / 200));
-      showToast(`📖 ok. ${mins} min czytania · ${wordCount} słów`, 3000);
+      showToast(t('toast.readTime', { m: mins, w: wordCount }), 3000);
     } else {
-      showToast('To nie jest strona artykułu', 1500);
+      showToast(t('toast.notArticle'), 1500);
     }
-  } catch (_) { showToast('Nie udało się oszacować czasu czytania'); }
+  } catch (_) { showToast(t('toast.readTimeFail')); }
 }
 
 // ===== SCREENSHOT =====
@@ -5358,14 +5918,14 @@ function closeScreenshotMenu() {
 // --- Mode 1: visible area ---
 async function takeScreenshot() {
   const wv = getActiveWebview();
-  if (!wv) { showToast('Brak strony do zrzutu ekranu'); return; }
+  if (!wv) { showToast(t('toast.noShotPage')); return; }
   try {
     const img = await wv.capturePage();
     flashEffect();
     const ok = await copyPngToClipboard(img.toPNG());
-    showToast(ok ? '📸 Zrzut ekranu skopiowany do schowka!' : '📸 Zapisano zrzut ekranu!');
+    showToast(ok ? t('toast.shotCopied') : t('toast.shotSaved'));
   } catch (e) {
-    showToast('Zrzut ekranu nie powiódł się: ' + e.message);
+    showToast(t('toast.shotFail') + ': ' + e.message);
   }
 }
 
@@ -5373,7 +5933,7 @@ async function takeScreenshot() {
 function startRegionScreenshot() {
   if ($('ss-region-overlay')) return;
   const wv = getActiveWebview();
-  if (!wv) { showToast('Brak strony do zrzutu ekranu'); return; }
+  if (!wv) { showToast(t('toast.noShotPage')); return; }
 
   const overlay = document.createElement('div');
   overlay.id = 'ss-region-overlay';
@@ -5443,7 +6003,7 @@ async function cropAndCopyRegion(rect) {
     const x1 = Math.min(rect.right, wvRect.right);
     const y1 = Math.min(rect.bottom, wvRect.bottom);
     const w = x1 - x0, h = y1 - y0;
-    if (w <= 0 || h <= 0) { showToast('Zaznaczenie jest poza stroną'); return; }
+    if (w <= 0 || h <= 0) { showToast(t('toast.outOfPage')); return; }
 
     const img = await wv.capturePage();
     const cropped = img.crop({
@@ -5454,17 +6014,17 @@ async function cropAndCopyRegion(rect) {
     });
     flashEffect();
     const ok = await copyPngToClipboard(cropped.toPNG());
-    showToast(ok ? '📸 Obszar skopiowany do schowka!' : '📸 Zapisano obszar!');
+    showToast(ok ? t('toast.regionCopied') : t('toast.regionSaved'));
   } catch (e) {
-    showToast('Nie udało się przechwycić obszaru: ' + e.message);
+    showToast(t('toast.captureFail') + ': ' + e.message);
   }
 }
 
 // --- Mode 3: full page (scroll capture & stitch) ---
 async function takeFullPageScreenshot() {
   const wv = getActiveWebview();
-  if (!wv) { showToast('Brak strony do zrzutu ekranu'); return; }
-  showToast('📄 Przechwytywanie całej strony…', 4000);
+  if (!wv) { showToast(t('toast.noShotPage')); return; }
+  showToast(t('toast.capturingFull'), 4000);
   let originalY = 0;
   try {
     const m = await wv.executeJavaScript(`(() => {
@@ -5512,11 +6072,11 @@ async function takeFullPageScreenshot() {
       filename: `waveweb-fullpage-${Date.now()}.png`,
       incognito: wv.hasAttribute('partition'),
     });
-    if (savedPath) showToast('📸 Zapisano zrzut całej strony w Pobieranie!');
-    else showToast('Nie udało się zapisać zrzutu całej strony');
+    if (savedPath) showToast(t('toast.shotFullSaved'));
+    else showToast(t('toast.shotFullFail'));
   } catch (e) {
     try { await wv.executeJavaScript(`window.scrollTo(0, ${originalY}); true`); } catch (_) {}
-    showToast('Nie udało się przechwycić całej strony: ' + e.message);
+    showToast(t('toast.shotFullCaptureFail') + ': ' + e.message);
   }
 }
 
@@ -5540,14 +6100,14 @@ $('btn-pip').addEventListener('click', async () => {
       })()
     `);
   } catch(e) {
-    showToast('Tryb obraz w obrazie niedostępny na tej stronie');
+    showToast(t('toast.pipPageUnavailable'));
   }
 });
 
 // ===== INCOGNITO TAB =====
 function createIncognitoTab(url = null) {
   const id = createTab(url, true);
-  showToast('Karta incognito — osobna sesja przeglądania');
+  showToast(t('toast.incognitoInfo'));
   return id;
 }
 
@@ -5638,12 +6198,14 @@ document.addEventListener('mouseout', e => {
 // ===== KEYBOARD SHORTCUTS POPUP =====
 function hideShortcuts() {
   const popup = $('shortcuts-popup');
-  if (!popup || popup.classList.contains('hidden')) return;
+  if (!popup || popup.classList.contains('hidden') || popup.classList.contains('closing')) return;
+  popup.inert = true;
   popup.classList.add('closing');
-  setTimeout(() => {
+  afterAnimation($('shortcuts-modal'), 'scModalOut', () => {
+    if (!popup.classList.contains('closing')) return;
     popup.classList.add('hidden');
     popup.classList.remove('closing');
-  }, 220);
+  });
 }
 $('shortcuts-close').addEventListener('click', hideShortcuts);
 $('shortcuts-backdrop').addEventListener('click', hideShortcuts);
@@ -5651,6 +6213,7 @@ $('shortcuts-backdrop').addEventListener('click', hideShortcuts);
 function showShortcuts() {
   const popup = $('shortcuts-popup');
   popup.classList.remove('hidden', 'closing');
+  popup.inert = false;
 }
 
 // notes panel button registered in init
@@ -5768,14 +6331,23 @@ document.querySelectorAll('#ob-accent-picker .accent-opt').forEach(btn => {
 });
 
 function closeOnboarding() {
-  $('onboarding-overlay').classList.add('hidden');
   localStorage.setItem('ww_onboarded', 'true');
+  const overlay = $('onboarding-overlay');
+  if (overlay.classList.contains('hidden') || overlay.classList.contains('closing')) return;
+  overlay.inert = true;
+  overlay.classList.add('closing');
+  afterAnimation(overlay, 'backdropFadeOut', () => {
+    overlay.classList.add('hidden');
+    overlay.classList.remove('closing');
+    overlay.inert = false;
+  });
 }
 
 // ===== INIT =====
 (async function init() {
   try {
     await initSettings();
+    await loadLocale();
 
     // AI init: nothing to do — model loads on first message
     $('ai-api-setup')?.classList.remove('hidden');
@@ -5784,6 +6356,7 @@ function closeOnboarding() {
     PANELS['notes'] = $('panel-notes');
 
     createTab();
+    initNewtabWaves();
     loadBookmarksBar();
     updateStats();
     updateStatusBar();
@@ -5827,7 +6400,7 @@ function closeOnboarding() {
         <div style="display:flex;align-items:center;gap:10px;width:100%;">
           <div style="width:32px;height:32px;border-radius:8px;background:var(--bg-4);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:16px;">📑</div>
           <div style="display:flex;flex-direction:column;flex:1;">
-            <span style="font-weight:500;color:var(--text-1);font-size:13px;">Przywrócić ${last.tabs.length} kart z ostatniej sesji?</span>
+            <span style="font-weight:500;color:var(--text-1);font-size:13px;">${t('toast.restorePrompt', { n: last.tabs.length })}</span>
           </div>
           <button id="session-restore-toast-btn" style="
             background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:var(--r-sm);
@@ -5838,7 +6411,7 @@ function closeOnboarding() {
       t.querySelector('#session-restore-toast-btn')?.addEventListener('click', () => {
         last.tabs.forEach(tab => createTab(tab.url));
         t.remove();
-        showToast('📑 Przywrócono sesję');
+        showToast(t('toast.sessionRestored'));
       });
     }, 1500);
   }
@@ -5863,7 +6436,7 @@ function closeOnboarding() {
   if (!list) return;
   window.electronAPI.clipboardGetHistory().then(items => {
     if (!items || !items.length) {
-      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📋</div><span>Schowek jest pusty.<br>Skopiowany tekst pojawi się tutaj.</span></div>`;
+      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📋</div><span>${t('clipboard.empty')}</span></div>`;
       return;
     }
     list.innerHTML = items.map(item => {
@@ -5888,7 +6461,7 @@ function closeOnboarding() {
       el.querySelector('[data-action="copy"]')?.addEventListener('click', async (e) => {
         e.stopPropagation();
         const item = items.find(i => i.id === id);
-        if (item) { await window.electronAPI.clipboardCopy(item.text); showToast('Skopiowano!'); }
+        if (item) { await window.electronAPI.clipboardCopy(item.text); showToast(t('toast.copied')); }
       });
       el.querySelector('[data-action="pin"]')?.addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -5906,7 +6479,7 @@ function closeOnboarding() {
 $('clipboard-clear-btn')?.addEventListener('click', async () => {
   await window.electronAPI.clipboardClear(true);
   renderClipboardPanel();
-  showToast('Wyczyszczono schowek');
+  showToast(t('toast.clipboardCleared'));
 });
 $('clipboard-search')?.addEventListener('input', () => {
   const q = ($('clipboard-search')?.value || '').toLowerCase();
@@ -6042,19 +6615,19 @@ async function renderScriptsPanel() {
   if (!list) return;
   const scripts = await window.electronAPI.userScriptsGet();
   if (!scripts || !scripts.length) {
-    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📜</div><span>Brak skryptów użytkownika.<br>Kliknij „+ Nowy”, aby utworzyć.</span></div>`;
+    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📜</div><span>${t('scripts.empty')}</span></div>`;
     return;
   }
   list.innerHTML = scripts.map((s, i) => `
     <div class="panel-item script-item" data-index="${i}">
       <div class="panel-item-icon" style="font-size:12px;">${s.type === 'css' ? '🎨' : '📜'}</div>
       <div class="panel-item-info">
-        <div class="panel-item-title">${esc(s.name || 'Bez nazwy')}</div>
-        <div class="panel-item-sub">${esc(s.pattern || '*')} • ${s.type || 'js'}${s.enabled !== false ? '' : ' • Wyłączony'}</div>
+        <div class="panel-item-title">${esc(s.name || t('scripts.unnamed'))}</div>
+        <div class="panel-item-sub">${esc(s.pattern || '*')} • ${s.type || 'js'}${s.enabled !== false ? '' : ' • ' + t('scripts.disabled')}</div>
       </div>
       <div class="panel-item-actions">
-        <button class="panel-item-btn" data-action="edit" title="Edytuj">✏️</button>
-        <button class="panel-item-btn danger" data-action="delete" title="Usuń">✕</button>
+        <button class="panel-item-btn" data-action="edit" title="${t('common.edit')}">✏️</button>
+        <button class="panel-item-btn danger" data-action="delete" title="${t('common.delete')}">✕</button>
       </div>
     </div>
   `).join('');
@@ -6071,31 +6644,67 @@ async function renderScriptsPanel() {
       scripts.splice(idx, 1);
       await window.electronAPI.userScriptsSave(scripts);
       renderScriptsPanel();
+      showToast(t('toast.scriptDeleted'));
     });
   });
 }
 
+let _editScriptIdx = -1;
 function editScript(idx, script) {
-  $('scripts-editor')?.classList.remove('hidden');
+  const editor = $('scripts-editor');
+  if (!editor) return;
+  _editScriptIdx = idx;
+  editor.classList.remove('hidden');
+  $('scripts-list').classList.add('hidden');
   $('script-name').value = script?.name || '';
   $('script-type').value = script?.type || 'js';
   $('script-pattern').value = script?.pattern || '*';
   $('script-code').value = script?.code || '';
-  $('scripts-save-btn')?.addEventListener('click', async () => {
-    const scripts = await window.electronAPI.userScriptsGet();
-    scripts[idx] = {
-      name: $('script-name').value,
-      type: $('script-type').value,
-      pattern: $('script-pattern').value,
-      code: $('script-code').value,
-      enabled: true,
-    };
-    await window.electronAPI.userScriptsSave(scripts);
-    $('scripts-editor')?.classList.add('hidden');
-    renderScriptsPanel();
-    showToast('Zapisano skrypt');
-  }, { once: true });
+  $('script-delete-btn')?.classList.toggle('hidden', idx < 0);
+  if (script) $('script-name').focus();
+  editor.scrollTop = 0;
 }
+
+function closeScriptEditor() {
+  _editScriptIdx = -1;
+  $('scripts-editor')?.classList.add('hidden');
+  $('scripts-list')?.classList.remove('hidden');
+}
+
+$('scripts-add-btn')?.addEventListener('click', () => editScript(-1, null));
+$('script-cancel-btn')?.addEventListener('click', closeScriptEditor);
+$('scripts-save-btn')?.addEventListener('click', async () => {
+  if (_editScriptIdx < 0) return;
+  const scripts = await window.electronAPI.userScriptsGet() || [];
+  const data = {
+    name: $('script-name').value.trim(),
+    type: $('script-type').value,
+    pattern: $('script-pattern').value.trim() || '*',
+    code: $('script-code').value,
+    enabled: true,
+  };
+  if (!data.name) { showToast(t('toast.scriptNameReq')); return; }
+  if (_editScriptIdx >= scripts.length) scripts.push(data);
+  else scripts[_editScriptIdx] = data;
+  await window.electronAPI.userScriptsSave(scripts);
+  closeScriptEditor();
+  renderScriptsPanel();
+  showToast(t('toast.scriptSaved'));
+});
+
+$('script-delete-btn')?.addEventListener('click', async () => {
+  if (_editScriptIdx < 0) return;
+  const scripts = await window.electronAPI.userScriptsGet() || [];
+  if (_editScriptIdx < scripts.length) {
+    scripts.splice(_editScriptIdx, 1);
+    await window.electronAPI.userScriptsSave(scripts);
+  }
+  closeScriptEditor();
+  renderScriptsPanel();
+  showToast(t('toast.scriptDeleted'));
+});
+
+window.renderScriptsPanel = renderScriptsPanel;
   const tabPreviewEl = document.getElementById('tab-preview');
   const tabPreviewImg = document.getElementById('tab-preview-img');
   const tabPreviewTitle = document.getElementById('tab-preview-title');
@@ -6115,7 +6724,7 @@ function editScript(idx, script) {
     tabPreviewEl.style.left = left + 'px';
 
     // Set info
-    tabPreviewTitle.textContent = tab.title || 'Bez tytułu';
+    tabPreviewTitle.textContent = tab.title || t('common.untitled');
     tabPreviewUrl.textContent = tab.url || 'about:blank';
 
     // Show loading dots, hide image
