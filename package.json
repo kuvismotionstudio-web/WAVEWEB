@@ -1,6 +1,6 @@
 {
   "name": "waveweb",
-  "version": "1.1.11",
+  "version": "1.1.12",
   "description": "WAVEWEB - Modern Chromium Browser with AI",
   "main": "src/main.js",
   "scripts": {
@@ -38,12 +38,14 @@
       "!node_modules/@huggingface/transformers/.cache/**"
     ],
     "win": {
-"icon": "assets/logowaveweb.png",
+      "icon": "assets/logowaveweb.png",
       "artifactName": "WAVEWEB-Setup-${version}.${ext}",
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -52,11 +54,15 @@
       "allowToChangeInstallationDirectory": true
     },
     "mac": {
-      "target": ["dmg"],
+      "target": [
+        "dmg"
+      ],
       "category": "public.app-category.browsers"
     },
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "category": "Network"
     },
     "publish": {
