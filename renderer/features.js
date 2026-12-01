@@ -1,0 +1,573 @@
+// ===== WAVEWEB — Wave Dock, tab sleeping, media pill =====
+// Loaded after browser.js and shares its globals (tabs, settings, t, $ ...).
+'use strict';
+
+/* ============================================================
+   MEDIA SOURCES
+   Every tab webview and every Dock app webview is a possible
+   source of sound. The pill in the navbar controls the newest
+   one that is actually audible.
+   ============================================================ */
+const mediaSources = new Map(); // key -> source
+
+function mediaTrack(key, wv, info) {
+  const src = {
+    key, wv,
+    playing: false,     // media element running (may be silent)
+    audible: false,     // has produced sound since the last navigation
+    pausedByUs: false,  // paused from the pill, so the pill keeps it for resuming
+    dismissed: false,   // hidden with the pill's ✕ until it starts again
+    muted: false,       // Dock apps only; tabs use tab.muted
+    startedAt: 0,
+    pausedAt: 0,
+    metaAt: 0,
+    meta: null,
+    ...info,
+  };
+  mediaSources.set(key, src);
+  wv.addEventListener('media-started-playing', () => {
+    src.playing = true;
+    src.pausedByUs = false;
+    src.dismissed = false;
+    src.startedAt = Date.now();
+    mediaRefresh();
+  });
+  wv.addEventListener('media-paused', () => {
+    src.playing = false;
+    src.pausedAt = Date.now();
+    mediaRefresh();
+  });
+  wv.addEventListener('did-navigate', () => {
+    src.playing = false;
+    src.audible = false;
+    src.pausedByUs = false;
+    src.meta = null;
+    mediaRefresh();
+  });
+  return src;
+}
+
+function mediaUntrack(key) {
+  if (mediaSources.delete(key)) mediaRefresh();
+}
+
+function mediaCurrent() {
+  let best = null;
+  for (const src of mediaSources.values()) {
+    if (src.dismissed) continue;
+    if (!((src.playing && src.audible) || src.pausedByUs)) continue;
+    if (!best || src.startedAt > best.startedAt) best = src;
+  }
+  return best;
+}
+
+function mediaIsMuted(src) {
+  if (src.kind === 'tab') return !!tabs.find(tab => tab.id === src.id)?.muted;
+  return src.muted;
+}
+
+function mediaFetchMeta(src) {
+  if (Date.now() - src.metaAt < 4000) return;
+  src.metaAt = Date.now();
+  src.wv.executeJavaScript(`(() => {
+    const m = navigator.mediaSession && navigator.mediaSession.metadata;
+    return m ? { title: m.title || '', artist: m.artist || '' } : null;
+  })()`).then(meta => {
+    const changed = JSON.stringify(meta) !== JSON.stringify(src.meta);
+    src.meta = meta;
+    if (changed) mediaRefresh();
+  }).catch(() => {});
+}
+
+function mediaRefresh() {
+  // Per-source indicators: equalizer on the tab, pulse on the Dock icon
+  for (const src of mediaSources.values()) {
+    const live = src.playing && src.audible;
+    if (src.kind === 'tab') {
+      const el = document.querySelector(`.tab[data-tab-id="${CSS.escape(src.id)}"]`);
+      if (!el) continue;
+      let eq = el.querySelector('.tab-audio');
+      const show = live && !mediaIsMuted(src);
+      if (show && !eq) {
+        eq = document.createElement('span');
+        eq.className = 'tab-audio ww-eq';
+        eq.innerHTML = '<i></i><i></i><i></i>';
+        eq.addEventListener('click', e => { e.stopPropagation(); muteTab(src.id); mediaRefresh(); });
+        el.insertBefore(eq, el.querySelector('.tab-close'));
+      } else if (!show && eq) {
+        eq.remove();
+      }
+    } else {
+      document.querySelector(`.dock-app[data-id="${CSS.escape(src.id)}"]`)?.classList.toggle('playing', live);
+    }
+  }
+
+  const pill = $('media-pill');
+  if (!pill) return;
+  const cur = mediaCurrent();
+  pill.hidden = !cur;
+  if (!cur) return;
+  pill.classList.toggle('paused', !cur.playing);
+  pill.classList.toggle('muted', mediaIsMuted(cur));
+  const meta = cur.meta && cur.meta.title ? cur.meta : null;
+  const title = meta ? (meta.artist ? `${meta.title} · ${meta.artist}` : meta.title) : (cur.getTitle() || '');
+  if ($('media-title').textContent !== title) $('media-title').textContent = title;
+  const icon = cur.getIcon() || defaultFavicon();
+  const img = $('media-icon');
+  if (img.dataset.src !== icon) {
+    img.dataset.src = icon;
+    img.src = icon;
+    img.onerror = () => { img.src = defaultFavicon(); };
+  }
+}
+
+$('media-toggle')?.addEventListener('click', () => {
+  const cur = mediaCurrent();
+  if (!cur) return;
+  if (cur.playing) {
+    cur.pausedByUs = true;
+    cur.wv.executeJavaScript(`document.querySelectorAll('video,audio').forEach(m => {
+      if (!m.paused) { m.pause(); m.dataset.wwPaused = '1'; }
+    })`, true).catch(() => {});
+  } else {
+    cur.wv.executeJavaScript(`document.querySelectorAll('video,audio').forEach(m => {
+      if (m.dataset.wwPaused) { delete m.dataset.wwPaused; const p = m.play(); if (p) p.catch(() => {}); }
+    })`, true).catch(() => {});
+  }
+});
+$('media-mute')?.addEventListener('click', () => {
+  const cur = mediaCurrent();
+  if (!cur) return;
+  if (cur.kind === 'tab') muteTab(cur.id);
+  else { cur.muted = !cur.muted; try { cur.wv.setAudioMuted(cur.muted); } catch (_) {} }
+  mediaRefresh();
+});
+$('media-title')?.addEventListener('click', () => mediaCurrent()?.focus());
+$('media-dismiss')?.addEventListener('click', () => {
+  const cur = mediaCurrent();
+  if (!cur) return;
+  cur.dismissed = true;
+  cur.pausedByUs = false;
+  mediaRefresh();
+});
+
+// The media events say "something is playing", not "it makes sound" — a muted
+// autoplay clip fires them too. Audibility is only available by asking.
+setInterval(() => {
+  if (!mediaSources.size) return;
+  for (const src of mediaSources.values()) {
+    let audible = false;
+    try { audible = src.wv.isCurrentlyAudible(); } catch (_) {}
+    // Audibility lingers for a moment after a pause; don't let it undo one
+    if (audible && Date.now() - src.pausedAt > 3000) {
+      src.audible = true;
+      if (!src.playing) { src.playing = true; if (!src.startedAt) src.startedAt = Date.now(); }
+    }
+  }
+  const cur = mediaCurrent();
+  if (cur) mediaFetchMeta(cur);
+  mediaRefresh();
+}, 1500);
+
+/* ============================================================
+   TAB SLEEPING
+   A sleeping tab keeps its place, title and address but gives
+   up its page (and the memory behind it) until it is shown
+   again. switchTab() wakes it.
+   ============================================================ */
+function wwTabWebviewAttached(tab, wv) {
+  tab.sleeping = false;
+  document.querySelector(`.tab[data-tab-id="${CSS.escape(tab.id)}"]`)?.classList.remove('sleeping');
+  mediaTrack('tab:' + tab.id, wv, {
+    kind: 'tab',
+    id: tab.id,
+    getTitle: () => tab.title || tab.url,
+    getIcon: () => tab.favicon,
+    focus: () => switchTab(tab.id),
+  });
+}
+
+function wwTabClosed(tab) {
+  mediaUntrack('tab:' + tab.id);
+}
+
+function canSleepTab(tab) {
+  if (!tab || !tab.webview || !tab.url) return false;
+  if (tab.id === activeTabId || tab.loading) return false;
+  if (splitContext?.enabled && splitContext.tabId === tab.id) return false;
+  const media = mediaSources.get('tab:' + tab.id);
+  if (media && (media.playing || media.pausedByUs)) return false;
+  return true;
+}
+
+function sleepTab(id) {
+  const tab = tabs.find(candidate => candidate.id === id);
+  if (!canSleepTab(tab)) return false;
+  try { tab.webview.remove(); } catch (_) {}
+  tab.webview = null;
+  tab.sleeping = true;
+  tab.loading = false;
+  tab.canGoBack = false;
+  tab.canGoForward = false;
+  mediaUntrack('tab:' + tab.id);
+  document.querySelector(`.tab[data-tab-id="${CSS.escape(tab.id)}"]`)?.classList.add('sleeping');
+  return true;
+}
+
+setInterval(() => {
+  const minutes = Number(settings.tabSleepMin ?? 60);
+  if (!(minutes > 0)) return;
+  const limit = minutes * 60000;
+  const now = Date.now();
+  tabs.forEach(tab => {
+    if (!tab.lastActive) tab.lastActive = now;
+    // Pinned tabs are the ones people expect to stay live
+    if (tab.pinned || now - tab.lastActive < limit) return;
+    sleepTab(tab.id);
+  });
+}, 30000);
+
+$('setting-tab-sleep')?.addEventListener('change', e => {
+  settings.tabSleepMin = parseInt(e.target.value, 10) || 0;
+  window.electronAPI.settingsSet(settings);
+});
+
+/* ============================================================
+   WAVE DOCK
+   ============================================================ */
+const DOCK_CATALOG = [
+  { id: 'whatsapp',  name: 'WhatsApp',      url: 'https://web.whatsapp.com/', icon: 'https://www.whatsapp.com/' },
+  { id: 'messenger', name: 'Messenger',     url: 'https://www.messenger.com/' },
+  { id: 'telegram',  name: 'Telegram',      url: 'https://web.telegram.org/', icon: 'https://telegram.org/' },
+  { id: 'discord',   name: 'Discord',       url: 'https://discord.com/app' },
+  { id: 'instagram', name: 'Instagram',     url: 'https://www.instagram.com/' },
+  { id: 'x',         name: 'X',             url: 'https://x.com/' },
+  { id: 'spotify',   name: 'Spotify',       url: 'https://open.spotify.com/' },
+  { id: 'ytmusic',   name: 'YouTube Music', url: 'https://music.youtube.com/' },
+  { id: 'youtube',   name: 'YouTube',       url: 'https://www.youtube.com/' },
+  { id: 'twitch',    name: 'Twitch',        url: 'https://www.twitch.tv/' },
+  { id: 'gmail',     name: 'Gmail',         url: 'https://mail.google.com/' },
+  { id: 'claude',    name: 'Claude',        url: 'https://claude.ai/' },
+];
+const DOCK_DEFAULT = ['whatsapp', 'messenger', 'discord', 'spotify', 'ytmusic'];
+const DOCK_MIN_W = 320;
+const DOCK_MAX_W = 760;
+
+const dock = { enabled: true, apps: [], width: 420, active: null };
+const dockViews = new Map(); // app id -> webview
+
+// Sites that sniff the browser treat the Electron tokens as "unsupported";
+// the Dock presents itself as the Chrome it is built on.
+const DOCK_UA = navigator.userAgent
+  .replace(/\sElectron\/\S+/, '')
+  .replace(/\)\s\S+\/\S+\sChrome\//, ') Chrome/');
+
+function dockSave() {
+  settings.dockEnabled = dock.enabled;
+  settings.dockApps = dock.apps;
+  settings.dockWidth = dock.width;
+  window.electronAPI.settingsSet(settings);
+}
+
+// Some web apps live on a subdomain that has no icon of its own
+function dockIconUrl(app) {
+  const known = DOCK_CATALOG.find(entry => entry.id === app.id);
+  return siteFavicon((known && known.icon) || app.url);
+}
+
+function dockIconEl(app) {
+  const img = document.createElement('img');
+  img.alt = '';
+  img.draggable = false;
+  img.src = dockIconUrl(app);
+  img.onerror = () => {
+    const letter = document.createElement('span');
+    letter.className = 'dock-letter';
+    letter.textContent = (app.name || '?').trim().charAt(0).toUpperCase();
+    img.replaceWith(letter);
+  };
+  return img;
+}
+
+function renderDock() {
+  const rail = $('wave-dock');
+  const list = $('dock-apps');
+  if (!rail || !list) return;
+  rail.hidden = !dock.enabled;
+  document.body.classList.toggle('dock-on', dock.enabled);
+  $('btn-dock')?.classList.toggle('active', dock.enabled);
+  if ($('setting-dock')) $('setting-dock').checked = dock.enabled;
+  list.textContent = '';
+  dock.apps.forEach(app => {
+    const btn = document.createElement('button');
+    btn.className = 'dock-app';
+    btn.dataset.id = app.id;
+    btn.title = app.name;
+    btn.classList.toggle('active', dock.active === app.id);
+    btn.classList.toggle('loaded', dockViews.has(app.id));
+    btn.appendChild(dockIconEl(app));
+    btn.addEventListener('click', () => dockOpen(app.id));
+    btn.addEventListener('contextmenu', e => { e.preventDefault(); dockAppMenu(app, e.clientX, e.clientY); });
+    list.appendChild(btn);
+  });
+  dockRenderPanel();
+  mediaRefresh();
+}
+
+function dockWebview(app) {
+  let wv = dockViews.get(app.id);
+  if (wv) return wv;
+  wv = document.createElement('webview');
+  wv.setAttribute('src', app.url);
+  wv.setAttribute('allowpopups', '');
+  wv.setAttribute('webpreferences', 'contextIsolation=yes');
+  wv.setAttribute('useragent', DOCK_UA);
+  const syncLoading = () => {
+    if (dock.active === app.id) $('dock-panel').classList.toggle('loading', wv.isLoading());
+  };
+  wv.addEventListener('did-start-loading', syncLoading);
+  wv.addEventListener('did-stop-loading', syncLoading);
+  wv.addEventListener('context-menu', e => {
+    const p = e.params || {};
+    window.electronAPI.showContextMenu({
+      webviewId: wv.getWebContentsId(),
+      x: p.x, y: p.y,
+      pageURL: wv.getURL(),
+      linkURL: p.linkURL || '',
+      linkText: p.linkText || '',
+      selectionText: p.selectionText || '',
+      mediaType: p.mediaType || '',
+      srcURL: p.srcURL || '',
+      canGoBack: wv.canGoBack(),
+      canGoForward: wv.canGoForward(),
+      hasVideo: !!p.hasVideoContents,
+      misspelledWord: p.misspelledWord || '',
+      dictionarySuggestions: p.dictionarySuggestions || [],
+    });
+  });
+  $('dock-view').appendChild(wv);
+  dockViews.set(app.id, wv);
+  mediaTrack('dock:' + app.id, wv, {
+    kind: 'dock',
+    id: app.id,
+    getTitle: () => app.name,
+    getIcon: () => dockIconUrl(app),
+    focus: () => { if (!dock.enabled) dockSetEnabled(true); if (dock.active !== app.id) dockOpen(app.id); },
+  });
+  return wv;
+}
+
+function dockRenderPanel() {
+  const panel = $('dock-panel');
+  const app = dock.apps.find(candidate => candidate.id === dock.active);
+  const open = dock.enabled && !!app;
+  panel.hidden = !open;
+  panel.style.setProperty('--dock-w', dock.width + 'px');
+  dockViews.forEach((wv, id) => wv.classList.toggle('on', open && id === dock.active));
+  document.querySelectorAll('.dock-app').forEach(btn => {
+    btn.classList.toggle('active', open && btn.dataset.id === dock.active);
+    btn.classList.toggle('loaded', dockViews.has(btn.dataset.id));
+  });
+  if (!open) return;
+  $('dock-head-title').textContent = app.name;
+  const icon = $('dock-head-icon');
+  icon.hidden = false;
+  icon.src = dockIconUrl(app);
+  icon.onerror = () => { icon.hidden = true; };
+  const wv = dockViews.get(app.id);
+  let loading = false;
+  try { loading = !!wv && wv.isLoading(); } catch (_) { loading = true; }
+  panel.classList.toggle('loading', loading);
+}
+
+// Clicking the open app's icon again folds the panel away; the app keeps running.
+function dockOpen(id) {
+  const app = dock.apps.find(candidate => candidate.id === id);
+  if (!app) return;
+  if (dock.active === id) { dock.active = null; dockRenderPanel(); return; }
+  dock.active = id;
+  dockWebview(app);
+  dockRenderPanel();
+}
+
+function dockUnload(id) {
+  const wv = dockViews.get(id);
+  if (wv) { try { wv.remove(); } catch (_) {} dockViews.delete(id); }
+  mediaUntrack('dock:' + id);
+  if (dock.active === id) dock.active = null;
+  dockRenderPanel();
+}
+
+function dockRemove(id) {
+  dockUnload(id);
+  dock.apps = dock.apps.filter(app => app.id !== id);
+  dockSave();
+  renderDock();
+}
+
+function dockAdd(app) {
+  if (dock.apps.some(existing => existing.id === app.id)) return;
+  dock.apps.push({ id: app.id, name: app.name, url: app.url });
+  dockSave();
+  renderDock();
+}
+
+function dockSetEnabled(enabled) {
+  dock.enabled = enabled;
+  dockSave();
+  renderDock();
+}
+
+function dockAppMenu(app, x, y) {
+  const wv = dockViews.get(app.id);
+  createContextMenu([
+    { icon: '🔄', label: t('dock.reload'), disabled: !wv, action: () => wv?.reload() },
+    { icon: '↗', label: t('dock.openTab'), action: () => createTab(wv ? wv.getURL() : app.url) },
+    { icon: '⏻', label: t('dock.unload'), disabled: !wv, action: () => dockUnload(app.id) },
+    { separator: true },
+    { icon: '✕', label: t('dock.remove'), action: () => dockRemove(app.id) },
+  ], x, y);
+}
+
+$('dock-back')?.addEventListener('click', () => {
+  const wv = dockViews.get(dock.active);
+  if (wv?.canGoBack()) wv.goBack();
+});
+$('dock-reload')?.addEventListener('click', () => dockViews.get(dock.active)?.reload());
+$('dock-open-tab')?.addEventListener('click', () => {
+  const wv = dockViews.get(dock.active);
+  const app = dock.apps.find(candidate => candidate.id === dock.active);
+  if (app) createTab(wv ? wv.getURL() : app.url);
+});
+$('dock-close')?.addEventListener('click', () => { dock.active = null; dockRenderPanel(); });
+$('btn-dock')?.addEventListener('click', () => dockSetEnabled(!dock.enabled));
+$('setting-dock')?.addEventListener('change', e => dockSetEnabled(e.target.checked));
+$('wave-dock')?.addEventListener('contextmenu', e => {
+  if (e.target.closest('.dock-app')) return;
+  e.preventDefault();
+  createContextMenu([
+    { icon: '➕', label: t('dock.add'), action: () => dockTogglePicker(true) },
+    { icon: '✕', label: t('dock.hide'), action: () => dockSetEnabled(false) },
+  ], e.clientX, e.clientY);
+});
+
+// ----- Panel resizing -----
+$('dock-resize')?.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const handle = e.currentTarget;
+  const panel = $('dock-panel');
+  const startX = e.clientX;
+  const startW = panel.getBoundingClientRect().width;
+  handle.setPointerCapture(e.pointerId);
+  // Webviews swallow pointer events, which would freeze the drag over them
+  document.body.classList.add('dock-resizing');
+  const move = ev => {
+    const max = Math.max(DOCK_MIN_W, Math.min(DOCK_MAX_W, window.innerWidth - 420));
+    dock.width = Math.round(Math.max(DOCK_MIN_W, Math.min(max, startW + ev.clientX - startX)));
+    panel.style.setProperty('--dock-w', dock.width + 'px');
+  };
+  const up = () => {
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', up);
+    handle.removeEventListener('pointercancel', up);
+    document.body.classList.remove('dock-resizing');
+    dockSave();
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up);
+  handle.addEventListener('pointercancel', up);
+});
+
+// ----- "Add app" picker -----
+function dockTogglePicker(show) {
+  const existing = $('dock-picker');
+  if (existing) {
+    existing.remove();
+    document.removeEventListener('mousedown', dockPickerOutside, true);
+    if (show !== true) return;
+  }
+  if (show === false) return;
+
+  const picker = document.createElement('div');
+  picker.id = 'dock-picker';
+  const title = document.createElement('div');
+  title.className = 'dp-title';
+  title.textContent = t('dock.addTitle');
+  const grid = document.createElement('div');
+  grid.className = 'dp-grid';
+  DOCK_CATALOG.forEach(app => {
+    const btn = document.createElement('button');
+    btn.className = 'dp-app';
+    btn.classList.toggle('added', dock.apps.some(existing => existing.id === app.id));
+    btn.appendChild(dockIconEl(app));
+    const name = document.createElement('span');
+    name.textContent = app.name;
+    btn.appendChild(name);
+    btn.addEventListener('click', () => {
+      if (dock.apps.some(existing => existing.id === app.id)) dockRemove(app.id);
+      else dockAdd(app);
+      btn.classList.toggle('added', dock.apps.some(existing => existing.id === app.id));
+    });
+    grid.appendChild(btn);
+  });
+  const custom = document.createElement('form');
+  custom.className = 'dp-custom';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.spellcheck = false;
+  input.placeholder = t('dock.customPh');
+  const add = document.createElement('button');
+  add.type = 'submit';
+  add.textContent = t('dock.addBtn');
+  custom.append(input, add);
+  custom.addEventListener('submit', e => {
+    e.preventDefault();
+    let value = input.value.trim();
+    if (!value) return;
+    if (!/^https?:\/\//i.test(value)) value = 'https://' + value;
+    let url;
+    try { url = new URL(value); } catch (_) { url = null; }
+    if (!url || !url.hostname.includes('.')) { showToast(t('dock.invalidUrl')); return; }
+    if (dock.apps.some(existing => existing.url === url.href)) { showToast(t('dock.exists')); return; }
+    dockAdd({ id: 'c' + Date.now().toString(36), name: url.hostname.replace(/^www\./, ''), url: url.href });
+    dockTogglePicker(false);
+  });
+  picker.append(title, grid, custom);
+  document.body.appendChild(picker);
+
+  const anchor = $('dock-add').getBoundingClientRect();
+  const height = picker.getBoundingClientRect().height;
+  picker.style.left = Math.round(anchor.right + 12) + 'px';
+  picker.style.top = Math.round(Math.max(8, Math.min(anchor.top - 40, window.innerHeight - height - 8))) + 'px';
+  document.addEventListener('mousedown', dockPickerOutside, true);
+}
+
+function dockPickerOutside(e) {
+  if (e.target.closest('#dock-picker') || e.target.closest('#dock-add')) return;
+  dockTogglePicker(false);
+}
+
+$('dock-add')?.addEventListener('click', () => dockTogglePicker());
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('dock-picker')) dockTogglePicker(false);
+});
+// A click inside a webview never reaches this document
+window.addEventListener('blur', () => { if ($('dock-picker')) dockTogglePicker(false); });
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(async function initFeatures() {
+  let saved = {};
+  try { saved = (await window.electronAPI.settingsGet()) || {}; } catch (_) {}
+  dock.enabled = saved.dockEnabled !== false;
+  dock.apps = Array.isArray(saved.dockApps)
+    ? saved.dockApps.filter(app => app && app.id && app.url).map(app => ({ id: String(app.id), name: String(app.name || app.url), url: String(app.url) }))
+    : DOCK_CATALOG.filter(app => DOCK_DEFAULT.includes(app.id)).map(app => ({ ...app }));
+  const width = Number(saved.dockWidth);
+  dock.width = Number.isFinite(width) ? Math.max(DOCK_MIN_W, Math.min(DOCK_MAX_W, width)) : 420;
+  if ($('setting-tab-sleep')) $('setting-tab-sleep').value = String(saved.tabSleepMin ?? 60);
+  // Tabs opened before this file loaded
+  tabs.forEach(tab => { if (tab.webview && !mediaSources.has('tab:' + tab.id)) wwTabWebviewAttached(tab, tab.webview); });
+  renderDock();
+})();

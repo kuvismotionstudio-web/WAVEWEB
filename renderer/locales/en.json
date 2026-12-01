@@ -86,7 +86,9 @@
     "readLaterTip": "Read later",
     "translateTip": "Translate page",
     "verticalTabsTip": "Toggle vertical tabs",
-    "moreBookmarksTip": "More bookmarks"
+    "moreBookmarksTip": "More bookmarks",
+    "dock": "Wave Dock",
+    "dockTip": "Show or hide Wave Dock"
   },
   "settings": {
     "langLabel": "Language",
@@ -230,7 +232,9 @@
     ],
     "pageStats": "📊 {i} images · {s} scripts · {v} videos · {l} links · {f} iframes · {h} headings · {k}KB HTML",
     "readTime": "📖 ~{m} min read · {w} words",
-    "restorePrompt": "Restore {n} tabs from last session?"
+    "restorePrompt": "Restore {n} tabs from last session?",
+    "tabSlept": "Tab put to sleep",
+    "tabCantSleep": "This tab can't sleep right now"
   },
   "startpage": {
     "subtitle": "Your AI-powered browser",
@@ -317,7 +321,7 @@
     "downloads": "Filter downloads..."
   },
   "wp": {
-    "title": "🔑 WavePass",
+    "title": "WavePass",
     "autoLockTip": "Auto-lock vault after inactivity",
     "generator": "🎲 Password generator",
     "add": "➕ Add",
@@ -370,7 +374,7 @@
     "password": "Password"
   },
   "adblock": {
-    "title": "🛡 Ad blocker",
+    "title": "Ad blocker",
     "blockedTotal": "Blocked total",
     "domains": "Domains",
     "filters": "Filters",
@@ -397,7 +401,7 @@
     "empty": "No notes yet.<br>Click “+ New” to create one."
   },
   "perf": {
-    "title": "📊 Performance",
+    "title": "Performance",
     "refresh": "↻ Refresh",
     "monitoring": "Monitoring…",
     "processTitle": "Electron process",
@@ -425,6 +429,28 @@
     "model": "Model",
     "zoom": "Zoom level",
     "accent": "Accent color",
+    "accentCustom": "Custom color",
+    "theme": "Theme",
+    "themeSub": "Colors of the whole interface",
+    "themeDefault": "Crimson (default)",
+    "themeOcean": "Ocean",
+    "themeGraphite": "Graphite",
+    "themeAmoled": "AMOLED (pure black)",
+    "themeLight": "Light",
+    "themeSystem": "Match system",
+    "compact": "Compact mode",
+    "compactSub": "Shorter tab and navigation bars",
+    "bgGradient": "Animated gradient",
+    "bgSolid": "Solid",
+    "bgImage": "Custom image",
+    "wallpaper": "Wallpaper",
+    "wallpaperNone": "No image selected",
+    "wallpaperSet": "Image set",
+    "wallpaperChoose": "Choose",
+    "wallpaperRemove": "Remove",
+    "wallpaperError": "Could not load the image",
+    "bgDim": "Dimming",
+    "bgBlur": "Blur",
     "bgEffect": "Background effect",
     "darkSites": "Dark mode for sites",
     "searchEngineSub": "Default search provider",
@@ -441,7 +467,17 @@
     "accentSub": "Main accent color",
     "bgEffectSub": "New tab page background",
     "darkSitesSub": "Force dark theme on all sites",
-    "clearDataConfirm": "Clear selected browsing data? This operation cannot be undone."
+    "clearDataConfirm": "Clear selected browsing data? This operation cannot be undone.",
+    "dock": "Wave Dock",
+    "dockSub": "Side rail with apps: messengers, music, your own sites",
+    "tabSleep": "Tab sleeping",
+    "tabSleepSub": "Frees the memory of tabs left unused for the chosen time",
+    "tabSleepOff": "Off",
+    "tabSleep1h": "1 hour",
+    "tabSleep2h": "2 hours",
+    "import": "Import from another browser",
+    "importSub": "Bookmarks and history from Chrome, Edge or Brave, passwords from a CSV file",
+    "importBtn": "Import"
   },
   "ai": {
     "local": "🧠 Local AI",
@@ -475,7 +511,7 @@
     ]
   },
   "clipboard": {
-    "title": "📋 Clipboard",
+    "title": "Clipboard",
     "clear": "Clear",
     "empty": "Clipboard is empty.<br>Copied text will appear here."
   },
@@ -563,10 +599,11 @@
     "pause": "Pause",
     "delete": "Delete",
     "clearAll": "Clear all",
-    "openFile": "Open file"
+    "openFile": "Open file",
+    "sleepTab": "Put tab to sleep"
   },
-"scripts": {
-    "empty": "No user scripts yet.<br>Click \u201c+ New\u201d to create one.",
+  "scripts": {
+    "empty": "No user scripts yet.<br>Click “+ New” to create one.",
     "unnamed": "Untitled",
     "disabled": "Disabled",
     "save": "Save",
@@ -637,5 +674,91 @@
     "Fretting over details is fine until it kills the big picture. Take the first step.",
     "The world won't bend to your will, but you can point your will at action.",
     "Whatever you have overthought for the hundredth time, you probably already have the answer."
-  ]
+  ],
+  "dock": {
+    "add": "Add app",
+    "addTitle": "Apps in Wave Dock",
+    "customPh": "Address of your own site…",
+    "addBtn": "Add",
+    "back": "Back",
+    "reload": "Reload",
+    "openTab": "Open in a tab",
+    "close": "Close panel",
+    "unload": "Shut the app down",
+    "remove": "Remove from Dock",
+    "hide": "Hide Wave Dock",
+    "invalidUrl": "Invalid address",
+    "exists": "This site is already in the Dock"
+  },
+  "media": {
+    "goto": "Go to the sound source",
+    "playPause": "Play / pause",
+    "mute": "Mute / unmute",
+    "dismiss": "Hide"
+  },
+  "ws": {
+    "title": "Workspaces",
+    "newPh": "New workspace…",
+    "rename": "Rename",
+    "delete": "Delete (tabs are moved)"
+  },
+  "site": {
+    "state_ok": "Connection is secure (HTTPS)",
+    "state_warn": "Connection is not encrypted",
+    "state_bad": "Warning: possible phishing site",
+    "blocked7": "blocked on this site in 7 days",
+    "permissions": "Permissions",
+    "clearData": "Clear site data",
+    "dataCleared": "Removed data of {host}",
+    "dataClearFail": "Could not remove the data"
+  },
+  "perm": {
+    "camera": "Camera",
+    "microphone": "Microphone",
+    "geolocation": "Location",
+    "notifications": "Notifications",
+    "ask": "Ask",
+    "allow": "Allow",
+    "block": "Block",
+    "wants": "wants to use:",
+    "allowBtn": "Allow",
+    "blockBtn": "Block"
+  },
+  "privacy": {
+    "title": "Privacy report",
+    "blockedWeek": "Blocked in 7 days",
+    "trackers": "Trackers",
+    "companies": "Companies",
+    "week": "Last 7 days",
+    "companiesTitle": "Who tried to track you",
+    "trackersTitle": "Most blocked domains",
+    "sitesTitle": "Sites with the most blocks",
+    "reset": "Clear report",
+    "resetDone": "Report cleared",
+    "empty": "Nothing blocked yet",
+    "domains": [
+      "{n} domain",
+      "{n} domains"
+    ]
+  },
+  "import": {
+    "title": "Import from another browser",
+    "browsers": "Bookmarks and history",
+    "none": "Chrome, Edge or Brave were not found on this computer",
+    "bookmarks": "Bookmarks",
+    "history": "History",
+    "run": "Import",
+    "working": "Importing…",
+    "done": "Imported: {b} bookmarks, {h} history entries.",
+    "partial": "Some data could not be read.",
+    "passwords": "Passwords",
+    "passwordsHint": "In Chrome or Edge open Settings → Passwords → Export passwords and choose the saved CSV file. WavePass must be unlocked. Delete the file afterwards — it holds the passwords in plain text.",
+    "csvBtn": "Import passwords from a CSV file",
+    "unlockFirst": "Unlock WavePass first",
+    "csvBad": "This file does not look like a password export",
+    "passwordsDone": [
+      "Imported {n} password",
+      "Imported {n} passwords"
+    ]
+  }
 }

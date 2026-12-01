@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WAVEWEB</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="features.css" />
+  <link rel="stylesheet" href="extras.css" />
 </head>
 <body>
 
@@ -31,6 +33,11 @@
 
   <!-- ===== TABS BAR ===== -->
   <div id="tabsbar">
+    <button id="ws-switcher" title="Przestrzenie" data-i18n="ws.title" data-i18n-mode="title">
+      <span class="ws-dot"></span>
+      <span class="ws-name"></span>
+      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
     <div id="tab-group-bar" class="tab-group-bar"></div>
     <div id="tabs-scroll">
       <div id="tabs-container">
@@ -86,6 +93,23 @@
     </div>
 
     <div id="nav-right">
+      <!-- Mini player for whichever tab or Dock app is playing sound -->
+      <div id="media-pill" hidden>
+        <span class="ww-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        <img id="media-icon" alt="" draggable="false" />
+        <button id="media-title" title="Przejdź do źródła" data-i18n="media.goto" data-i18n-mode="title"></button>
+        <button class="media-btn" id="media-toggle" title="Odtwórz / pauza" data-i18n="media.playPause" data-i18n-mode="title">
+          <svg class="ic-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
+          <svg class="ic-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+        </button>
+        <button class="media-btn" id="media-mute" title="Wycisz / odcisz" data-i18n="media.mute" data-i18n-mode="title">
+          <svg class="ic-sound" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
+          <svg class="ic-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l4 5M21 9.5l-4 5"/></svg>
+        </button>
+        <button class="media-btn" id="media-dismiss" title="Ukryj" data-i18n="media.dismiss" data-i18n-mode="title">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
       <div class="nav-cluster" id="nav-primary">
         <button class="nav-btn" id="btn-downloads" title="Pobieranie (Ctrl+J)" data-i18n="nav.downloadsTip" data-i18n-mode="title" data-i18n-args='{"k":"Ctrl+J"}'>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3v13M7 11l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 19h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -101,7 +125,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             <circle cx="12" cy="12" r="10" stroke="url(#aiN)" stroke-width="1.8"/>
             <path d="M8 9h8M8 12h8M8 15h5" stroke="url(#aiN)" stroke-width="1.8" stroke-linecap="round"/>
-            <defs><linearGradient id="aiN" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#ff1a35"/><stop offset="100%" style="stop-color:#ff4444"/></linearGradient></defs>
+            <defs><linearGradient id="aiN" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:var(--accent)"/><stop offset="100%" style="stop-color:var(--accent2)"/></linearGradient></defs>
           </svg>
         </button>
       </div>
@@ -150,6 +174,9 @@
             <button class="nav-btn" id="btn-pip" title="Obraz w obrazie" data-i18n="nav.pipTip" data-i18n-mode="title">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="4" width="20" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><rect x="12" y="11" width="8" height="5" rx="1" stroke="currentColor" stroke-width="1.5" fill="var(--bg-1)"/></svg>
             </button>
+            <button class="nav-btn" id="btn-dock" title="Wave Dock" data-i18n="nav.dockTip" data-i18n-mode="title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M9 3v18" stroke="currentColor" stroke-width="1.8"/><path d="M5.6 8h.8M5.6 12h.8M5.6 16h.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </button>
           </div>
         </div>
 
@@ -158,6 +185,9 @@
           <div class="am-grid" id="am-group-privacy">
             <button class="nav-btn" id="btn-incognito" title="Nowa karta incognito (Ctrl+Shift+N)" data-i18n="nav.incognitoTip" data-i18n-mode="title" data-i18n-args='{"k":"Ctrl+Shift+N"}'>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><line x1="18" y1="4" x2="20" y2="6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="4" y1="4" x2="6" y2="6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </button>
+            <button class="nav-btn" id="btn-privacy" title="Raport prywatności" data-i18n="privacy.title" data-i18n-mode="title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 14v-2M12 14V9.5M15 14v-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </button>
             <button class="nav-btn" id="btn-passwords" title="WavePass (Ctrl+Shift+P)" data-i18n="nav.passwordsTip" data-i18n-mode="title" data-i18n-args='{"k":"Ctrl+Shift+P"}'>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="16" r="1.5" fill="currentColor"/><path d="M8 11V8a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -225,6 +255,34 @@
   <!-- ===== MAIN AREA ===== -->
   <div id="browser-body">
 
+    <!-- Wave Dock: rail of pinned web apps + the panel the open one lives in -->
+    <aside id="wave-dock" hidden>
+      <div id="dock-apps"></div>
+      <button id="dock-add" title="Dodaj aplikację" data-i18n="dock.add" data-i18n-mode="title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </aside>
+    <section id="dock-panel" hidden>
+      <header id="dock-head">
+        <img id="dock-head-icon" alt="" draggable="false" />
+        <span id="dock-head-title"></span>
+        <button class="dock-hbtn" id="dock-back" title="Wstecz" data-i18n="dock.back" data-i18n-mode="title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <button class="dock-hbtn" id="dock-reload" title="Odśwież" data-i18n="dock.reload" data-i18n-mode="title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+        </button>
+        <button class="dock-hbtn" id="dock-open-tab" title="Otwórz w karcie" data-i18n="dock.openTab" data-i18n-mode="title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>
+        </button>
+        <button class="dock-hbtn" id="dock-close" title="Zamknij panel" data-i18n="dock.close" data-i18n-mode="title">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div id="dock-view"></div>
+      <div id="dock-resize"></div>
+    </section>
+
     <!-- Webview + NewTab container -->
     <div id="content-area">
       <div id="webview-container"></div>
@@ -247,6 +305,8 @@
       <!-- NEW TAB PAGE -->
       <div id="newtab-page" class="active">
         <div id="newtab-bg">
+          <div id="newtab-wallpaper"></div>
+          <div id="newtab-wallpaper-dim"></div>
           <div class="newtab-orb o1"></div>
           <div class="newtab-orb o2"></div>
           <div class="newtab-orb o3"></div>
@@ -410,7 +470,7 @@
     <!-- WAVEPASS PANEL -->
     <div id="panel-passwords" class="side-panel">
       <div class="panel-header">
-        <span class="panel-title" data-i18n="wp.title" data-i18n-mode="text">🔑 WavePass</span>
+        <span class="panel-title" data-i18n="wp.title" data-i18n-mode="text">WavePass</span>
         <div class="panel-header-actions">
           <select id="wp-auto-lock" class="wp-autolock-select" title="Automatyczne blokowanie sejfu po bezczynności" data-i18n="wp.autoLockTip" data-i18n-mode="title">
             <option value="1">1 min</option>
@@ -445,7 +505,7 @@
             <span id="wp-gen-strength-label" data-i18n="wp.strength" data-i18n-mode="text">Silne</span>
           </div>
           <div class="wp-gen-opts">
-            <label class="wp-gen-len" data-i18n="wp.length" data-i18n-mode="text"><span>Długość</span><input type="range" id="wp-gen-len" min="8" max="64" value="16" /><b id="wp-gen-len-val">16</b></label>
+            <label class="wp-gen-len"><span data-i18n="wp.length" data-i18n-mode="text">Długość</span><input type="range" id="wp-gen-len" min="8" max="64" value="16" /><b id="wp-gen-len-val">16</b></label>
             <label class="wp-gen-sym"><input type="checkbox" id="wp-gen-symbols" checked /> symbole</label>
           </div>
         </div>
@@ -465,7 +525,7 @@
     <!-- HISTORY PANEL -->
     <div id="panel-history" class="side-panel">
       <div class="panel-header">
-        <span class="panel-title" data-i18n="panel.history" data-i18n-mode="text">📜 Historia</span>
+        <span class="panel-title" data-i18n="panel.history" data-i18n-mode="text">Historia</span>
         <div class="panel-header-actions">
           <span id="history-stats" class="panel-stats"></span>
           <button id="history-clear-btn" class="panel-action-btn">Wyczyść</button>
@@ -497,9 +557,51 @@
     </div>
 
     <!-- ADBLOCK PANEL -->
+    <div id="panel-privacy" class="side-panel">
+      <div class="panel-header">
+        <span class="panel-title" data-i18n="privacy.title" data-i18n-mode="text">Raport prywatności</span>
+        <button class="panel-close-btn" data-panel="privacy">✕</button>
+      </div>
+      <div id="privacy-content" class="panel-list">
+        <div class="adblock-stats-header">
+          <div class="ab-stat-card">
+            <span class="ab-stat-num" id="pr-total">0</span>
+            <span class="ab-stat-label" data-i18n="privacy.blockedWeek" data-i18n-mode="text">Zablokowane w 7 dni</span>
+          </div>
+          <div class="ab-stat-card">
+            <span class="ab-stat-num" id="pr-trackers">0</span>
+            <span class="ab-stat-label" data-i18n="privacy.trackers" data-i18n-mode="text">Trackery</span>
+          </div>
+          <div class="ab-stat-card">
+            <span class="ab-stat-num" id="pr-companies">0</span>
+            <span class="ab-stat-label" data-i18n="privacy.companies" data-i18n-mode="text">Firmy</span>
+          </div>
+        </div>
+        <div class="adblock-section">
+          <div class="adblock-section-title" data-i18n="privacy.week" data-i18n-mode="text">Ostatnie 7 dni</div>
+          <div id="pr-chart"></div>
+        </div>
+        <div class="adblock-section">
+          <div class="adblock-section-title" data-i18n="privacy.companiesTitle" data-i18n-mode="text">Kto próbował Cię śledzić</div>
+          <div id="pr-company-list" class="pr-list"></div>
+        </div>
+        <div class="adblock-section">
+          <div class="adblock-section-title" data-i18n="privacy.trackersTitle" data-i18n-mode="text">Najczęściej blokowane domeny</div>
+          <div id="pr-tracker-list" class="pr-list"></div>
+        </div>
+        <div class="adblock-section">
+          <div class="adblock-section-title" data-i18n="privacy.sitesTitle" data-i18n-mode="text">Strony z największą liczbą blokad</div>
+          <div id="pr-site-list" class="pr-list"></div>
+        </div>
+        <div class="adblock-section">
+          <button id="pr-reset" class="panel-action-btn" data-i18n="privacy.reset" data-i18n-mode="text">Wyczyść raport</button>
+        </div>
+      </div>
+    </div>
+
     <div id="panel-adblock" class="side-panel">
       <div class="panel-header">
-        <span class="panel-title" data-i18n="adblock.title" data-i18n-mode="text">🛡 Bloker reklam</span>
+        <span class="panel-title" data-i18n="adblock.title" data-i18n-mode="text">Bloker reklam</span>
         <button class="panel-close-btn" data-panel="adblock">✕</button>
       </div>
       <div id="adblock-content" class="panel-list">
@@ -584,7 +686,7 @@
     <!-- EXTENSIONS PANEL -->
     <div id="panel-extensions" class="side-panel">
       <div class="panel-header">
-        <span class="panel-title">🧩 Rozszerzenia</span>
+        <span class="panel-title">Rozszerzenia</span>
         <div class="panel-header-actions">
           <button id="ext-reload-btn" class="panel-action-btn" title="Przeładuj wszystkie rozszerzenia">↻</button>
           <button class="panel-close-btn" data-panel="extensions">✕</button>
@@ -668,6 +770,37 @@
               <input type="checkbox" id="setting-show-bookmarks-bar" />
               <span class="toggle-slider"></span>
             </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="settingsLbl.import" data-i18n-mode="text">Import z innej przeglądarki</span>
+              <small data-i18n="settingsLbl.importSub" data-i18n-mode="text">Zakładki i historia z Chrome, Edge lub Brave, hasła z pliku CSV</small>
+            </div>
+            <button id="btn-import-open" class="panel-action-btn" data-i18n="settingsLbl.importBtn" data-i18n-mode="text">Importuj</button>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="settingsLbl.dock" data-i18n-mode="text">Wave Dock</span>
+              <small data-i18n="settingsLbl.dockSub" data-i18n-mode="text">Boczny pasek z aplikacjami: komunikatory, muzyka, własne strony</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-dock" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="settingsLbl.tabSleep" data-i18n-mode="text">Usypianie kart</span>
+              <small data-i18n="settingsLbl.tabSleepSub" data-i18n-mode="text">Zwalnia pamięć kart nieużywanych przez wybrany czas</small>
+            </div>
+            <select id="setting-tab-sleep" class="settings-select">
+              <option value="0" data-i18n="settingsLbl.tabSleepOff" data-i18n-mode="text">Wyłączone</option>
+              <option value="5">5 min</option>
+              <option value="15">15 min</option>
+              <option value="30">30 min</option>
+              <option value="60" selected data-i18n="settingsLbl.tabSleep1h" data-i18n-mode="text">1 godz.</option>
+              <option value="120" data-i18n="settingsLbl.tabSleep2h" data-i18n-mode="text">2 godz.</option>
+            </select>
           </div>
           <div class="settings-row">
             <div class="settings-label">
@@ -775,16 +908,43 @@
           </div>
           <div class="settings-row">
             <div class="settings-label">
+              <span data-i18n="settingsLbl.theme" data-i18n-mode="text">Motyw</span>
+              <small data-i18n="settingsLbl.themeSub" data-i18n-mode="text">Kolory całego interfejsu</small>
+            </div>
+            <select id="setting-theme" class="settings-select">
+              <option value="default" data-i18n="settingsLbl.themeDefault" data-i18n-mode="text">Karmazyn (domyślny)</option>
+              <option value="ocean" data-i18n="settingsLbl.themeOcean" data-i18n-mode="text">Ocean</option>
+              <option value="graphite" data-i18n="settingsLbl.themeGraphite" data-i18n-mode="text">Grafit</option>
+              <option value="amoled" data-i18n="settingsLbl.themeAmoled" data-i18n-mode="text">AMOLED (czysta czerń)</option>
+              <option value="light" data-i18n="settingsLbl.themeLight" data-i18n-mode="text">Jasny</option>
+              <option value="system" data-i18n="settingsLbl.themeSystem" data-i18n-mode="text">Jak w systemie</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="settingsLbl.compact" data-i18n-mode="text">Tryb kompaktowy</span>
+              <small data-i18n="settingsLbl.compactSub" data-i18n-mode="text">Niższe paski kart i nawigacji</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-compact" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
               <span data-i18n="settingsLbl.accent" data-i18n-mode="text">Kolor akcentu</span>
               <small data-i18n="settingsLbl.accentSub" data-i18n-mode="text">Główny kolor akcentu</small>
             </div>
             <div id="accent-picker">
-              <button class="accent-opt active" data-color="6c63ff" style="background:#ff1a35" title="Fioletowy"></button>
+              <button class="accent-opt" data-color="6c63ff" style="background:#6c63ff" title="Fioletowy"></button>
               <button class="accent-opt" data-color="0078d4" style="background:#0078d4" title="Niebieski"></button>
               <button class="accent-opt" data-color="00d4a0" style="background:#00d4a0" title="Morski"></button>
-              <button class="accent-opt" data-color="ff5050" style="background:#ff5050" title="Czerwony"></button>
+              <button class="accent-opt active" data-color="ff1a35" style="background:#ff1a35" title="Czerwony"></button>
               <button class="accent-opt" data-color="ff8844" style="background:#ff8844" title="Pomarańczowy"></button>
               <button class="accent-opt" data-color="ffd060" style="background:#ffd060" title="Żółty"></button>
+              <label class="accent-custom" id="accent-custom" data-i18n="settingsLbl.accentCustom" data-i18n-mode="title" title="Własny kolor">
+                <input type="color" id="accent-custom-input" value="#ff1a35">
+              </label>
             </div>
           </div>
           <div class="settings-row">
@@ -793,10 +953,35 @@
               <small data-i18n="settingsLbl.bgEffectSub" data-i18n-mode="text">Tło strony nowej karty</small>
             </div>
             <select id="setting-bg-effect" class="settings-select">
-              <option value="gradient">Gradient</option>
-              <option value="solid">Jednolite</option>
-              <option value="none">Brak</option>
+              <option value="gradient" data-i18n="settingsLbl.bgGradient" data-i18n-mode="text">Animowany gradient</option>
+              <option value="solid" data-i18n="settingsLbl.bgSolid" data-i18n-mode="text">Jednolite</option>
+              <option value="image" data-i18n="settingsLbl.bgImage" data-i18n-mode="text">Własny obraz</option>
             </select>
+          </div>
+          <div id="wallpaper-settings" hidden>
+            <div class="settings-row">
+              <div class="settings-label">
+                <span data-i18n="settingsLbl.wallpaper" data-i18n-mode="text">Tapeta</span>
+                <small id="wallpaper-status" data-i18n="settingsLbl.wallpaperNone" data-i18n-mode="text">Nie wybrano obrazu</small>
+              </div>
+              <div class="wallpaper-actions">
+                <button id="btn-wallpaper-choose" class="settings-btn" style="font-size:11px" data-i18n="settingsLbl.wallpaperChoose" data-i18n-mode="text">Wybierz</button>
+                <button id="btn-wallpaper-remove" class="settings-btn wallpaper-remove" style="font-size:11px" data-i18n="settingsLbl.wallpaperRemove" data-i18n-mode="text">Usuń</button>
+                <input type="file" id="wallpaper-file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden />
+              </div>
+            </div>
+            <div class="settings-row">
+              <div class="settings-label">
+                <span data-i18n="settingsLbl.bgDim" data-i18n-mode="text">Przyciemnienie</span>
+              </div>
+              <input type="range" id="setting-bg-dim" class="settings-range" min="0" max="80" step="5" value="35" />
+            </div>
+            <div class="settings-row">
+              <div class="settings-label">
+                <span data-i18n="settingsLbl.bgBlur" data-i18n-mode="text">Rozmycie</span>
+              </div>
+              <input type="range" id="setting-bg-blur" class="settings-range" min="0" max="24" step="2" value="0" />
+            </div>
           </div>
           <div class="settings-row">
             <div class="settings-label">
@@ -815,7 +1000,7 @@
           <div class="settings-section-title" data-i18n="settings.secAbout" data-i18n-mode="text">O WAVEWEB</div>
           <div id="system-info-content" class="system-info"></div>
           <div class="settings-row" style="border:none;margin-top:16px;justify-content:center;opacity:0.6;font-size:12px;">
-            Zasilany przez <strong style="margin-left:4px;background:linear-gradient(135deg,#ff1a35,#ff4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent">ASTROWORLD</strong>
+            Zasilany przez <strong style="margin-left:4px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent">ASTROWORLD</strong>
           </div>
         </div>
 
@@ -829,7 +1014,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             <circle cx="12" cy="12" r="10" stroke="url(#aiH)" stroke-width="1.8"/>
             <path d="M8 9h8M8 12h8M8 15h5" stroke="url(#aiH)" stroke-width="1.8" stroke-linecap="round"/>
-            <defs><linearGradient id="aiH" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#ff1a35"/><stop offset="100%" style="stop-color:#ff4444"/></linearGradient></defs>
+            <defs><linearGradient id="aiH" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:var(--accent)"/><stop offset="100%" style="stop-color:var(--accent2)"/></linearGradient></defs>
           </svg>
           <span>Wave AI</span>
         </div>
@@ -911,7 +1096,7 @@
     <!-- CLIPBOARD MANAGER PANEL -->
     <div id="panel-clipboard" class="side-panel">
       <div class="panel-header">
-        <span class="panel-title" data-i18n="clipboard.title" data-i18n-mode="text">📋 Schowek</span>
+        <span class="panel-title" data-i18n="clipboard.title" data-i18n-mode="text">Schowek</span>
         <div class="panel-header-actions">
           <button id="clipboard-clear-btn" class="panel-action-btn" data-i18n="clipboard.clear" data-i18n-mode="text">Wyczyść</button>
           <button class="panel-close-btn" data-panel="clipboard">✕</button>
@@ -926,7 +1111,7 @@
     <!-- PERFORMANCE MONITOR PANEL -->
     <div id="panel-perf" class="side-panel">
       <div class="panel-header">
-        <span class="panel-title" data-i18n="perf.title" data-i18n-mode="text">📊 Wydajność</span>
+        <span class="panel-title" data-i18n="perf.title" data-i18n-mode="text">Wydajność</span>
         <div class="panel-header-actions">
           <button id="perf-refresh" class="panel-action-btn" data-i18n="perf.refresh" data-i18n-mode="text">↻ Odśwież</button>
           <button class="panel-close-btn" data-panel="perf">✕</button>
@@ -996,7 +1181,7 @@
     <!-- USER SCRIPTS PANEL -->
     <div id="panel-scripts" class="side-panel">
       <div class="panel-header">
-        <span class="panel-title">📜 Skrypty użytkownika</span>
+        <span class="panel-title">Skrypty użytkownika</span>
         <div class="panel-header-actions">
           <button id="scripts-add-btn" class="panel-action-btn">+ Nowy</button>
           <button class="panel-close-btn" data-panel="scripts">✕</button>
@@ -1172,7 +1357,7 @@
           <div class="ob-icon">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
               <path d="M2 12 Q6 4 12 12 Q18 20 22 12" stroke="url(#obG)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-              <defs><linearGradient id="obG" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#ff1a35"/><stop offset="100%" style="stop-color:#ff4444"/></linearGradient></defs>
+              <defs><linearGradient id="obG" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:var(--accent)"/><stop offset="100%" style="stop-color:var(--accent2)"/></linearGradient></defs>
             </svg>
           </div>
           <h2 data-i18n="onboard.welcome" data-i18n-mode="text">Witaj w WAVEWEB</h2>
@@ -1201,7 +1386,7 @@
           <h2 data-i18n="onboard.accentTitle" data-i18n-mode="text">Wybierz swój kolor akcentu</h2>
           <p class="ob-sub" data-i18n="onboard.accentSub" data-i18n-mode="text">Wybierz kolor, który pasuje do Twojego stylu.</p>
           <div id="ob-accent-picker">
-            <button class="accent-opt" data-color="6c63ff" style="background:#ff1a35" title="Fioletowy"></button>
+            <button class="accent-opt" data-color="6c63ff" style="background:#6c63ff" title="Fioletowy"></button>
             <button class="accent-opt" data-color="0078d4" style="background:#0078d4" title="Niebieski"></button>
             <button class="accent-opt" data-color="00d4a0" style="background:#00d4a0" title="Morski"></button>
             <button class="accent-opt active" data-color="ff1a35" style="background:#ff1a35" title="Czerwony"></button>
@@ -1266,7 +1451,7 @@
         <svg width="84" height="84" viewBox="0 0 24 24" fill="none">
           <path d="M2 12 Q6 4 12 12 Q18 20 22 12" pathLength="100" stroke="url(#sg)" stroke-width="2" stroke-linecap="round" fill="none"/>
           <path d="M2 16 Q6 8 12 16 Q18 24 22 16" pathLength="100" stroke="url(#sg)" stroke-width="1.4" stroke-linecap="round" fill="none" opacity="0.35"/>
-          <defs><linearGradient id="sg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#ff1a35"/><stop offset="100%" style="stop-color:#ff4444"/></linearGradient></defs>
+          <defs><linearGradient id="sg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:var(--accent)"/><stop offset="100%" style="stop-color:var(--accent2)"/></linearGradient></defs>
         </svg>
       </div>
       <div class="splash-logo" aria-label="WAVEWEB">
@@ -1296,6 +1481,8 @@
 
   <script src="qr.js"></script>
   <script src="browser.js"></script>
+  <script src="features.js"></script>
+  <script src="extras.js"></script>
   <script src="app-menu.js"></script>
 </body>
 </html>

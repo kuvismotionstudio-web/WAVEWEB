@@ -86,7 +86,9 @@
     "readLaterTip": "Przeczytaj później",
     "translateTip": "Przetłumacz stronę",
     "verticalTabsTip": "Przełącz pionowe karty",
-    "moreBookmarksTip": "Więcej zakładek"
+    "moreBookmarksTip": "Więcej zakładek",
+    "dock": "Wave Dock",
+    "dockTip": "Pokaż lub ukryj Wave Dock"
   },
   "settings": {
     "langLabel": "Język",
@@ -234,7 +236,9 @@
     ],
     "pageStats": "📊 {i} obrazów · {s} skryptów · {v} filmów · {l} linków · {f} ramek · {h} nagłówków · {k}KB HTML",
     "readTime": "📖 ok. {m} min czytania · {w} słów",
-    "restorePrompt": "Przywrócić {n} kart z ostatniej sesji?"
+    "restorePrompt": "Przywrócić {n} kart z ostatniej sesji?",
+    "tabSlept": "Karta uśpiona",
+    "tabCantSleep": "Tej karty nie można teraz uśpić"
   },
   "startpage": {
     "subtitle": "Twoja przeglądarka z AI",
@@ -321,7 +325,7 @@
     "downloads": "Filtruj pobieranie..."
   },
   "wp": {
-    "title": "🔑 WavePass",
+    "title": "WavePass",
     "autoLockTip": "Automatyczne blokowanie sejfu po bezczynności",
     "generator": "🎲 Generator haseł",
     "add": "➕ Dodaj",
@@ -374,7 +378,7 @@
     "password": "Hasło"
   },
   "adblock": {
-    "title": "🛡 Bloker reklam",
+    "title": "Bloker reklam",
     "blockedTotal": "Zablokowane ogółem",
     "domains": "Domeny",
     "filters": "Filtry",
@@ -401,7 +405,7 @@
     "empty": "Brak notatek.<br>Kliknij „+ Nowa”, aby utworzyć."
   },
   "perf": {
-    "title": "📊 Wydajność",
+    "title": "Wydajność",
     "refresh": "↻ Odśwież",
     "monitoring": "Monitorowanie…",
     "processTitle": "Proces Electron",
@@ -429,6 +433,28 @@
     "model": "Model",
     "zoom": "Poziom powiększenia",
     "accent": "Kolor akcentu",
+    "accentCustom": "Własny kolor",
+    "theme": "Motyw",
+    "themeSub": "Kolory całego interfejsu",
+    "themeDefault": "Karmazyn (domyślny)",
+    "themeOcean": "Ocean",
+    "themeGraphite": "Grafit",
+    "themeAmoled": "AMOLED (czysta czerń)",
+    "themeLight": "Jasny",
+    "themeSystem": "Jak w systemie",
+    "compact": "Tryb kompaktowy",
+    "compactSub": "Niższe paski kart i nawigacji",
+    "bgGradient": "Animowany gradient",
+    "bgSolid": "Jednolite",
+    "bgImage": "Własny obraz",
+    "wallpaper": "Tapeta",
+    "wallpaperNone": "Nie wybrano obrazu",
+    "wallpaperSet": "Obraz ustawiony",
+    "wallpaperChoose": "Wybierz",
+    "wallpaperRemove": "Usuń",
+    "wallpaperError": "Nie udało się wczytać obrazu",
+    "bgDim": "Przyciemnienie",
+    "bgBlur": "Rozmycie",
     "bgEffect": "Efekt tła",
     "darkSites": "Tryb ciemny dla stron",
     "searchEngineSub": "Domyślny dostawca wyszukiwania",
@@ -445,7 +471,17 @@
     "accentSub": "Główny kolor akcentu",
     "bgEffectSub": "Tło strony nowej karty",
     "darkSitesSub": "Wymuś ciemny motyw na wszystkich stronach",
-    "clearDataConfirm": "Wyczyścić wybrane dane przeglądania? Tej operacji nie można cofnąć."
+    "clearDataConfirm": "Wyczyścić wybrane dane przeglądania? Tej operacji nie można cofnąć.",
+    "dock": "Wave Dock",
+    "dockSub": "Boczny pasek z aplikacjami: komunikatory, muzyka, własne strony",
+    "tabSleep": "Usypianie kart",
+    "tabSleepSub": "Zwalnia pamięć kart nieużywanych przez wybrany czas",
+    "tabSleepOff": "Wyłączone",
+    "tabSleep1h": "1 godz.",
+    "tabSleep2h": "2 godz.",
+    "import": "Import z innej przeglądarki",
+    "importSub": "Zakładki i historia z Chrome, Edge lub Brave, hasła z pliku CSV",
+    "importBtn": "Importuj"
   },
   "ai": {
     "local": "🧠 Local AI",
@@ -480,7 +516,7 @@
     ]
   },
   "clipboard": {
-    "title": "📋 Schowek",
+    "title": "Schowek",
     "clear": "Wyczyść",
     "empty": "Schowek jest pusty.<br>Skopiowany tekst pojawi się tutaj."
   },
@@ -568,7 +604,8 @@
     "pause": "Wstrzymaj",
     "delete": "Usuń",
     "clearAll": "Wyczyść wszystko",
-    "openFile": "Otwórz plik"
+    "openFile": "Otwórz plik",
+    "sleepTab": "Uśpij kartę"
   },
   "scripts": {
     "empty": "Brak skryptów użytkownika.<br>Kliknij „+ Nowy”, aby utworzyć.",
@@ -642,5 +679,93 @@
     "Troska o szczegóły jest dobra, dopóki nie zabija całości. Zrób pierwszy krok.",
     "Świat nie ustawi się po Twojej myśli, ale Ty możesz ustawić swoją myśl na działaniu.",
     "Cokolwiek byś nie przemyślał po raz setny, prawdopodobne, że masz już odpowiedź."
-  ]
+  ],
+  "dock": {
+    "add": "Dodaj aplikację",
+    "addTitle": "Aplikacje w Wave Dock",
+    "customPh": "Adres własnej strony…",
+    "addBtn": "Dodaj",
+    "back": "Wstecz",
+    "reload": "Odśwież",
+    "openTab": "Otwórz w karcie",
+    "close": "Zamknij panel",
+    "unload": "Wyłącz aplikację",
+    "remove": "Usuń z Docka",
+    "hide": "Ukryj Wave Dock",
+    "invalidUrl": "Nieprawidłowy adres",
+    "exists": "Ta strona jest już w Docku"
+  },
+  "media": {
+    "goto": "Przejdź do źródła dźwięku",
+    "playPause": "Odtwórz / pauza",
+    "mute": "Wycisz / odcisz",
+    "dismiss": "Ukryj"
+  },
+  "ws": {
+    "title": "Przestrzenie",
+    "newPh": "Nowa przestrzeń…",
+    "rename": "Zmień nazwę",
+    "delete": "Usuń (karty zostaną przeniesione)"
+  },
+  "site": {
+    "state_ok": "Połączenie jest bezpieczne (HTTPS)",
+    "state_warn": "Połączenie nie jest szyfrowane",
+    "state_bad": "Uwaga: możliwa strona phishingowa",
+    "blocked7": "zablokowanych na tej stronie w 7 dni",
+    "permissions": "Uprawnienia",
+    "clearData": "Wyczyść dane witryny",
+    "dataCleared": "Usunięto dane witryny {host}",
+    "dataClearFail": "Nie udało się usunąć danych"
+  },
+  "perm": {
+    "camera": "Kamera",
+    "microphone": "Mikrofon",
+    "geolocation": "Lokalizacja",
+    "notifications": "Powiadomienia",
+    "ask": "Pytaj",
+    "allow": "Zezwalaj",
+    "block": "Blokuj",
+    "wants": "chce użyć:",
+    "allowBtn": "Zezwól",
+    "blockBtn": "Zablokuj"
+  },
+  "privacy": {
+    "title": "Raport prywatności",
+    "blockedWeek": "Zablokowane w 7 dni",
+    "trackers": "Trackery",
+    "companies": "Firmy",
+    "week": "Ostatnie 7 dni",
+    "companiesTitle": "Kto próbował Cię śledzić",
+    "trackersTitle": "Najczęściej blokowane domeny",
+    "sitesTitle": "Strony z największą liczbą blokad",
+    "reset": "Wyczyść raport",
+    "resetDone": "Raport wyczyszczony",
+    "empty": "Jeszcze nic nie zablokowano",
+    "domains": [
+      "{n} domena",
+      "{n} domeny",
+      "{n} domen"
+    ]
+  },
+  "import": {
+    "title": "Import z innej przeglądarki",
+    "browsers": "Zakładki i historia",
+    "none": "Nie znaleziono Chrome, Edge ani Brave na tym komputerze",
+    "bookmarks": "Zakładki",
+    "history": "Historia",
+    "run": "Importuj",
+    "working": "Importuję…",
+    "done": "Zaimportowano: {b} zakładek, {h} wpisów historii.",
+    "partial": "Części danych nie udało się odczytać.",
+    "passwords": "Hasła",
+    "passwordsHint": "W Chrome lub Edge otwórz Ustawienia → Hasła → Eksportuj hasła i wskaż zapisany plik CSV. WavePass musi być odblokowany. Po imporcie usuń plik — hasła są w nim zapisane jawnie.",
+    "csvBtn": "Importuj hasła z pliku CSV",
+    "unlockFirst": "Najpierw odblokuj WavePass",
+    "csvBad": "Ten plik nie wygląda na eksport haseł",
+    "passwordsDone": [
+      "Zaimportowano {n} hasło",
+      "Zaimportowano {n} hasła",
+      "Zaimportowano {n} haseł"
+    ]
+  }
 }

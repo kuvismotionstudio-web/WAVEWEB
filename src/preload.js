@@ -100,6 +100,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
   passwordsSave: (entry) => ipcRenderer.invoke('passwords-save', entry),
   passwordsDelete: (id) => ipcRenderer.invoke('passwords-delete', id),
   passwordsHasEntry: (url, username) => ipcRenderer.invoke('passwords-has-entry', url, username),
+  passwordsImport: (entries) => ipcRenderer.invoke('passwords-import', entries),
+
+  // Site permissions
+  sitePermissionsGet: (url) => ipcRenderer.invoke('site-permissions-get', url),
+  sitePermissionsSet: (url, kind, value) => ipcRenderer.invoke('site-permissions-set', url, kind, value),
+  siteDataClear: (url) => ipcRenderer.invoke('site-data-clear', url),
+  permissionRespond: (id, allow) => ipcRenderer.send('permission-response', id, allow),
+
+  // Privacy report
+  privacyReport: () => ipcRenderer.invoke('privacy-report'),
+  privacySite: (url) => ipcRenderer.invoke('privacy-site', url),
+  privacyReset: () => ipcRenderer.invoke('privacy-reset'),
+
+  // Import from other browsers
+  importSources: () => ipcRenderer.invoke('import-sources'),
+  importRun: (request) => ipcRenderer.invoke('import-run', request),
 
   // Tab Groups
   tabGroupsGet: () => ipcRenderer.invoke('tab-groups-get'),
@@ -141,6 +157,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       'update-checking', 'update-available', 'update-not-available', 'update-download-progress', 'update-downloaded', 'update-error',
       'ai-download-progress',
       'passwords-locked',
+      'webview-shortcut', 'permission-request',
     ];
     if (allowed.includes(channel)) {
       ipcRenderer.on(channel, (event, ...args) => cb(...args));

@@ -648,6 +648,15 @@ async function initSettings() {
   $('setting-dark-mode').checked = settings.darkMode === true;
   $('setting-safety-screen').checked = settings.safetyScreen !== false;
 
+  // Appearance
+  const theme = THEMES.includes(settings.theme) ? settings.theme : 'default';
+  $('setting-theme').value = theme;
+  applyTheme(theme);
+  $('setting-compact').checked = settings.compact === true;
+  applyDensity(settings.compact === true);
+  try { setWallpaperBlob(await wallpaperStore('readonly', store => store.get('wallpaper')) || null); } catch (_) {}
+  applyNewtabBackground();
+
   // Download path
   updateDownloadPathLabel(settings.downloadPath);
 
@@ -685,6 +694,11 @@ function saveSettings() {
   settings.aiModel = $('setting-ai-model').value;
   settings.darkMode = $('setting-dark-mode').checked;
   settings.safetyScreen = $('setting-safety-screen').checked;
+  settings.theme = $('setting-theme').value;
+  settings.compact = $('setting-compact').checked;
+  settings.bgEffect = $('setting-bg-effect').value;
+  settings.bgDim = parseInt($('setting-bg-dim').value, 10);
+  settings.bgBlur = parseInt($('setting-bg-blur').value, 10);
   window.electronAPI.settingsSet(settings);
   loadBookmarksBar();
   // Apply/remove dark mode from all webviews (respecting per-site forced dark)
@@ -717,8 +731,12 @@ function updateDownloadPathLabel(path) {
     const short = parts.length > 2 ? '.../' + parts.slice(-2).join('/') : path;
     label.textContent = short;
     label.title = path;
+    delete label.dataset.i18n;
   } else {
-    label.textContent = t('settingsLbl.downloadsSub');
+    // This can run before the locale has loaded; data-i18n lets the
+    // static pass fill the text in once it has.
+    label.dataset.i18n = 'settingsLbl.downloadsSub';
+    label.textContent = DICT ? t('settingsLbl.downloadsSub') : '';
     label.title = '';
   }
 }
@@ -766,33 +784,169 @@ document.querySelectorAll('.set-cat').forEach(btn => {
   });
 });
 
+// Accent color: sets the base variables every accent shade in style.css derives from.
+const ACCENT_SECONDARY = {
+  '6c63ff': 'b46cff',
+  '0078d4': '4dc9f6',
+  '00d4a0': '4dc9f6',
+  'ff1a35': 'ff4444',
+  'ff8844': 'ffd060',
+  'ffd060': 'ff8844',
+};
+function hexToRgbTriplet(hex) {
+  const n = parseInt(hex, 16);
+  return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+}
+function applyAccent(color) {
+  if (!/^[0-9a-f]{6}$/i.test(color || '')) return;
+  color = color.toLowerCase();
+  // Without a known pairing, use a lighter shade of the accent itself.
+  const secondary = ACCENT_SECONDARY[color] ||
+    color.match(/../g).map(c => Math.round(parseInt(c, 16) * 0.7 + 255 * 0.3).toString(16).padStart(2, '0')).join('');
+  const root = document.documentElement.style;
+  root.setProperty('--accent', '#' + color);
+  root.setProperty('--accent-rgb', hexToRgbTriplet(color));
+  root.setProperty('--accent2', '#' + secondary);
+  root.setProperty('--accent2-rgb', hexToRgbTriplet(secondary));
+}
+
+// Applies an accent and reflects it in the swatches; a color matching no
+// preset swatch belongs to the custom picker.
+function selectAccent(color, save = true) {
+  if (!/^[0-9a-f]{6}$/i.test(color || '')) return;
+  color = color.toLowerCase();
+  applyAccent(color);
+  if (save) localStorage.setItem('ww_accent_color', color);
+  document.querySelectorAll('.accent-opt').forEach(b => b.classList.toggle('active', b.dataset.color === color));
+  const isPreset = !!document.querySelector(`#accent-picker .accent-opt[data-color="${color}"]`);
+  $('accent-custom')?.classList.toggle('active', !isPreset);
+  if (!isPreset && $('accent-custom-input')) $('accent-custom-input').value = '#' + color;
+}
+
 // Accent color picker
 document.querySelectorAll('.accent-opt').forEach(btn => {
-  btn.addEventListener('click', function () {
-    document.querySelectorAll('.accent-opt').forEach(b => b.classList.remove('active'));
-    this.classList.add('active');
-    const color = this.dataset.color;
-    document.documentElement.style.setProperty('--accent', '#' + color);
-    localStorage.setItem('ww_accent_color', color);
-    // Also update accent2 to a complementary shade
-    const complement = color === '6c63ff' ? 'ff4444' :
-                       color === '0078d4' ? '4dc9f6' :
-                       color === '00d4a0' ? 'ff1a35' :
-                       color === 'ff1a35' ? 'ff8844' :
-                       color === 'ff8844' ? 'ffd060' :
-                       color === 'ffd060' ? 'ff8844' : 'ff4444';
-    document.documentElement.style.setProperty('--accent2', '#' + complement);
-  });
+  btn.addEventListener('click', function () { selectAccent(this.dataset.color); });
+});
+
+// Custom accent color (native color input inside the rainbow swatch)
+$('accent-custom-input')?.addEventListener('input', function () {
+  selectAccent(this.value.replace('#', ''));
 });
 
 // Load saved accent color
 const savedAccent = localStorage.getItem('ww_accent_color');
-if (savedAccent) {
-  document.documentElement.style.setProperty('--accent', '#' + savedAccent);
-  document.querySelectorAll('.accent-opt').forEach(b => {
-    b.classList.toggle('active', b.dataset.color === savedAccent);
+if (savedAccent) selectAccent(savedAccent, false);
+
+// ===== APPEARANCE: theme, density, new-tab background =====
+// Themes are palettes in style.css selected by <html data-theme>; these two
+// also bring their own accent when picked.
+const THEME_ACCENT = { default: 'ff1a35', ocean: '0078d4' };
+const THEMES = ['default', 'ocean', 'graphite', 'amoled', 'light', 'system'];
+const systemLightQuery = matchMedia('(prefers-color-scheme: light)');
+
+function applyTheme(theme) {
+  if (!THEMES.includes(theme)) theme = 'default';
+  const resolved = theme === 'system' ? (systemLightQuery.matches ? 'light' : 'default') : theme;
+  if (resolved === 'default') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = resolved;
+  // Mirrored to localStorage so the next start paints the right theme
+  // before the settings file has loaded.
+  localStorage.setItem('ww_theme', theme);
+}
+systemLightQuery.addEventListener('change', () => {
+  if (localStorage.getItem('ww_theme') === 'system') applyTheme('system');
+});
+
+function applyDensity(compact) {
+  if (compact) document.documentElement.dataset.density = 'compact';
+  else delete document.documentElement.dataset.density;
+  localStorage.setItem('ww_compact', compact ? '1' : '0');
+}
+
+applyTheme(localStorage.getItem('ww_theme') || 'default');
+applyDensity(localStorage.getItem('ww_compact') === '1');
+
+// The wallpaper image lives in IndexedDB (too large for the settings file).
+function wallpaperStore(mode, run) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('waveweb-ui', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('kv');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('kv', mode);
+      const req = run(tx.objectStore('kv'));
+      tx.oncomplete = () => { open.result.close(); resolve(req && req.result); };
+      tx.onerror = () => { open.result.close(); reject(tx.error); };
+    };
   });
 }
+let _wallpaperUrl = null;
+function setWallpaperBlob(blob) {
+  if (_wallpaperUrl) URL.revokeObjectURL(_wallpaperUrl);
+  _wallpaperUrl = blob ? URL.createObjectURL(blob) : null;
+  if (_wallpaperUrl) document.documentElement.style.setProperty('--nt-wallpaper', `url("${_wallpaperUrl}")`);
+  else document.documentElement.style.removeProperty('--nt-wallpaper');
+}
+
+function applyNewtabBackground() {
+  let effect = settings.bgEffect || 'gradient';
+  if (effect === 'none') effect = 'solid'; // legacy value
+  if (!['gradient', 'solid', 'image'].includes(effect)) effect = 'gradient';
+  const dim = Number.isFinite(settings.bgDim) ? settings.bgDim : 35;
+  const blur = Number.isFinite(settings.bgBlur) ? settings.bgBlur : 0;
+  const root = document.documentElement;
+  root.style.setProperty('--nt-dim', String(dim / 100));
+  root.style.setProperty('--nt-blur', blur + 'px');
+  // "Custom image" without an image yet keeps the animated gradient
+  root.dataset.ntbg = (effect === 'image' && !_wallpaperUrl) ? 'gradient' : effect;
+  if ($('setting-bg-effect')) $('setting-bg-effect').value = effect;
+  if ($('setting-bg-dim')) $('setting-bg-dim').value = dim;
+  if ($('setting-bg-blur')) $('setting-bg-blur').value = blur;
+  if ($('wallpaper-settings')) $('wallpaper-settings').hidden = effect !== 'image';
+  const status = $('wallpaper-status');
+  if (status) {
+    status.dataset.i18n = _wallpaperUrl ? 'settingsLbl.wallpaperSet' : 'settingsLbl.wallpaperNone';
+    status.textContent = t(status.dataset.i18n);
+  }
+  if ($('btn-wallpaper-remove')) $('btn-wallpaper-remove').hidden = !_wallpaperUrl;
+}
+
+$('btn-wallpaper-choose')?.addEventListener('click', () => $('wallpaper-file').click());
+$('wallpaper-file')?.addEventListener('change', async function () {
+  const file = this.files && this.files[0];
+  this.value = '';
+  if (!file) return;
+  try {
+    await createImageBitmap(file).then(b => b.close()); // reject non-images
+    await wallpaperStore('readwrite', store => store.put(file, 'wallpaper'));
+    setWallpaperBlob(file);
+  } catch (_) {
+    showToast(t('settingsLbl.wallpaperError'));
+  }
+  applyNewtabBackground();
+});
+$('btn-wallpaper-remove')?.addEventListener('click', async () => {
+  try { await wallpaperStore('readwrite', store => store.delete('wallpaper')); } catch (_) {}
+  setWallpaperBlob(null);
+  applyNewtabBackground();
+});
+['setting-bg-dim', 'setting-bg-blur'].forEach(id => {
+  $(id)?.addEventListener('input', () => {
+    settings.bgDim = parseInt($('setting-bg-dim').value, 10);
+    settings.bgBlur = parseInt($('setting-bg-blur').value, 10);
+    applyNewtabBackground();
+  });
+  $(id)?.addEventListener('change', () => saveSettings());
+});
+$('setting-theme')?.addEventListener('change', (e) => {
+  applyTheme(e.target.value);
+  if (THEME_ACCENT[e.target.value]) selectAccent(THEME_ACCENT[e.target.value]);
+});
+$('setting-compact')?.addEventListener('change', (e) => applyDensity(e.target.checked));
+$('setting-bg-effect')?.addEventListener('change', (e) => {
+  settings.bgEffect = e.target.value;
+  applyNewtabBackground();
+});
 
 // ===== CLOCK =====
 let _quoteTimer = null;
@@ -1243,6 +1397,8 @@ function createTab(url = null, incognito = false) {
     canGoForward: false,
     pinned: false,
     group: '',
+    // Workspace; null until extras.js has loaded and assigns one
+    ws: typeof wsNewTabId === 'function' ? wsNewTabId() : null,
   };
 
   tabs.push(tab);
@@ -1460,20 +1616,29 @@ function attachWebview(tab, url) {
   });
 
   webviewContainer.appendChild(wv);
+  if (typeof wwTabWebviewAttached === 'function') wwTabWebviewAttached(tab, wv);
 }
 
 function switchTab(id) {
   if (splitContext?.enabled && splitContext.tabId !== id) exitSplit();
+  // Tab sleeping measures idle time from the moment a tab was last on screen
+  const prevTab = tabs.find(t => t.id === activeTabId);
+  if (prevTab) prevTab.lastActive = Date.now();
   activeTabId = id;
 
   document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
   const tabEl = document.querySelector(`[data-tab-id="${id}"]`);
   if (tabEl) tabEl.classList.add('active');
 
-  document.querySelectorAll('webview').forEach(wv => { wv.style.display = 'none'; wv.classList.remove('active'); });
+  // Only tab webviews: Wave Dock apps keep their own visibility
+  document.querySelectorAll('#webview-container webview').forEach(wv => { wv.style.display = 'none'; wv.classList.remove('active'); });
 
   const tab = tabs.find(t => t.id === id);
   if (!tab) return;
+  tab.lastActive = Date.now();
+  if (typeof wsOnSwitchTab === 'function') wsOnSwitchTab(tab);
+  // A sleeping tab gets its page back the moment it is shown again
+  if (tab.sleeping && !tab.webview && tab.url) attachWebview(tab, tab.url);
   updateStatusBar();
   if (newtabPage.classList.contains('incognito') !== tab.incognito) $('newtab-input').value = '';
   newtabPage.classList.toggle('incognito', tab.incognito);
@@ -1534,6 +1699,7 @@ function closeTab(id) {
     afterAnimation(tabEl, 'tabClose', () => tabEl.remove());
   }
   if (tab.webview) tab.webview.remove();
+  if (typeof wwTabClosed === 'function') wwTabClosed(tab);
   tabs.splice(idx, 1);
   if (tab.incognito && !tabs.some(other => other.incognito)) {
     window.electronAPI.setIncognitoState(false);
@@ -1544,7 +1710,11 @@ function closeTab(id) {
   if (tabs.length === 0) { createTab(); return; }
 
   if (activeTabId === id) {
-    switchTab(tabs[Math.min(idx, tabs.length - 1)].id);
+    // Stay inside the closed tab's workspace
+    const pool = typeof wsTabsLike === 'function' ? wsTabsLike(tab) : tabs;
+    if (!pool.length) { createTab(); return; }
+    const next = tabs.slice(idx).find(candidate => pool.includes(candidate)) || pool[pool.length - 1];
+    switchTab(next.id);
   }
   updateStats();
   updateTabGroups();
@@ -3359,7 +3529,7 @@ function updateTabGroups() {
   if (!bar) return;
   const groups = {};
   tabs.forEach(t => {
-    if (t.group) {
+    if (t.group && (typeof wsIsVisible !== 'function' || wsIsVisible(t))) {
       if (!groups[t.group]) groups[t.group] = { color: t.groupColor || '#888', count: 0 };
       groups[t.group].count++;
     }
@@ -4767,6 +4937,9 @@ function showTabContextMenu(tabId, x, y) {
     { icon: '🔄', label: t('ctxMenu.reload'), action: () => tab?.webview?.reload() },
     { icon: '📋', label: t('ctxMenu.duplicateTab'), action: () => { if (tab?.url) createTab(tab.url, tab.incognito); } },
     { icon: '🔇', label: t('ctxMenu.muteTab'), action: () => muteTab(tabId) },
+    { icon: '🌙', label: t('ctxMenu.sleepTab'), disabled: !tab?.webview, action: () => {
+      showToast(sleepTab(tabId) ? t('toast.tabSlept') : t('toast.tabCantSleep'));
+    } },
     { icon: '📋', label: t('ctxMenu.copyUrl'), action: () => { if (tab?.url) { navigator.clipboard.writeText(tab.url); showToast(t('toast.urlCopied')); } } },
     { icon: '🔍', label: t('ctxMenu.inspect'), action: () => { const t = tabs.find(t2 => t2.id === tabId); if (t?.webview) t.webview.openDevTools(); } },
     { separator: true },
@@ -5105,7 +5278,7 @@ document.addEventListener('keydown', e => {
   switch (e.key.toLowerCase()) {
     case 't': e.preventDefault(); createTab(); break;
     case 'w': e.preventDefault(); closeTab(activeTabId); break;
-    case 'r': e.preventDefault(); btnReload.click(); break;
+    case 'r': if (e.shiftKey) break; e.preventDefault(); btnReload.click(); break;
     case 'l': e.preventDefault(); urlBar.focus(); urlBar.select(); break;
     case 'b': e.preventDefault(); openPanel('bookmarks'); break;
     case 'h': e.preventDefault(); openPanel('history'); break;
@@ -5131,7 +5304,8 @@ document.addEventListener('keydown', e => {
       if (e.key >= '1' && e.key <= '9') {
         e.preventDefault();
         const idx = parseInt(e.key) - 1;
-        if (tabs[idx]) switchTab(tabs[idx].id);
+        const visible = typeof wsVisibleTabs === 'function' ? wsVisibleTabs() : tabs;
+        if (visible[idx]) switchTab(visible[idx].id);
       }
   }
 });
@@ -5388,6 +5562,7 @@ function getSessionTabs() {
     url: t.url,
     title: t.title || t.url,
     favicon: t.favicon || '',
+    ws: t.ws || '',
   }));
 }
 
@@ -5408,7 +5583,7 @@ function saveCurrentSession(name) {
 function restoreSession(id) {
   window.electronAPI.sessionGet(id).then(session => {
     if (!session?.tabs?.length) { showToast(t('toast.sessionEmpty')); return; }
-    session.tabs.forEach(t => createTab(t.url));
+    session.tabs.forEach(t => (typeof wsRestoreTab === 'function' ? wsRestoreTab(t) : createTab(t.url)));
     showToast(tp('toast.sessionTabsRestored', session.tabs.length, { n: session.tabs.length }));
     closeAllPanels();
   });
@@ -5436,7 +5611,7 @@ async function checkLastSession() {
       const restoreBtn = $('session-restore-last');
       if (restoreBtn) {
         restoreBtn.addEventListener('click', () => {
-          last.tabs.forEach(t => createTab(t.url));
+          last.tabs.forEach(t => (typeof wsRestoreTab === 'function' ? wsRestoreTab(t) : createTab(t.url)));
           showToast('📑 ' + tp('toast.lastSessionTabsRestored', last.tabs.length, { n: last.tabs.length }));
           bar.style.display = 'none';
         });
@@ -6296,9 +6471,7 @@ $('ob-next').addEventListener('click', () => {
     // Save chosen accent
     const active = document.querySelector('#ob-accent-picker .accent-opt.active');
     if (active) {
-      const color = active.dataset.color;
-      document.documentElement.style.setProperty('--accent', '#' + color);
-      localStorage.setItem('ww_accent_color', color);
+      selectAccent(active.dataset.color);
     }
   }
   if (_obStep >= ONBOARDING_STEPS - 1) {
@@ -6409,7 +6582,7 @@ function closeOnboarding() {
         </div>
       `, 8000);
       t.querySelector('#session-restore-toast-btn')?.addEventListener('click', () => {
-        last.tabs.forEach(tab => createTab(tab.url));
+        last.tabs.forEach(tab => (typeof wsRestoreTab === 'function' ? wsRestoreTab(tab) : createTab(tab.url)));
         t.remove();
         showToast(t('toast.sessionRestored'));
       });

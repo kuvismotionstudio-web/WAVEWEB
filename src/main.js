@@ -139,6 +139,15 @@ function saveJSON(file, data) {
   try { fs.writeFileSync(file, JSON.stringify(data, null, 2)); } catch (e) {}
 }
 
+// Site permissions, privacy statistics, import from other browsers
+const extras = require('./extras')({
+  userDataPath,
+  loadJSON,
+  saveJSON,
+  getMainWindow: () => mainWindow,
+  files: { bookmarks: bookmarksFile, history: historyFile },
+});
+
 // ===== AD BLOCK PRO =====
 let AD_PATTERNS = [];
 let adBlockEnabled = true;
@@ -456,14 +465,12 @@ function configureBrowsingSession(profile) {
   const incognito = !profile.isPersistent();
 
   // ===== PERMISSION HANDLER =====
-  profile.setPermissionRequestHandler((webContents, permission, callback) => {
-    const allowed = ['media', 'microphone', 'camera', 'notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'geolocation', 'idle-detection'];
-    if (allowed.includes(permission)) {
-      callback(true);
-    } else {
-      callback(false);
-    }
+  // Camera, microphone, location and notifications are decided per site
+  // (remembered answer, otherwise the user is asked).
+  profile.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    extras.handlePermissionRequest(webContents, permission, callback, details, incognito);
   });
+  profile.setPermissionCheckHandler(extras.handlePermissionCheck);
 
   // ===== AD BLOCKER =====
   profile.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
@@ -509,6 +516,11 @@ function configureBrowsingSession(profile) {
           const host = new URL(url).hostname;
           adBlockStats.domains[host] = (adBlockStats.domains[host] || 0) + 1;
         } catch(e) {}
+        // The report is per visited site: prefer the tab's own address over
+        // the referrer, which inside an ad frame is the ad's host.
+        let visitedHost = '';
+        try { visitedHost = getHostSafe(details.webContents && !details.webContents.isDestroyed() ? details.webContents.getURL() : ''); } catch (_) {}
+        extras.recordBlocked(visitedHost || pageHost, url);
         // Send event to renderer
         try {
           mainWindow.webContents.send('ad-blocked', { url, total: adBlockStats.total });
@@ -1051,17 +1063,42 @@ ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
   }
 });
 
+// Shortcuts that belong to the browser even while a page has focus. Left to
+// the page on purpose: copy/paste/undo/select-all/save and Ctrl+B / Ctrl+I,
+// which web editors use for bold and italic. Ctrl+Alt is AltGr on many
+// keyboard layouts (Polish letters), so it is never treated as a shortcut.
+const PAGE_SHORTCUTS_CTRL = new Set(['t', 'w', 'l', 'h', 'j', 'f', 'p', 'k', 'd', 'm', '+', '=', '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'tab']);
+const PAGE_SHORTCUTS_CTRL_SHIFT = new Set(['p', 't', 'd', 'a', 'r', 's', 'n', 'e', 'x', 'tab']);
+function isBrowserShortcut(input, ctrl, key) {
+  if (ctrl && input.alt) return false;
+  if (!ctrl && !input.alt) return input.key === 'F11' || input.key === 'F12';
+  if (input.alt) return !input.shift && (input.key === 'ArrowLeft' || input.key === 'ArrowRight');
+  if (input.shift) return PAGE_SHORTCUTS_CTRL_SHIFT.has(key) || input.code === 'Digit2';
+  return PAGE_SHORTCUTS_CTRL.has(key);
+}
+
 function configureWebview(wc) {
   const incognito = !wc.session.isPersistent();
   // Keys pressed while a page has focus never reach the browser UI's keydown
-  // handlers, so reload the page here.
+  // handlers. Reload is done here; the other browser shortcuts are handed to
+  // the UI, which replays them through its normal handlers.
   wc.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || input.alt) return;
+    if (input.type !== 'keyDown') return;
     const ctrl = input.control || input.meta;
-    const isReload = (ctrl && !input.shift && input.key.toLowerCase() === 'r') || (!ctrl && input.key === 'F5');
-    if (!isReload) return;
+    const key = (input.key || '').toLowerCase();
+    if (!input.alt) {
+      const isReload = (ctrl && !input.shift && key === 'r') || (!ctrl && input.key === 'F5');
+      if (isReload) {
+        event.preventDefault();
+        wc.reload();
+        return;
+      }
+    }
+    if (!isBrowserShortcut(input, ctrl, key)) return;
     event.preventDefault();
-    wc.reload();
+    mainWindow?.webContents.send('webview-shortcut', {
+      key: input.key, code: input.code, ctrl: !!input.control, meta: !!input.meta, shift: !!input.shift, alt: !!input.alt,
+    });
   });
   wc.setWindowOpenHandler(({ url }) => {
     // OAuth / social login popups must open as real windows (not tabs),
@@ -1096,6 +1133,7 @@ function configureWebview(wc) {
             const host = getHostSafe(url);
             adBlockStats.domains[host] = (adBlockStats.domains[host] || 0) + 1;
           } catch (_) {}
+          extras.recordBlocked(pageHost, url);
           mainWindow?.webContents.send('ad-blocked', { url, total: adBlockStats.total });
           return { action: 'deny' };
         }
@@ -1191,6 +1229,7 @@ ipcMain.handle('session-get-last', () => loadJSON(lastSessionFile, null));
 
 // Auto-save last session on quit + clear data on exit
 app.on('before-quit', async () => {
+  extras.flushStats();
   if (mainWindow) {
     mainWindow.webContents.send('before-quit-save');
     // Give renderer time to persist session
@@ -1730,6 +1769,36 @@ ipcMain.handle('passwords-save', (e, entry) => {
   const encrypted = encryptVault(data, _vaultKey);
   fs.writeFileSync(passwordsFile, JSON.stringify(encrypted));
   return true;
+});
+
+// Bulk import (CSV exported from another browser). Existing URL+username
+// pairs are left untouched.
+ipcMain.handle('passwords-import', (e, entries) => {
+  if (!_vaultKey || !Array.isArray(entries)) return -1;
+  let data = [];
+  if (fs.existsSync(passwordsFile)) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(passwordsFile, 'utf8'));
+      data = decryptVault(raw, _vaultKey) || [];
+    } catch (_) { return -1; }
+  }
+  const known = new Set(data.map(p => p.url + '\n' + p.username));
+  const stamp = Date.now();
+  const now = new Date().toISOString();
+  let added = 0;
+  for (const entry of entries.slice(0, 5000)) {
+    const url = String((entry && entry.url) || '').trim();
+    const username = String((entry && entry.username) || '');
+    const password = String((entry && entry.password) || '');
+    if (!/^https?:\/\//i.test(url) || !password) continue;
+    const key = url + '\n' + username;
+    if (known.has(key)) continue;
+    known.add(key);
+    data.push({ url, username, password, id: stamp + '-' + added, updated: now });
+    added++;
+  }
+  if (added) fs.writeFileSync(passwordsFile, JSON.stringify(encryptVault(data, _vaultKey)));
+  return added;
 });
 
 ipcMain.handle('passwords-delete', (e, id) => {
