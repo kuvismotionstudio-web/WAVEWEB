@@ -405,7 +405,7 @@
 }
 .ob2-feature-icon .ww-ic { width: 19px; height: 19px; }
 
-.ob2-themes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; margin-top: 22px; }
+.ob2-themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
 .ob2-theme {
   display: flex;
   flex-direction: column;
@@ -519,7 +519,7 @@
 
 @media (max-width: 780px) {
   .ob2-hero { display: none; }
-  .ob2-themes { grid-template-columns: repeat(3, 1fr); }
+  .ob2-themes { grid-template-columns: repeat(4, 1fr); }
 }
 
 /* ============================================================

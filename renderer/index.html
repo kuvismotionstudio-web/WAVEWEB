@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="polish.css" />
   <link rel="stylesheet" href="intro.css" />
   <link rel="stylesheet" href="tools.css" />
+  <link rel="stylesheet" href="look.css" />
   <script>
     // Paint the saved theme and accent before the first frame, so the intro
     // does not flash the default colours.
@@ -318,7 +319,7 @@
       <!-- SAFETY SCREEN -->
       <div id="safety-screen" class="hidden">
         <div id="safety-content">
-          <div id="safety-icon">⚠️</div>
+          <div id="safety-icon"></div>
           <h2 id="safety-title">Strona zablokowana przez WAVEWEB</h2>
           <p id="safety-reason"></p>
           <p id="safety-url"></p>
@@ -407,7 +408,7 @@
                       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
                       <span data-i18n="startpage.weather" data-i18n-mode="text">Pogoda</span>
                     </span>
-                    <span class="widget-city" id="weather-city-label" title="Zmień miasto">🌍</span>
+                    <span class="widget-city" id="weather-city-label" title="Zmień miasto"><svg class="ww-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></span>
                   </div>
                   <div class="widget-value">--°C</div>
                   <div class="widget-sub" data-i18n="startpage.weatherLoading" data-i18n-mode="text">Ładowanie...</div>
@@ -952,6 +953,9 @@
             <select id="setting-theme" class="settings-select">
               <option value="default" data-i18n="settingsLbl.themeDefault" data-i18n-mode="text">Karmazyn (domyślny)</option>
               <option value="ocean" data-i18n="settingsLbl.themeOcean" data-i18n-mode="text">Ocean</option>
+              <option value="sunset" data-i18n="settingsLbl.themeSunset" data-i18n-mode="text">Zachód słońca</option>
+              <option value="forest" data-i18n="settingsLbl.themeForest" data-i18n-mode="text">Las</option>
+              <option value="lavender" data-i18n="settingsLbl.themeLavender" data-i18n-mode="text">Lawenda</option>
               <option value="graphite" data-i18n="settingsLbl.themeGraphite" data-i18n-mode="text">Grafit</option>
               <option value="amoled" data-i18n="settingsLbl.themeAmoled" data-i18n-mode="text">AMOLED (czysta czerń)</option>
               <option value="light" data-i18n="settingsLbl.themeLight" data-i18n-mode="text">Jasny</option>
@@ -1454,6 +1458,7 @@
 
   <script src="qr.js"></script>
   <script src="polish.js"></script>
+  <script src="look.js"></script>
   <script src="intro.js"></script>
   <script src="browser.js"></script>
   <script src="features.js"></script>

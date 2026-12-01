@@ -494,7 +494,10 @@
     "selectionBarSub": "Pasek nad zaznaczeniem: szukaj, tłumacz, zapytaj AI, notatka",
     "updates": "Aktualizacje",
     "updatesSub": "WAVEWEB sprawdza je sam przy starcie",
-    "updatesBtn": "Sprawdź teraz"
+    "updatesBtn": "Sprawdź teraz",
+    "themeSunset": "Zachód słońca",
+    "themeForest": "Las",
+    "themeLavender": "Lawenda"
   },
   "ai": {
     "local": "🧠 Local AI",
@@ -854,7 +857,12 @@
     "saved": "Zrzut zapisany w folderze pobierania",
     "saveFail": "Nie udało się zapisać zrzutu",
     "copyFail": "Nie udało się skopiować zrzutu",
-    "textPrompt": "Tekst na zrzucie"
+    "textPrompt": "Tekst na zrzucie",
+    "modeVisible": "Widoczny obszar",
+    "modeRegion": "Zaznaczony fragment",
+    "modeRegionHint": "Przeciągnij, aby zaznaczyć",
+    "modeFull": "Cała strona",
+    "modeFullHint": "Zapis z przewijaniem"
   },
   "sel": {
     "search": "Szukaj",
@@ -881,5 +889,27 @@
   },
   "about": {
     "poweredBy": "Zasilany przez"
+  },
+  "suggest": {
+    "history": "Historia",
+    "bookmark": "Zakładka",
+    "search": "Szukaj",
+    "url": "Adres"
+  },
+  "err": {
+    "retry": "Spróbuj ponownie",
+    "back": "Wróć",
+    "offlineTitle": "Brak połączenia z internetem",
+    "offlineSub": "Sprawdź Wi-Fi lub kabel sieciowy i spróbuj jeszcze raz.",
+    "notFoundTitle": "Nie znaleziono tej strony",
+    "notFoundSub": "Adres może zawierać literówkę albo taka witryna nie istnieje.",
+    "refusedTitle": "Strona odrzuciła połączenie",
+    "refusedSub": "Serwer nie odpowiada albo jest chwilowo wyłączony.",
+    "timeoutTitle": "Strona odpowiada zbyt długo",
+    "timeoutSub": "Serwer jest przeciążony albo połączenie jest bardzo wolne.",
+    "certificateTitle": "Połączenie nie jest bezpieczne",
+    "certificateSub": "Certyfikat tej witryny jest nieprawidłowy, więc WAVEWEB jej nie wczytał.",
+    "genericTitle": "Nie udało się wczytać strony",
+    "genericSub": "Coś poszło nie tak podczas ładowania. Spróbuj ponownie za chwilę."
   }
 }

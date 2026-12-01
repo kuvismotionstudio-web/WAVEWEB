@@ -490,7 +490,10 @@
     "selectionBarSub": "A bar above the selection: search, translate, ask AI, note",
     "updates": "Updates",
     "updatesSub": "WAVEWEB checks for them at start-up",
-    "updatesBtn": "Check now"
+    "updatesBtn": "Check now",
+    "themeSunset": "Sunset",
+    "themeForest": "Forest",
+    "themeLavender": "Lavender"
   },
   "ai": {
     "local": "🧠 Local AI",
@@ -847,7 +850,12 @@
     "saved": "Screenshot saved to the downloads folder",
     "saveFail": "Could not save the screenshot",
     "copyFail": "Could not copy the screenshot",
-    "textPrompt": "Text on the screenshot"
+    "textPrompt": "Text on the screenshot",
+    "modeVisible": "Visible area",
+    "modeRegion": "Selected area",
+    "modeRegionHint": "Drag to select",
+    "modeFull": "Full page",
+    "modeFullHint": "Scrolling capture"
   },
   "sel": {
     "search": "Search",
@@ -873,5 +881,27 @@
   },
   "about": {
     "poweredBy": "Powered by"
+  },
+  "suggest": {
+    "history": "History",
+    "bookmark": "Bookmark",
+    "search": "Search",
+    "url": "Address"
+  },
+  "err": {
+    "retry": "Try again",
+    "back": "Go back",
+    "offlineTitle": "No internet connection",
+    "offlineSub": "Check your Wi-Fi or network cable and try again.",
+    "notFoundTitle": "This site could not be found",
+    "notFoundSub": "The address may have a typo, or the site does not exist.",
+    "refusedTitle": "The site refused to connect",
+    "refusedSub": "The server is not responding or is temporarily down.",
+    "timeoutTitle": "The site took too long to respond",
+    "timeoutSub": "The server is overloaded or the connection is very slow.",
+    "certificateTitle": "The connection is not secure",
+    "certificateSub": "This site's certificate is not valid, so WAVEWEB did not load it.",
+    "genericTitle": "The page could not be loaded",
+    "genericSub": "Something went wrong while loading. Try again in a moment."
   }
 }

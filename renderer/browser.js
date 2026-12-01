@@ -164,7 +164,7 @@ function checkSafetyScreen(url) {
 function showSafetyScreen(info) {
   const el = $('safety-screen');
   if (!el) return;
-  $('safety-icon').textContent = info.icon;
+  $('safety-icon').innerHTML = wwSvg('alert');
   $('safety-title').textContent = t(`safety.${info.category}Title`);
   $('safety-reason').textContent = t(`safety.${info.category}Reason`);
   $('safety-url').textContent = info.url;
@@ -840,8 +840,8 @@ if (savedAccent) selectAccent(savedAccent, false);
 // ===== APPEARANCE: theme, density, new-tab background =====
 // Themes are palettes in style.css selected by <html data-theme>; these two
 // also bring their own accent when picked.
-const THEME_ACCENT = { default: 'ff1a35', ocean: '0078d4' };
-const THEMES = ['default', 'ocean', 'graphite', 'amoled', 'light', 'system'];
+const THEME_ACCENT = { default: 'ff1a35', ocean: '0078d4', sunset: 'ff7a3d', forest: '2fbf71', lavender: '9b7bff' };
+const THEMES = ['default', 'ocean', 'sunset', 'forest', 'lavender', 'graphite', 'amoled', 'light', 'system'];
 const systemLightQuery = matchMedia('(prefers-color-scheme: light)');
 
 function applyTheme(theme) {
@@ -1061,7 +1061,7 @@ function showAddSiteModal() {
   overlay.innerHTML = `
     <div class="as-card" role="dialog" aria-modal="true">
       <div class="as-card-glow"></div>
-      <div class="as-icon">＋</div>
+      <div class="as-icon">${wwSvg('plus')}</div>
       <h3 class="as-title">${t('addSite.title')}</h3>
       <p class="as-sub">${t('addSite.subtitle')}</p>
       <div class="as-field">
@@ -1552,21 +1552,7 @@ function attachWebview(tab, url) {
   wv.addEventListener('did-fail-load', (e) => {
     if (e.errorCode === -3) return; // Aborted, ignore
     onStopLoading(tab.id);
-    const errorPageHtml = `<!DOCTYPE html><html><head><style>
-      body{margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#0f0f13;color:#eee;font-family:system-ui,sans-serif;text-align:center}
-      .err{max-width:440px;padding:32px}
-      .err h2{font-size:20px;margin:0 0 8px;color:#ff4444}
-      .err p{font-size:13px;color:#888;margin:0 0 16px;line-height:1.5}
-      .err code{font-size:11px;color:#666;background:#1a1a22;padding:4px 10px;border-radius:6px;display:inline-block}
-      .err button{background:#ff1a35;color:#fff;border:none;padding:10px 24px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;margin-top:8px}
-      .err button:hover{background:#ff3355}
-    </style></head><body><div class="err">
-      <h2>⚠️ Page failed to load</h2>
-      <p>${esc(e.errorDescription || 'An error occurred while loading this page.')}</p>
-      <code>Error ${e.errorCode}: ${esc(e.validatedURL || tab.url || '')}</code><br>
-      <button onclick="location.reload()">Try Again</button>
-    </div></body></html>`;
-    wv.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(errorPageHtml));
+    wwTabLoadFailed(tab, e);
   });
   wv.addEventListener('page-title-updated', e => {
     setTabTitle(tab.id, e.title);
@@ -1655,6 +1641,7 @@ function switchTab(id) {
   if (typeof wsOnSwitchTab === 'function') wsOnSwitchTab(tab);
   if (typeof selHide === 'function') selHide();
   if (typeof focusRefresh === 'function') setTimeout(focusRefresh, 0);
+  setTimeout(errorRefresh, 0);
   // A sleeping tab gets its page back the moment it is shown again
   if (tab.sleeping && !tab.webview && tab.url) attachWebview(tab, tab.url);
   updateStatusBar();
@@ -1868,6 +1855,8 @@ function updateNavButtons(tab) {
 function onNavigated(id, url, saveToHistory = true) {
   const tab = tabs.find(t => t.id === id);
   if (!tab) return;
+  // Chromium's internal error document is not an address anyone visited
+  if (String(url).startsWith('chrome-error:')) return;
   tab.url = url;
   if (typeof focusRefresh === 'function') focusRefresh();
   if (typeof selHide === 'function') selHide();
@@ -1909,6 +1898,7 @@ let _loadProgress = 0;
 let _loadTimer;
 
 function onStartLoading(id) {
+  errorClear(id);
   const tabEl = document.querySelector(`[data-tab-id="${id}"]`);
   if (tabEl) tabEl.classList.add('loading');
 
@@ -2218,7 +2208,7 @@ function renderFilteredBookmarks(bookmarks, q) {
   const filtered = q ? bookmarks.filter(b => b.title?.toLowerCase().includes(q.toLowerCase()) || b.url?.toLowerCase().includes(q.toLowerCase())) : bookmarks;
 
   if (!filtered.length) {
-    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">⭐</div><span>${t('panel.emptyBookmarks')}</span></div>`;
+    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('⭐')}</div><span>${t('panel.emptyBookmarks')}</span></div>`;
     return;
   }
   list.innerHTML = filtered.map(b => `
@@ -2636,7 +2626,7 @@ function renderFilteredHistory(history, q) {
 
   if (!filtered.length) {
     const msg = q ? t('panel.historyNoSearch', { q: esc(q) }) : t('panel.historyEmpty');
-    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">🕐</div><span>${msg}</span></div>`;
+    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('🕐')}</div><span>${msg}</span></div>`;
     return;
   }
 
@@ -2994,7 +2984,7 @@ async function loadDownloadsHistory() {
     const emptyText = (history.length === 0)
       ? (hasActive ? '' : 'Brak pobierania.')
       : 'Nic tutaj nie ma.';
-    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📥</div><span>${emptyText}</span></div>`;
+    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('📥')}</div><span>${emptyText}</span></div>`;
     return;
   }
 
@@ -3266,7 +3256,7 @@ function renderPasswordsList() {
   const items = q ? _wpFiltered : _wpData;
   if (!items.length) {
     const msg = q ? t('wp.noMatch', { q }) : t('wp.noPasswords');
-    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">🔑</div><span>${msg}</span></div>`;
+    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('🔑')}</div><span>${msg}</span></div>`;
     return;
   }
   list.innerHTML = items.map(p => {
@@ -3479,7 +3469,7 @@ function renderQuickSwitcher() {
   if (!list) return;
   list.innerHTML = _qsList.map((t, i) => `
     <div class="qs-item${i === _qsIdx ? ' active' : ''}" data-idx="${i}">
-      <img class="qs-favicon" src="${t.favicon || defaultFavicon()}" onerror="this.src='${defaultFavicon()}'" />
+      <img class="qs-favicon" src="${esc(t.favicon || defaultFavicon())}" onerror="this.onerror=null;this.src=defaultFavicon()" />
       <div class="qs-info">
         <div class="qs-title">${esc(t.title || 'Nowa karta')}</div>
         <div class="qs-url">${esc(t.url || 'about:blank')}</div>
@@ -3629,10 +3619,14 @@ async function loadWeatherWidget() {
     w.querySelector('.widget-value').textContent = Math.round(cur.temperature_2m) + '°C';
     delete sub.dataset.i18n;
     sub.textContent = [place.name, desc].filter(Boolean).join(' · ')
-      + ' • 💧' + Math.round(cur.relative_humidity_2m) + '% • 💨' + Math.round(cur.wind_speed_10m) + ' km/h';
+;
+    const stats = document.createElement('span');
+    stats.className = 'widget-stats';
+    stats.innerHTML = `<i>${wwSvg('drop')}${Math.round(cur.relative_humidity_2m)}%</i><i>${wwSvg('wind')}${Math.round(cur.wind_speed_10m)} km/h</i>`;
+    sub.appendChild(stats);
     const label = $('weather-city-label');
     if (label) {
-      label.textContent = city ? '📍' : '🌍';
+      label.innerHTML = wwSvg(city ? 'location' : 'globe');
       label.title = place.name || city;
     }
   } catch (_) {
@@ -3673,7 +3667,7 @@ function applyWeatherCity() {
     delete settings.weatherCity;
     window.electronAPI.settingsSet(settings);
     showToast(t('toast.weatherAuto'));
-    $('weather-city-label').textContent = '🌍';
+    $('weather-city-label').innerHTML = wwSvg('globe');
   }
   box.classList.add('hidden');
   loadWeatherWidget();
@@ -3980,7 +3974,7 @@ function openPasswordEditor(entry) {
   overlay.innerHTML = `
     <div class="as-card wp-editor" role="dialog" aria-modal="true">
       <div class="as-card-glow"></div>
-      <div class="as-icon">🔑</div>
+      <div class="as-icon">${wwSvg('key')}</div>
       <h3 class="as-title">${entry ? t('wp.editTitle') : t('wp.editTitleNew')}</h3>
       <p class="as-sub">${entry ? esc(getHost(entry.url) || t('wp.editDataSavedLogin')) : t('wp.editDataPrompt')}</p>
       <div class="as-field">
@@ -3993,7 +3987,7 @@ function openPasswordEditor(entry) {
       </div>
       <div class="as-field">
         <label class="as-label" for="wp-ed-pass">${t('wp.password')}</label>
-        <div class="as-input-wrap"><input id="wp-ed-pass" type="password" value="${esc(password)}" placeholder="••••••" autocomplete="off" /><button class="wp-ed-eye" id="wp-ed-eye" tabindex="-1">👁</button></div>
+        <div class="as-input-wrap"><input id="wp-ed-pass" type="password" value="${esc(password)}" placeholder="••••••" autocomplete="off" /><button class="wp-ed-eye" id="wp-ed-eye" tabindex="-1">${wwSvg('eye')}</button></div>
       </div>
       <div class="as-actions">
         <button class="as-btn as-btn-ghost" id="wp-ed-cancel">${t('common.cancel')}</button>
@@ -4011,7 +4005,7 @@ function openPasswordEditor(entry) {
   eyeBtn.addEventListener('click', () => {
     const show = passInput.type === 'password';
     passInput.type = show ? 'text' : 'password';
-    eyeBtn.textContent = show ? '🙈' : '👁';
+    eyeBtn.innerHTML = wwSvg(show ? 'eyeOff' : 'eye');
   });
 
   function close() { overlay.remove(); }
@@ -4384,7 +4378,7 @@ function renderTabSearch(q) {
     const title = t.title || 'Nowa karta';
     const url = t.url || 'about:blank';
     const fav = t.favicon && (t.favicon.startsWith('http://') || t.favicon.startsWith('https://') || t.favicon.startsWith('data:')) ? esc(t.favicon) : '';
-    return `<div class="ts-item" data-id="${t.id}"><img src="${fav || fallbackFavicon}" onerror="this.src='${fallbackFavicon}'; this.onerror=null" /><span class="ts-title">${esc(title)}</span><span class="ts-url">${esc(url)}</span></div>`;
+    return `<div class="ts-item" data-id="${t.id}"><img src="${fav || esc(defaultFavicon())}" onerror="this.onerror=null;this.src=defaultFavicon()" /><span class="ts-title">${esc(title)}</span><span class="ts-url">${esc(url)}</span></div>`;
   }).join('');
   list.querySelectorAll('.ts-item').forEach(el => {
     el.addEventListener('click', () => {
@@ -5153,7 +5147,7 @@ async function buildSuggestions(query) {
 
   // Search suggestion
   if (!query.includes('.') || query.includes(' ')) {
-    items.push({ type: 'search', icon: '🔍', title: `Search: ${query}`, url: SEARCH_ENGINES[settings.searchEngine] + encodeURIComponent(query) });
+    items.push({ type: 'search', icon: '🔍', title: query, url: SEARCH_ENGINES[settings.searchEngine] + encodeURIComponent(query) });
   }
 
   // Direct URL
@@ -5171,12 +5165,12 @@ function renderSuggestions(items) {
   if (!items.length) { hideSuggestions(); return; }
   urlSuggestions.innerHTML = items.map((it, i) => `
     <div class="suggest-item" data-idx="${i}">
-      <span class="suggest-icon">${it.icon}</span>
+      ${wwSuggestIcon(it)}
       <div class="suggest-text">
         <div class="suggest-title">${esc(it.title)}</div>
         <div class="suggest-url">${esc(it.url)}</div>
       </div>
-      ${it.type === 'calc' ? '' : `<span class="suggest-type">${it.type}</span>`}
+      ${it.type === 'calc' ? '' : `<span class="suggest-type">${esc(t('suggest.' + it.type))}</span>`}
     </div>
   `).join('');
   urlSuggestions.querySelectorAll('.suggest-item').forEach((el, i) => {
@@ -5226,7 +5220,7 @@ function renderNotesList() {
   $('notes-editor-view').classList.add('hidden');
 
   if (!notes.length) {
-    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📝</div><span>${t('notes.empty')}</span></div>`;
+    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('📝')}</div><span>${t('notes.empty')}</span></div>`;
     return;
   }
   list.innerHTML = notes.map(n => `
@@ -5309,7 +5303,7 @@ function renderSessionsList() {
   const list = $('sessions-list');
   window.electronAPI.sessionsList().then(sessions => {
     if (!sessions.length) {
-      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📦</div><span>${t('session.empty')}</span></div>`;
+      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('📦')}</div><span>${t('session.empty')}</span></div>`;
       return;
     }
     list.innerHTML = sessions.map(s => `
@@ -5424,7 +5418,7 @@ function renderExtensionsList() {
   const list = $('extensions-list');
   window.electronAPI.extensionsList().then(exts => {
     if (!exts.length) {
-      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">🧩</div><span>${t('extensions.empty')}</span></div>`;
+      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('🧩')}</div><span>${t('extensions.empty')}</span></div>`;
       return;
     }
     list.innerHTML = exts.map(ext => `
@@ -5850,9 +5844,9 @@ function toggleScreenshotMenu() {
   ssMenuEl = document.createElement('div');
   ssMenuEl.className = 'ss-menu';
   ssMenuEl.innerHTML = `
-    <button data-mode="visible">🖥️<span>Visible area</span><small>Ctrl+Shift+S</small></button>
-    <button data-mode="region">⬚<span>Selected area</span><small>Drag to select</small></button>
-    <button data-mode="fullpage">📄<span>Full page</span><small>Scrolling capture</small></button>
+    <button data-mode="visible">${wwSvg('monitor')}<span>${esc(t('shot.modeVisible'))}</span><small>Ctrl+Shift+S</small></button>
+    <button data-mode="region">${wwSvg('crop')}<span>${esc(t('shot.modeRegion'))}</span><small>${esc(t('shot.modeRegionHint'))}</small></button>
+    <button data-mode="fullpage">${wwSvg('file')}<span>${esc(t('shot.modeFull'))}</span><small>${esc(t('shot.modeFullHint'))}</small></button>
   `;
   document.body.appendChild(ssMenuEl);
   const r = $('btn-screenshot').getBoundingClientRect();
@@ -6276,7 +6270,7 @@ document.addEventListener('keydown', e => {
     setTimeout(() => {
       const t = showUpdateToast(`
         <div style="display:flex;align-items:center;gap:10px;width:100%;">
-          <div style="width:32px;height:32px;border-radius:8px;background:var(--bg-4);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:16px;">📑</div>
+          <div class="ww-toast-icon">${wwSvg('layers')}</div>
           <div style="display:flex;flex-direction:column;flex:1;">
             <span style="font-weight:500;color:var(--text-1);font-size:13px;">${t('toast.restorePrompt', { n: last.tabs.length })}</span>
           </div>
@@ -6308,7 +6302,7 @@ document.addEventListener('keydown', e => {
   if (!list) return;
   window.electronAPI.clipboardGetHistory().then(items => {
     if (!items || !items.length) {
-      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📋</div><span>${t('clipboard.empty')}</span></div>`;
+      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('📋')}</div><span>${t('clipboard.empty')}</span></div>`;
       return;
     }
     list.innerHTML = items.map(item => {
@@ -6487,7 +6481,7 @@ async function renderScriptsPanel() {
   if (!list) return;
   const scripts = await window.electronAPI.userScriptsGet();
   if (!scripts || !scripts.length) {
-    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">📜</div><span>${t('scripts.empty')}</span></div>`;
+    list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('📜')}</div><span>${t('scripts.empty')}</span></div>`;
     return;
   }
   list.innerHTML = scripts.map((s, i) => `

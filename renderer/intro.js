@@ -16,6 +16,9 @@ function introEl(tag, cls, text) {
 const OB_THEMES = [
   { id: 'default', key: 'settingsLbl.themeDefault', bg: '#0b0b13', bar: '#161622', accent: '#ff1a35' },
   { id: 'ocean', key: 'settingsLbl.themeOcean', bg: '#071019', bar: '#0e1c2b', accent: '#0078d4' },
+  { id: 'sunset', key: 'settingsLbl.themeSunset', bg: '#150b12', bar: '#24121b', accent: '#ff7a3d' },
+  { id: 'forest', key: 'settingsLbl.themeForest', bg: '#07110d', bar: '#0e1d16', accent: '#2fbf71' },
+  { id: 'lavender', key: 'settingsLbl.themeLavender', bg: '#0e0b18', bar: '#191430', accent: '#9b7bff' },
   { id: 'graphite', key: 'settingsLbl.themeGraphite', bg: '#121214', bar: '#1d1d21', accent: '#9aa0ad' },
   { id: 'amoled', key: 'settingsLbl.themeAmoled', bg: '#000000', bar: '#0b0b0b', accent: '#ff1a35' },
   { id: 'light', key: 'settingsLbl.themeLight', bg: '#f3f4f8', bar: '#ffffff', accent: '#ff1a35' },
