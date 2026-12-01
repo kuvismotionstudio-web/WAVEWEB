@@ -431,3 +431,119 @@
 
 /* The shortcut hint hugs its text instead of spanning the row */
 .app-menu .am-key { display: inline-block; width: fit-content; align-self: flex-start; }
+
+/* ============================================================
+   "POWERED BY ASTROWORLD" badge
+   ============================================================ */
+.powered-by {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 0 4px;
+  padding: 14px 18px;
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  border-radius: 18px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 160% at 0% 50%, rgba(var(--accent-rgb), 0.20), transparent 62%),
+    linear-gradient(180deg, rgba(var(--ink-rgb), 0.05), rgba(var(--ink-rgb), 0.015));
+  box-shadow: 0 0 30px rgba(var(--accent-rgb), 0.16), inset 0 1px 0 rgba(var(--ink-rgb), 0.08);
+}
+/* A slow light sweeping across the badge */
+.powered-by::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 34%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.10), transparent);
+  transform: skewX(-18deg);
+  animation: pbSweep 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes pbSweep {
+  0%, 55% { left: -40%; }
+  100% { left: 130%; }
+}
+.pb-orbit {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  color: var(--accent-hi);
+  filter: drop-shadow(0 0 10px rgba(var(--accent-rgb), 0.75));
+}
+.pb-orbit svg { width: 100%; height: 100%; overflow: visible; }
+.pb-orbit .pb-planet { fill: var(--accent); }
+.pb-orbit .pb-ring { opacity: 0.75; }
+.pb-orbit .pb-moon {
+  transform-origin: 24px 24px;
+  animation: pbOrbit 7s linear infinite;
+}
+.pb-orbit .pb-star {
+  transform-origin: 9px 10.300px;
+  animation: pbTwinkle 2.4s ease-in-out infinite;
+}
+@keyframes pbOrbit { to { transform: rotate(360deg); } }
+@keyframes pbTwinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.pb-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pb-text small {
+  font-size: 10.500px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.pb-text b,
+.pb-word {
+  font-weight: 750;
+  letter-spacing: 0.26em;
+  background: linear-gradient(100deg, var(--text-1) 0%, var(--accent-hi) 38%, var(--accent) 62%, var(--text-1) 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: pbShine 6s linear infinite;
+}
+.pb-text b {
+  font-size: 19px;
+  filter: drop-shadow(0 0 14px rgba(var(--accent-rgb), 0.45));
+}
+@keyframes pbShine {
+  from { background-position: 110% 0; }
+  to { background-position: -110% 0; }
+}
+/* On the splash the same wordmark, kept quiet */
+.sp-foot { letter-spacing: 0.2em; }
+.sp-foot .pb-word { font-weight: 700; margin-left: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .powered-by::after, .pb-orbit .pb-moon, .pb-orbit .pb-star, .pb-text b, .pb-word { animation: none; }
+}
+
+/* ============================================================
+   LOGO MARK
+   Inside the app the logo is the bare W wave, painted with the
+   accent colour through a mask, so it follows theme and accent.
+   The <img> keeps its box (and every size rule written for it);
+   its own picture is pushed out of view and the background shows
+   through the mark's shape.
+   ============================================================ */
+#logo img,
+#newtab-page #newtab-logo img,
+#newtab-logo img,
+.sp-tile img {
+  object-fit: none;
+  object-position: -9999px -9999px;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: linear-gradient(135deg, var(--accent-hi), var(--accent));
+  -webkit-mask: url("../assets/logo-mark.svg") center / contain no-repeat;
+  mask: url("../assets/logo-mark.svg") center / contain no-repeat;
+}
+#logo img { width: 18px; height: 14px; }

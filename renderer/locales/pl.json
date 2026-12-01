@@ -878,5 +878,8 @@
       "Utworzono {n} grupy",
       "Utworzono {n} grup"
     ]
+  },
+  "about": {
+    "poweredBy": "Zasilany przez"
   }
 }

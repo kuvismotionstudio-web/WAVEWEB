@@ -870,5 +870,8 @@
       "Created {n} group",
       "Created {n} groups"
     ]
+  },
+  "about": {
+    "poweredBy": "Powered by"
   }
 }

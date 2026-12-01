@@ -1044,8 +1044,17 @@
             </div>
             <button id="btn-check-updates" class="panel-action-btn" data-i18n="settingsLbl.updatesBtn" data-i18n-mode="text">Sprawdź teraz</button>
           </div>
-          <div class="settings-row" style="border:none;margin-top:16px;justify-content:center;opacity:0.6;font-size:12px;">
-            Zasilany przez <strong style="margin-left:4px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent">ASTROWORLD</strong>
+          <div class="powered-by">
+            <span class="pb-orbit"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <ellipse class="pb-ring" cx="24" cy="24" rx="20" ry="8" transform="rotate(-28 24 24)" stroke="currentColor" stroke-width="1.6"/>
+              <circle class="pb-planet" cx="24" cy="24" r="8.5" fill="currentColor"/>
+              <circle class="pb-moon" cx="41" cy="14.500" r="2.200" fill="currentColor"/>
+              <path class="pb-star" d="M9 7l.9 2.400 2.400.9-2.400.9L9 13.600l-.9-2.400-2.400-.9 2.400-.9z" fill="currentColor"/>
+            </svg></span>
+            <span class="pb-text">
+              <small data-i18n="about.poweredBy" data-i18n-mode="text">Zasilany przez</small>
+              <b>ASTROWORLD</b>
+            </span>
           </div>
         </div>
 
@@ -1429,7 +1438,7 @@
       <div class="sp-tag" data-i18n="splash.tag" data-i18n-mode="text">Szybka · Prywatna · Twoja</div>
       <div class="sp-line"><i></i></div>
     </div>
-    <div class="sp-foot"><b>WAVEWEB</b> &nbsp;&middot;&nbsp; Powered by ASTROWORLD</div>
+    <div class="sp-foot"><span data-i18n="about.poweredBy" data-i18n-mode="text">Zasilany przez</span> <b class="pb-word">ASTROWORLD</b></div>
   </div>
 
   <!-- QR SHARE POPUP -->
