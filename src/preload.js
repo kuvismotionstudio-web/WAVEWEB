@@ -43,8 +43,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Context menu
   showContextMenu: (params) => ipcRenderer.send('show-context-menu', params),
-  contextMenuAction: (action, arg) => ipcRenderer.send('context-menu-action', action, arg),
-  registerWebview: (id) => ipcRenderer.send('register-webview', id),
+  contextMenuAction: (action, arg, webviewId) => ipcRenderer.send('context-menu-action', action, arg, webviewId),
+  setIncognitoState: (active, partition) => ipcRenderer.send('incognito-state', active, partition),
 
   // System info
   getSystemInfo: () => ipcRenderer.invoke('get-system-info'),
@@ -132,7 +132,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   on: (channel, cb) => {
     const allowed = [
       'download-started', 'download-progress', 'download-completed', 'download-failed',
-      'open-link-newtab', 'search-selection', 'nav-back', 'nav-forward', 'nav-reload',
+      'open-link', 'open-link-newtab', 'open-link-background', 'open-link-incognito', 'search-selection', 'nav-back', 'nav-forward', 'nav-reload',
       'save-page', 'print-page', 'view-source', 'inspect-element', 'save-image',
       'before-quit-save', 'ad-blocked', 'extensions-reloaded', 'save-to-reading-list', 'show-context-menu-renderer', 'fullscreen-changed',
       'clipboard-new-entry',

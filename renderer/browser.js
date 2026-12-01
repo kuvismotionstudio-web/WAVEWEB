@@ -54,6 +54,7 @@ const PANELS = {
 // ===== STATE =====
 let tabs = [];
 let activeTabId = null;
+let incognitoPartition = null;
 let activePanel = null;
 let aiModel = 'local';
 let aiPipeline = null;
@@ -828,10 +829,12 @@ $('perf-refresh')?.addEventListener('click', () => renderPerfPanel());
 btnScripts.addEventListener('click', () => { openPanel('scripts'); renderScriptsPanel(); });
 
 // ===== TAB MANAGEMENT =====
-function createTab(url = null) {
+function createTab(url = null, incognito = false) {
+  if (incognito && !tabs.some(tab => tab.incognito)) window.electronAPI.setIncognitoState(true);
   const id = uid();
   const tab = {
     id,
+    incognito,
     url: url || '',
     title: 'Nowa karta',
     favicon: null,
@@ -848,6 +851,7 @@ function createTab(url = null) {
 
   const tabEl = document.createElement('div');
   tabEl.className = 'tab';
+  tabEl.classList.toggle('incognito', incognito);
   tabEl.dataset.tabId = id;
   tabEl.draggable = true;
   tabEl.innerHTML = `
@@ -922,8 +926,18 @@ function defaultFavicon() {
   return `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='9' fill='%23444'/></svg>`;
 }
 
+function setWebviewPartition(wv, tab) {
+  if (!tab.incognito) return;
+  if (!incognitoPartition) {
+    incognitoPartition = 'incognito-' + crypto.randomUUID();
+    window.electronAPI.setIncognitoState(true, incognitoPartition);
+  }
+  wv.setAttribute('partition', incognitoPartition);
+}
+
 function attachWebview(tab, url) {
   const wv = document.createElement('webview');
+  setWebviewPartition(wv, tab);
   if (_webviewPreloadPath) wv.setAttribute('preload', _webviewPreloadPath);
   wv.setAttribute('src', url);
   wv.setAttribute('allowpopups', '');
@@ -939,7 +953,7 @@ function attachWebview(tab, url) {
 
   // Password manager — listener added once per webview
   wv.addEventListener('console-message', (e) => {
-    if (e.message.startsWith('__WW_LOGIN__')) {
+    if (!tab.incognito && e.message.startsWith('__WW_LOGIN__')) {
       try {
         const data = JSON.parse(e.message.slice(12));
         if (tab.url) showSavePasswordPrompt(wv, tab.url, data.username, data.password);
@@ -993,8 +1007,10 @@ function attachWebview(tab, url) {
   wv.addEventListener('did-navigate', e => {
     onNavigated(tab.id, e.url);
     if (e.url && !e.url.startsWith('about:')) {
-      watchLoginForm(wv, e.url);
-      autofillPasswords(wv, e.url);
+      if (!tab.incognito) {
+        watchLoginForm(wv, e.url);
+        autofillPasswords(wv, e.url);
+      }
       applyDarkMode(wv);
     }
     const safetyBlock = checkSafetyScreen(e.url);
@@ -1006,7 +1022,7 @@ function attachWebview(tab, url) {
   });
   wv.addEventListener('did-navigate-in-page', e => {
     onNavigated(tab.id, e.url, false);
-    if (e.url && !e.url.startsWith('about:')) autofillPasswords(wv, e.url);
+    if (!tab.incognito && e.url && !e.url.startsWith('about:')) autofillPasswords(wv, e.url);
     const safetyBlock = checkSafetyScreen(e.url);
     if (safetyBlock) {
       showSafetyScreen(safetyBlock);
@@ -1029,6 +1045,7 @@ function attachWebview(tab, url) {
   wv.addEventListener('context-menu', e => {
     const p = e.params || {};
     window.electronAPI.showContextMenu({
+      webviewId: wv.getWebContentsId(),
       x: p.x, y: p.y,
       pageURL: tab?.url || '',
       linkURL: p.linkURL || '',
@@ -1045,18 +1062,6 @@ function attachWebview(tab, url) {
   });
 
   webviewContainer.appendChild(wv);
-
-  // Use main process setWindowOpenHandler instead of new-window event
-  function setupWindowOpen() {
-    try {
-      const wid = wv.getWebContentsId();
-      if (wid) { window.electronAPI.registerWebview(wid); return true; }
-    } catch(e) {}
-    return false;
-  }
-  if (!setupWindowOpen()) {
-    wv.addEventListener('dom-ready', setupWindowOpen, { once: true });
-  }
 }
 
 function switchTab(id) {
@@ -1070,6 +1075,10 @@ function switchTab(id) {
 
   const tab = tabs.find(t => t.id === id);
   if (!tab) return;
+  updateStatusBar();
+  if (newtabPage.classList.contains('incognito') !== tab.incognito) $('newtab-input').value = '';
+  newtabPage.classList.toggle('incognito', tab.incognito);
+  hideSuggestions();
 
   if (tab.webview) {
     tab.webview.style.display = 'flex';
@@ -1116,6 +1125,10 @@ function closeTab(id) {
   }
   if (tab.webview) tab.webview.remove();
   tabs.splice(idx, 1);
+  if (tab.incognito && !tabs.some(other => other.incognito)) {
+    window.electronAPI.setIncognitoState(false);
+    incognitoPartition = null;
+  }
 
   if (tabs.length === 0) { createTab(); return; }
 
@@ -1285,7 +1298,7 @@ function onNavigated(id, url, saveToHistory = true) {
   }
 
   // Track top sites
-  if (url && !url.startsWith('about:')) {
+  if (!tab.incognito && url && !url.startsWith('about:')) {
     trackTopSite(url, tab.title || url, tab.favicon);
   }
 }
@@ -2731,7 +2744,7 @@ const CMD_COMMANDS = [
   { name: 'Pionowe karty', desc: 'Przełącz układ kart', icon: '📐', action: () => toggleVerticalTabs(), cat: 'Widok' },
   { name: 'Pasek zakładek', desc: 'Pokaż / ukryj pasek zakładek', icon: '🔖', action: () => toggleBookmarksBar(), cat: 'Widok' },
   { name: 'Szukaj na stronie', desc: 'Wyszukaj tekst na stronie', icon: '🔎', shortcut: 'Ctrl+F', action: () => openFindBar(), cat: 'Widok' },
-  { name: 'Pokaż kod źródłowy', desc: 'Zobacz kod HTML', icon: '📄', action: () => { const t = tabs.find(t => t.id === activeTabId); if (t?.url) createTab('view-source:' + t.url); }, cat: 'Widok' },
+  { name: 'Pokaż kod źródłowy', desc: 'Zobacz kod HTML', icon: '📄', action: () => showTabSource(), cat: 'Widok' },
   { name: 'Zrzut ekranu', desc: 'Przechwyć widoczną stronę', icon: '📸', shortcut: 'Ctrl+Shift+S', action: () => takeScreenshot(), cat: 'Widok' },
   { name: 'Zrzut ekranu – obszar', desc: 'Przeciągnij, aby zaznaczyć obszar', icon: '🖼️', action: () => startRegionScreenshot(), cat: 'Widok' },
   { name: 'Zrzut ekranu – cała strona', desc: 'Przechwyć całą przewijaną stronę', icon: '📄', action: () => takeFullPageScreenshot(), cat: 'Widok' },
@@ -2755,7 +2768,7 @@ const CMD_COMMANDS = [
   { name: 'Tryb czytnika', desc: 'Czysty widok do czytania', icon: '📖', action: () => toggleReaderMode(), cat: 'Funkcje' },
   { name: 'Przetłumacz stronę', desc: 'Przetłumacz tę stronę', icon: '🌐', action: () => { const lang = prompt('Tłumacz na (kod języka):', 'pl'); if (lang) translatePage(lang); }, cat: 'Funkcje' },
   { name: 'Wyczyść dane przeglądania', desc: 'Wyczyść pamięć podręczną, cookies, historię', icon: '🗑', action: () => clearBrowsingData(), cat: 'Funkcje' },
-  { name: 'Nowa karta incognito', desc: 'Prywatne przeglądanie', icon: '🕵', action: () => createTab(null, true), cat: 'Funkcje' },
+  { name: 'Nowa karta incognito', desc: 'Prywatne przeglądanie', icon: '🕵', action: () => createIncognitoTab(), cat: 'Funkcje' },
   { name: 'DevTools', desc: 'Otwórz narzędzia deweloperskie', icon: '🔧', shortcut: 'F12', action: () => toggleDevTools(), cat: 'Funkcje' },
   { name: 'Wycisz wszystkie karty', desc: 'Wycisz / odcisz wszystkie karty', icon: '🔇', shortcut: 'Ctrl+M', action: () => { const anyMuted = tabs.some(t => t.muted); muteAllTabs(!anyMuted); }, cat: 'Funkcje' },
 ];
@@ -4160,7 +4173,7 @@ function createContextMenu(items, x, y, opts = {}) {
       if (typeof item.action === 'function') {
         item.action();
       } else if (typeof item.action === 'string') {
-        window.electronAPI.contextMenuAction(item.action, item.arg);
+        window.electronAPI.contextMenuAction(item.action, item.arg, opts.webviewId);
       }
       if (!item.submenu) closeMenu(true);
     };
@@ -4276,7 +4289,7 @@ function showTabContextMenu(tabId, x, y) {
   createContextMenu([
     { icon: '➕', label: 'Nowa karta', action: () => createTab() },
     { icon: '🔄', label: 'Odśwież', action: () => tab?.webview?.reload() },
-    { icon: '📋', label: 'Zduplikuj kartę', action: () => { if (tab?.url) createTab(tab.url); } },
+    { icon: '📋', label: 'Zduplikuj kartę', action: () => { if (tab?.url) createTab(tab.url, tab.incognito); } },
     { icon: '🔇', label: 'Wycisz kartę', action: () => muteTab(tabId) },
     { icon: '📋', label: 'Kopiuj adres URL', action: () => { if (tab?.url) { navigator.clipboard.writeText(tab.url); showToast('Skopiowano adres URL'); } } },
     { icon: '🔍', label: 'Inspekcja', action: () => { const t = tabs.find(t2 => t2.id === tabId); if (t?.webview) t.webview.openDevTools(); } },
@@ -4296,9 +4309,9 @@ function showTabContextMenu(tabId, x, y) {
     { label: 'Zamknij pozostałe karty', action: () => { tabs.filter(t => t.id !== tabId).forEach(t => closeTab(t.id)); } },
     { separator: true },
     { label: 'Kopiuj adresy URL wszystkich kart', action: () => {
-      const urls = tabs.filter(t => t.url).map(t => t.url).join('\n');
-      navigator.clipboard.writeText(urls);
-      showToast(`Skopiowano adresy URL ${tabs.filter(t => t.url).length} kart`);
+      const urls = tabs.filter(t => t.url && t.incognito === tab?.incognito).map(t => t.url);
+      navigator.clipboard.writeText(urls.join('\n'));
+      showToast('Skopiowano adresy URL ' + urls.length + ' kart');
     } },
   ], x, y);
 }
@@ -4456,16 +4469,16 @@ window.electronAPI.on('save-to-reading-list', (data) => {
   toggleReadingList(data.url, data.title, '');
   if (activePanel === 'bookmarks') renderReadingList();
 });
-window.electronAPI.on('open-link-newtab', (url) => createTab(url));
+window.electronAPI.on('open-link-newtab', (url, incognito) => createTab(url, incognito));
 window.electronAPI.on('open-link', (url) => {
   const tab = tabs.find(t => t.id === activeTabId);
   if (tab?.webview && url) tab.webview.loadURL(url);
   else if (url) createTab(url);
 });
 window.electronAPI.on('open-link-incognito', (url) => createIncognitoTab(url));
-window.electronAPI.on('open-link-background', (url) => {
+window.electronAPI.on('open-link-background', (url, incognito) => {
   const activeBefore = activeTabId;
-  const id = createTab(url);
+  const id = createTab(url, incognito);
   if (id && activeBefore !== undefined) switchTab(activeBefore);
 });
 window.electronAPI.on('select-all', () => {
@@ -4508,17 +4521,19 @@ window.electronAPI.on('replace-text', (arg) => {
   tab.webview.executeJavaScript(`(() => { const el = document.activeElement || document.body; const doc = el.ownerDocument || document; const s = window.getSelection(); if (s.toString().trim()) { document.execCommand('insertText', false, ${replacement}); return true; } if (el.value !== undefined) { el.value = el.value.replace(${target}, ${replacement}); } else { el.textContent = (el.textContent||'').replace(${target}, ${replacement}); } return true; })()`).catch(() => {});
 });
 window.electronAPI.on('context-toast', (msg) => showToast(msg));
-window.electronAPI.on('search-selection', (text) => {
+window.electronAPI.on('search-selection', (text, incognito) => {
   const url = (SEARCH_ENGINES[settings.searchEngine] || SEARCH_ENGINES.google) + encodeURIComponent(text);
-  createTab(url);
+  createTab(url, incognito);
 });
 window.electronAPI.on('nav-back', () => btnBack.click());
 window.electronAPI.on('nav-forward', () => btnForward.click());
 window.electronAPI.on('nav-reload', () => btnReload.click());
-window.electronAPI.on('view-source', () => {
+function showTabSource(url, incognito) {
+  if (url) return createTab('view-source:' + url, incognito);
   const tab = tabs.find(t => t.id === activeTabId);
-  if (tab?.url) createTab('view-source:' + tab.url);
-});
+  if (tab?.url) createTab('view-source:' + tab.url, tab.incognito);
+}
+window.electronAPI.on('view-source', showTabSource);
 window.electronAPI.on('print-page', () => {
   const tab = tabs.find(t => t.id === activeTabId);
   tab?.webview?.print();
@@ -4530,9 +4545,10 @@ window.electronAPI.on('inspect-element', () => {
 window.electronAPI.on('show-context-menu-renderer', (data) => {
   const tab = tabs.find(t => t.id === activeTabId);
   const host = tab?.url ? (function(){ try { return new URL(tab.url).hostname.replace(/^www\./, ''); } catch(_) { return ''; } })() : '';
-  createContextMenu(data.items, data.x, data.y, host && host !== 'newtab' ? {
-    header: { icon: '🌐', title: host, sub: tab.url.replace(/#.*/, '') },
-  } : {});
+  createContextMenu(data.items, data.x, data.y, {
+    webviewId: data.webviewId,
+    header: host && host !== 'newtab' ? { icon: '🌐', title: host, sub: tab.url.replace(/#.*/, '') } : undefined,
+  });
 });
 
 // ===== BOOKMARKS BAR TOGGLE =====
@@ -4662,6 +4678,8 @@ urlBar.addEventListener('blur', () => setTimeout(() => hideSuggestions(), 150));
 async function buildSuggestions(query) {
   query = query.trim();
   if (!query || query.length < 2) { hideSuggestions(); return; }
+  const tabId = activeTabId;
+  const incognito = tabs.find(tab => tab.id === tabId)?.incognito;
 
   const items = [];
   const q = query.toLowerCase();
@@ -4673,7 +4691,7 @@ async function buildSuggestions(query) {
   }
 
   // History matches
-  const history = await window.electronAPI.historyGet();
+  const history = incognito ? [] : await window.electronAPI.historyGet();
   const histMatches = history.filter(h =>
     h.url?.toLowerCase().includes(q) || h.title?.toLowerCase().includes(q)
   ).slice(0, 4);
@@ -4696,6 +4714,7 @@ async function buildSuggestions(query) {
     items.push({ type: 'url', icon: '🌐', title: query, url: 'https://' + query });
   }
 
+  if (tabId !== activeTabId || query !== urlBar.value.trim()) return;
   _suggestItems = items;
   _suggestIdx = -1;
   renderSuggestions(items);
@@ -4878,12 +4897,16 @@ function renderSessionsList() {
   });
 }
 
-function saveCurrentSession(name) {
-  const tabData = tabs.filter(t => t.url).map(t => ({
+function getSessionTabs() {
+  return tabs.filter(t => t.url && !t.incognito).map(t => ({
     url: t.url,
     title: t.title || t.url,
     favicon: t.favicon || '',
   }));
+}
+
+function saveCurrentSession(name) {
+  const tabData = getSessionTabs();
   if (!tabData.length) { showToast('Brak kart z adresami URL do zapisania'); return; }
   const session = {
     id: uid(),
@@ -4906,11 +4929,7 @@ function restoreSession(id) {
 }
 
 function saveLastSession() {
-  const tabData = tabs.filter(t => t.url).map(t => ({
-    url: t.url,
-    title: t.title || t.url,
-    favicon: t.favicon || '',
-  }));
+  const tabData = getSessionTabs();
   if (tabData.length > 0) {
     window.electronAPI.sessionSaveLast({ tabs: tabData, date: new Date().toISOString() });
   }
@@ -5090,7 +5109,7 @@ const _origAttachWebview = attachWebview;
 attachWebview = function(tab, url) {
   _origAttachWebview(tab, url);
   const wv = tab.webview;
-  if (wv) {
+  if (wv && !tab.incognito) {
     setupExtensionContentScripts(wv, tab.id);
   }
 };
@@ -5491,6 +5510,7 @@ async function takeFullPageScreenshot() {
     const savedPath = await window.electronAPI.screenshotSave({
       dataUrl,
       filename: `waveweb-fullpage-${Date.now()}.png`,
+      incognito: wv.hasAttribute('partition'),
     });
     if (savedPath) showToast('📸 Zapisano zrzut całej strony w Pobieranie!');
     else showToast('Nie udało się zapisać zrzutu całej strony');
@@ -5525,19 +5545,9 @@ $('btn-pip').addEventListener('click', async () => {
 });
 
 // ===== INCOGNITO TAB =====
-let incognitoCount = 0;
-
 function createIncognitoTab(url = null) {
-  const id = createTab(url);
-  const tab = tabs.find(t => t.id === id);
-  if (tab) tab.incognito = true;
-
-  const tabEl = document.querySelector(`[data-tab-id="${id}"]`);
-  if (tabEl) tabEl.classList.add('incognito');
-
-  incognitoCount++;
-  $('status-incognito').classList.remove('hidden');
-  showToast('🕵 Karta incognito — historia nie jest zapisywana');
+  const id = createTab(url, true);
+  showToast('Karta incognito — osobna sesja przeglądania');
   return id;
 }
 
@@ -5608,8 +5618,7 @@ function updateStatusBar() {
 
   const incEl = $('status-incognito');
   if (incEl) {
-    const hasIncognito = tabs.some(t => t.incognito);
-    incEl.classList.toggle('hidden', !hasIncognito);
+    incEl.classList.toggle('hidden', !tab?.incognito);
   }
 }
 
@@ -5684,8 +5693,7 @@ document.addEventListener('keydown', e => {
   // Ctrl+U = view source
   if (e.key.toLowerCase() === 'u') {
     e.preventDefault();
-    const tab = tabs.find(t => t.id === activeTabId);
-    if (tab?.url) createTab('view-source:' + tab.url);
+    showTabSource();
   }
 });
 

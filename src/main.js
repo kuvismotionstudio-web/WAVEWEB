@@ -427,6 +427,14 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+  mainWindow.webContents.on('did-attach-webview', (_event, contents) => configureWebview(contents));
+  mainWindow.webContents.on('will-attach-webview', (event, _preferences, params) => {
+    if (params.partition?.startsWith('incognito-') && !incognitoPartitions.has(params.partition)) event.preventDefault();
+  });
+  mainWindow.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
+    if (isMainFrame && !isInPlace) endIncognitoSession();
+  });
+  mainWindow.on('closed', endIncognitoSession);
 
   // Spoof user-agent to look like regular Chrome (avoid site blocks)
   const defaultUA = mainWindow.webContents.getUserAgent();
@@ -444,8 +452,20 @@ function createWindow() {
     mainWindow.webContents.send('fullscreen-changed', false);
   });
 
+  adBlockEnabled = loadJSON(settingsFile, {}).adBlock !== false;
+  configureBrowsingSession(session.defaultSession);
+}
+
+const configuredSessions = new WeakSet();
+const activeDownloads = {};
+
+function configureBrowsingSession(profile) {
+  if (configuredSessions.has(profile)) return;
+  configuredSessions.add(profile);
+  const incognito = !profile.isPersistent();
+
   // ===== PERMISSION HANDLER =====
-  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+  profile.setPermissionRequestHandler((webContents, permission, callback) => {
     const allowed = ['media', 'microphone', 'camera', 'notifications', 'clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'geolocation', 'idle-detection'];
     if (allowed.includes(permission)) {
       callback(true);
@@ -455,9 +475,7 @@ function createWindow() {
   });
 
   // ===== AD BLOCKER =====
-  adBlockEnabled = loadJSON(settingsFile, {}).adBlock !== false;
-
-  session.defaultSession.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
+  profile.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
     if (adBlockEnabled && mainWindow) {
       const url = details.url;
       // Never block top-level navigations — a blocked main document makes the
@@ -493,6 +511,7 @@ function createWindow() {
       }
 
       if (blocked) {
+        if (incognito) { callback({ cancel: true }); return; }
         // Track stats
         adBlockStats.total++;
         try {
@@ -513,14 +532,12 @@ function createWindow() {
   });
 
   // ===== DOWNLOAD MANAGER =====
-  const activeDownloads = {};
-
-  session.defaultSession.on('will-download', (event, item) => {
+  profile.on('will-download', (event, item) => {
     const dlDir = getDownloadPath();
     const savePath = path.join(dlDir, item.getFilename());
     item.setSavePath(savePath);
 
-    const downloadId = Date.now().toString();
+    const downloadId = crypto.randomUUID();
     activeDownloads[downloadId] = item;
 
     try {
@@ -564,6 +581,7 @@ function createWindow() {
           savePath,
           totalBytes: item.getTotalBytes(),
         });
+        if (incognito) return;
         // Save to download history
         const dlHistory = loadJSON(path.join(userDataPath, 'downloads.json'), []);
         dlHistory.unshift({
@@ -580,27 +598,31 @@ function createWindow() {
       }
     });
   });
-
-  // Download pause/resume IPC
-  ipcMain.on('download-pause', (e, id) => {
-    try {
-      const item = activeDownloads[id];
-      if (item && typeof item.canPause === 'function' && item.canPause()) item.pause();
-    } catch (_) {}
-  });
-  ipcMain.on('download-resume', (e, id) => {
-    try {
-      const item = activeDownloads[id];
-      if (item && typeof item.canResume === 'function' && item.canResume()) item.resume();
-    } catch (_) {}
-  });
-  ipcMain.on('download-cancel', (e, id) => {
-    try {
-      const item = activeDownloads[id];
-      if (item) item.cancel();
-    } catch (_) {}
-  });
 }
+
+app.on('session-created', profile => {
+  if (!profile.isPersistent()) configureBrowsingSession(profile);
+});
+
+// Download pause/resume IPC
+ipcMain.on('download-pause', (e, id) => {
+  try {
+    const item = activeDownloads[id];
+    if (item && typeof item.canPause === 'function' && item.canPause()) item.pause();
+  } catch (_) {}
+});
+ipcMain.on('download-resume', (e, id) => {
+  try {
+    const item = activeDownloads[id];
+    if (item && typeof item.canResume === 'function' && item.canResume()) item.resume();
+  } catch (_) {}
+});
+ipcMain.on('download-cancel', (e, id) => {
+  try {
+    const item = activeDownloads[id];
+    if (item) item.cancel();
+  } catch (_) {}
+});
 
 app.whenReady().then(() => {
   createWindow();
@@ -933,13 +955,16 @@ ipcMain.on('show-context-menu', (e, params) => {
   );
 
   if (items.length > 0 && mainWindow) {
-    mainWindow.webContents.send('show-context-menu-renderer', { items, x: params.x, y: params.y });
+    mainWindow.webContents.send('show-context-menu-renderer', { items, x: params.x, y: params.y, webviewId: params.webviewId });
   }
 });
 
 // ===== EXTENDED CONTEXT MENU ACTIONS =====
-ipcMain.on('context-menu-action', async (e, action, arg) => {
-  if (!mainWindow) return;
+ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
+  if (e.sender !== mainWindow?.webContents) return;
+  const source = webviewId === undefined ? e.sender : webContents.fromId(webviewId);
+  if (!source || (source !== e.sender && source.hostWebContents !== e.sender)) return;
+  const incognito = !source.session.isPersistent();
   const { clipboard, dialog } = require('electron');
 
   switch (action) {
@@ -948,11 +973,11 @@ ipcMain.on('context-menu-action', async (e, action, arg) => {
       clipboard.writeText(String(arg));
       return;
     case 'save-image':
-      mainWindow.webContents.downloadURL(String(arg));
+      source.downloadURL(String(arg));
       return;
     case 'copy-image': {
       try {
-        const res = await fetch(String(arg));
+        const res = await source.session.fetch(String(arg));
         const data = await res.arrayBuffer();
         if (data && data.byteLength) {
           const nativeImage = require('electron').nativeImage.createFromBuffer(Buffer.from(data));
@@ -961,7 +986,7 @@ ipcMain.on('context-menu-action', async (e, action, arg) => {
           return;
         }
       } catch (_) {}
-      mainWindow.webContents.downloadURL(String(arg));
+      if (!source.isDestroyed()) source.downloadURL(String(arg));
       return;
     }
     case 'save-page': {
@@ -969,32 +994,42 @@ ipcMain.on('context-menu-action', async (e, action, arg) => {
         defaultPath: 'page.html',
         filters: [{ name: 'HTML', extensions: ['html'] }, { name: 'Web Page, Complete', extensions: ['htm', 'html'] }]
       });
-      if (!result.canceled && result.filePath && arg) {
-        mainWindow.webContents.downloadURL(String(arg));
+      if (!result.canceled && result.filePath && arg && !source.isDestroyed()) {
+        source.downloadURL(String(arg));
       }
       return;
     }
     case 'search-image': {
       const imgURL = encodeURIComponent(String(arg));
-      mainWindow.webContents.send('open-link-newtab', 'https://www.google.com/searchbyimage?image_url=' + imgURL);
+      mainWindow.webContents.send('open-link-newtab', 'https://www.google.com/searchbyimage?image_url=' + imgURL, incognito);
       return;
     }
     case 'translate-selection': {
       const q = encodeURIComponent(String(arg));
-      mainWindow.webContents.send('open-link-newtab', 'https://translate.google.com/?sl=auto&tl=pl&text=' + q);
+      mainWindow.webContents.send('open-link-newtab', 'https://translate.google.com/?sl=auto&tl=pl&text=' + q, incognito);
       return;
     }
     case 'share-selection': {
-      mainWindow.webContents.send('open-link-newtab', 'https://x.com/intent/post?text=' + encodeURIComponent(String(arg)));
+      mainWindow.webContents.send('open-link-newtab', 'https://x.com/intent/post?text=' + encodeURIComponent(String(arg)), incognito);
       return;
     }
 
+    case 'open-link':
+      if (source !== e.sender) source.loadURL(String(arg)).catch(() => {});
+      else e.sender.send(action, arg);
+      return;
+    case 'view-source':
+      e.sender.send(action, source === e.sender ? undefined : source.getURL(), incognito);
+      return;
+    case 'open-link-newtab':
+    case 'open-link-background':
+    case 'search-selection':
+      e.sender.send(action, arg, incognito);
+      return;
+
     // ---- everything else runs in the renderer ----
     case 'replace-text':
-    case 'open-link':
-    case 'open-link-newtab':
     case 'open-link-incognito':
-    case 'open-link-background':
     case 'bookmark-url':
     case 'bookmark-page':
     case 'open-find':
@@ -1002,7 +1037,6 @@ ipcMain.on('context-menu-action', async (e, action, arg) => {
     case 'nav-back':
     case 'nav-forward':
     case 'nav-reload':
-    case 'view-source':
     case 'print-page':
     case 'inspect-element':
     default:
@@ -1010,10 +1044,8 @@ ipcMain.on('context-menu-action', async (e, action, arg) => {
   }
 });
 
-// Webview window.open handler (replaces new-window event)
-ipcMain.on('register-webview', (e, webviewId) => {
-  const wc = webContents.fromId(webviewId);
-  if (!wc) return;
+function configureWebview(wc) {
+  const incognito = !wc.session.isPersistent();
   wc.setWindowOpenHandler(({ url }) => {
     // OAuth / social login popups must open as real windows (not tabs),
     // because the parent page expects the token back via window.opener.
@@ -1021,11 +1053,13 @@ ipcMain.on('register-webview', (e, webviewId) => {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
+          ...(incognito ? { parent: mainWindow } : {}),
           width: 520,
           height: 680,
           autoHideMenuBar: true,
           resizable: true,
           webPreferences: {
+            session: wc.session,
             preload: path.join(__dirname, 'popup-stealth.js'),
             contextIsolation: true,
             nodeIntegration: false,
@@ -1039,6 +1073,7 @@ ipcMain.on('register-webview', (e, webviewId) => {
       try {
         const pageHost = getHostSafe(wc.getURL());
         if (ablockEngine.match(url, 'popup', pageHost)) {
+          if (incognito) return { action: 'deny' };
           adBlockStats.total++;
           try {
             const host = getHostSafe(url);
@@ -1049,7 +1084,7 @@ ipcMain.on('register-webview', (e, webviewId) => {
         }
       } catch (_) {}
     }
-    mainWindow?.webContents.send('open-link-newtab', url);
+    mainWindow?.webContents.send('open-link-newtab', url, incognito);
     return { action: 'deny' };
   });
 
@@ -1065,7 +1100,8 @@ ipcMain.on('register-webview', (e, webviewId) => {
   };
   wc.on('did-navigate', injectCosmetics);
   wc.on('did-navigate-in-page', injectCosmetics);
-});
+  if (incognito) wc.on('did-create-window', window => configureWebview(window.webContents));
+}
 
 // Tab preview — capture webview thumbnail
 ipcMain.handle('capture-page', async (e, webviewId) => {
@@ -1080,13 +1116,14 @@ ipcMain.handle('capture-page', async (e, webviewId) => {
 });
 
 // Screenshot — save PNG data URL to download dir + history
-ipcMain.handle('screenshot-save', (e, { dataUrl, filename }) => {
+ipcMain.handle('screenshot-save', (e, { dataUrl, filename, incognito }) => {
   try {
     if (!dataUrl || !filename) return null;
     const b64 = dataUrl.split(',')[1];
     if (!b64) return null;
     const p = path.join(getDownloadPath(), filename);
     fs.writeFileSync(p, Buffer.from(b64, 'base64'));
+    if (incognito) return p;
     const dlHistory = loadJSON(path.join(userDataPath, 'downloads.json'), []);
     dlHistory.unshift({
       id: Date.now().toString(),
@@ -1726,12 +1763,57 @@ ipcMain.on('tab-groups-save', (e, groups) => {
   saveJSON(tabGroupsFile, groups);
 });
 
+// ===== INCOGNITO =====
+const incognitoPartitions = new Set();
+let incognitoActive = false;
+let incognitoCleanups = 0;
+
+async function clearIncognitoPartition(partition) {
+  const profile = session.fromPartition(partition);
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (window.webContents.session === profile) window.destroy();
+  }
+  for (const contents of webContents.getAllWebContents()) {
+    if (contents.getType() === 'webview' && contents.session === profile) contents.close();
+  }
+  await profile.closeAllConnections();
+  await Promise.all([profile.clearData(), profile.clearAuthCache(), profile.clearHostResolverCache()]);
+}
+
+function endIncognitoSession() {
+  if (!incognitoActive) return;
+  incognitoActive = false;
+  _lastClipboard = clipboard.readText();
+  for (const partition of incognitoPartitions) {
+    incognitoPartitions.delete(partition);
+    incognitoCleanups++;
+    clearIncognitoPartition(partition).catch(error => console.warn('[Incognito] Cleanup failed:', error.message)).finally(() => {
+      _lastClipboard = clipboard.readText();
+      incognitoCleanups--;
+    });
+  }
+}
+
+ipcMain.on('incognito-state', (event, active, partition) => {
+  if (event.sender !== mainWindow?.webContents) return;
+  if (active === true) {
+    incognitoActive = true;
+    if (typeof partition === 'string' && /^incognito-[0-9a-f-]{36}$/.test(partition)) incognitoPartitions.add(partition);
+  } else {
+    endIncognitoSession();
+  }
+});
+
 // ===== CLIPBOARD MANAGER =====
 let clipboardHistory = loadJSON(clipboardFile, []);
 let _lastClipboard = clipboard.readText();
 
 function pollClipboard() {
   const text = clipboard.readText();
+  if (incognitoActive || incognitoCleanups) {
+    _lastClipboard = text;
+    return;
+  }
   if (text && text !== _lastClipboard && text.trim().length > 0) {
     _lastClipboard = text;
     const entry = {
@@ -1838,7 +1920,7 @@ ipcMain.on('userscripts-inject', async (e, webviewId, url) => {
   if (matches.length === 0) return;
   try {
     const wc = webContents.fromId(webviewId);
-    if (!wc) return;
+    if (!wc || !wc.session.isPersistent()) return;
     for (const s of matches) {
       if (s.type === 'css') {
         wc.insertCSS(s.code).catch(() => {});

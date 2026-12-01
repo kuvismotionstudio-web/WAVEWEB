@@ -23,7 +23,7 @@ WAVEWEB is a custom browser designed for everyday work: fast, configurable, and 
 
 ### 🔒 Privacy & Security
 - **Ad Blocker** – blocks ads and trackers, supports subscription lists, custom filters, and a whitelist
-- **Incognito mode** – private tabs with no history saved
+- **Incognito mode** – private tabs share a temporary profile, with separate cookies and no browsing history. Site data is cleared when the last private tab closes.
 - **WavePass** – a built-in password manager with generator and autofill
 - **Safety Screen** – default protection against unsafe sites
 

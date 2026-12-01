@@ -7259,3 +7259,11 @@ button { transition: background var(--transition), color var(--transition), bord
   .perf-chart-bar, .perf-bar-fill { transition: none !important; }
   .perf-card { transition: none !important; }
 }
+
+/* Incognito start page */
+#newtab-page .nt-incognito-intro { display: none; }
+#newtab-page.incognito :is(#newtab-clock, #quick-links, #newtab-top-sites, .newtab-widgets,
+  .newtab-recent, #newtab-stats, .newtab-sub, #newtab-quote) { display: none; }
+#newtab-page.incognito .nt-incognito-intro { display: block; }
+.nt-incognito-intro h2 { font-size: clamp(24px, 3vw, 36px); font-weight: 650; color: var(--text-0); }
+.nt-incognito-intro p { margin-top: 8px; color: var(--text-2); line-height: 1.5; }
