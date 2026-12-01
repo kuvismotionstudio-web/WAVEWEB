@@ -1,0 +1,433 @@
+/* ============================================================
+   WAVEWEB — focus mode, screenshot editor, selection bar,
+   tab groups, Dock reordering, shortcut tiles, main menu and
+   shortcuts window restyle.
+   ============================================================ */
+
+/* ============================================================
+   FOCUS MODE
+   ============================================================ */
+#focus-pill {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  border: 1px solid rgba(var(--accent-rgb), 0.40);
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent-hi);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.25);
+  animation: mediaPillIn var(--anim-med) both;
+}
+#focus-pill[hidden] { display: none; }
+#focus-pill:hover { background: rgba(var(--accent-rgb), 0.20); }
+#focus-pill svg { animation: focusTick 2s ease-in-out infinite; }
+@keyframes focusTick { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+
+.focus-card { width: min(420px, calc(100vw - 32px)); }
+.focus-chips { display: flex; gap: 7px; flex-wrap: wrap; }
+.focus-chip {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(var(--ink-rgb), 0.10);
+  border-radius: 11px;
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--anim-fast), background var(--anim-fast), box-shadow var(--anim-fast), color var(--anim-fast);
+}
+.focus-chip:hover { color: var(--text-1); background: rgba(var(--ink-rgb), 0.08); }
+.focus-chip.active {
+  color: var(--text-1);
+  border-color: rgba(var(--accent-rgb), 0.65);
+  background: rgba(var(--accent-rgb), 0.16);
+  box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.3);
+}
+.focus-custom { flex: 1; min-width: 96px; height: 34px; }
+.focus-sites { display: flex; flex-wrap: wrap; gap: 6px; max-height: 110px; overflow-y: auto; }
+.focus-site {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 5px 4px 11px;
+  border: 1px solid rgba(var(--ink-rgb), 0.09);
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.04);
+  font-size: 12px;
+  color: var(--text-1);
+}
+.focus-site button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(var(--ink-rgb), 0.08);
+  color: var(--text-3);
+  font-size: 9px;
+  cursor: pointer;
+}
+.focus-site button:hover { background: rgba(255, 90, 90, 0.25); color: #ff8a8a; }
+.focus-start { margin-top: 18px; }
+.focus-running {
+  margin: 18px 0 6px;
+  text-align: center;
+  font-size: 56px;
+  font-weight: 250;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-hi);
+  text-shadow: 0 0 34px rgba(var(--accent-rgb), 0.6);
+}
+.focus-center { text-align: center; }
+.focus-wide { width: 100%; height: 38px; margin-top: 6px; }
+
+/* Cover over a blocked page */
+#focus-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(60% 60% at 50% 40%, rgba(var(--accent-rgb), 0.20), transparent 70%),
+    var(--bg-0);
+  animation: ob2Fade 0.3s ease both;
+}
+.focus-cover-card { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px; }
+.focus-cover-ring {
+  width: 104px;
+  height: 104px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent-hi);
+  background: rgba(var(--accent-rgb), 0.10);
+  border: 1px solid rgba(var(--accent-rgb), 0.40);
+  box-shadow: 0 0 60px rgba(var(--accent-rgb), 0.40), inset 0 0 26px rgba(var(--accent-rgb), 0.16);
+  animation: spBreath 3s ease-in-out infinite;
+}
+.focus-cover-time {
+  margin-top: 26px;
+  font-size: 60px;
+  font-weight: 230;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+.focus-cover-title { margin-top: 6px; font-size: 20px; font-weight: 650; color: var(--text-1); }
+.focus-cover-sub { margin-top: 8px; max-width: 380px; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+.focus-cover-actions { display: flex; gap: 10px; margin-top: 26px; }
+.focus-cover-actions .ww-btn { height: 38px; padding: 0 20px; }
+
+/* ============================================================
+   SCREENSHOT EDITOR
+   ============================================================ */
+#shot-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 9750;
+  display: flex;
+  flex-direction: column;
+  background: rgba(4, 4, 8, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  outline: none;
+  animation: ob2Fade 0.25s ease both;
+}
+.shot-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px auto 0;
+  padding: 7px;
+  max-width: calc(100vw - 32px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 18px;
+  background: rgba(22, 22, 32, 0.92);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.14), 0 0 40px rgba(var(--accent-rgb), 0.22), 0 18px 46px rgba(0, 0, 0, 0.6);
+  animation: wwFindIn var(--anim-med) both;
+}
+.shot-group { display: flex; align-items: center; gap: 4px; padding: 0 6px; border-right: 1px solid rgba(255, 255, 255, 0.09); }
+.shot-group:first-child { padding-left: 0; }
+.shot-group:last-child { border-right: none; padding-right: 0; }
+.shot-btn {
+  flex: none;
+  min-width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: #c9cbd6;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--anim-fast), color var(--anim-fast), border-color var(--anim-fast), box-shadow var(--anim-fast);
+}
+.shot-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.shot-btn.active {
+  color: #fff;
+  background: rgba(var(--accent-rgb), 0.24);
+  border-color: rgba(var(--accent-rgb), 0.65);
+  box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.4);
+}
+.shot-size i { display: block; border-radius: 50%; background: currentColor; }
+.shot-color {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--c);
+  background-clip: content-box;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: transform var(--anim-fast), border-color var(--anim-fast);
+}
+.shot-color:hover { transform: scale(1.14); }
+.shot-color.active { padding: 2px; border-color: #fff; box-shadow: 0 0 12px var(--c); }
+.shot-main {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff;
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.45);
+}
+.shot-main:hover { background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 0 26px rgba(var(--accent-rgb), 0.7); }
+.shot-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 22px 28px 28px;
+}
+.shot-canvas {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 30px 80px rgba(0, 0, 0, 0.7);
+  cursor: crosshair;
+  touch-action: none;
+}
+@media (max-width: 900px) { .shot-action span { display: none; } }
+
+/* ============================================================
+   SELECTION BAR
+   ============================================================ */
+#sel-bar {
+  position: fixed;
+  z-index: 9100;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 13px;
+  background: var(--bg-2);
+  box-shadow: 0 0 24px rgba(var(--accent-rgb), 0.25), 0 12px 30px rgba(0, 0, 0, calc(0.55 * var(--shadow-k)));
+  animation: wwPopIn 0.16s ease both;
+}
+.sel-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-1);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--anim-fast), color var(--anim-fast);
+}
+.sel-btn .ww-ic { color: var(--accent-hi); }
+.sel-btn:hover { background: rgba(var(--accent-rgb), 0.18); }
+
+/* ============================================================
+   TAB GROUPS — collapsible pills
+   ============================================================ */
+.tab.group-collapsed { display: none !important; }
+#tab-group-bar .tab-group-pill {
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--anim-fast), box-shadow var(--anim-fast), opacity var(--anim-fast);
+}
+#tab-group-bar .tab-group-pill:hover { background: rgba(var(--ink-rgb), 0.10); }
+#tab-group-bar .tab-group-pill.collapsed {
+  background: rgba(var(--ink-rgb), 0.10);
+  box-shadow: inset 0 0 0 1px rgba(var(--ink-rgb), 0.16);
+}
+#tab-group-bar .tab-group-pill.collapsed::after {
+  content: '›';
+  margin-left: 3px;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* ============================================================
+   DOCK — drag to reorder
+   ============================================================ */
+.dock-app.dragging { opacity: 0.35; }
+.dock-app.drop-before { box-shadow: 0 -3px 0 -1px var(--accent), 0 -8px 14px -6px var(--accent); }
+.dock-app.drop-after { box-shadow: 0 3px 0 -1px var(--accent), 0 8px 14px -6px var(--accent); }
+
+/* ============================================================
+   NEW TAB — shortcut tiles with the site's own icon
+   ============================================================ */
+#newtab-page .top-site .ql-icon.ql-fav { padding: 0; background: rgba(var(--ink-rgb), 0.05); }
+#newtab-page .top-site .ql-icon.ql-fav img {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  object-fit: contain;
+}
+
+/* ============================================================
+   MAIN MENU
+   ============================================================ */
+.app-menu-panel {
+  border-radius: 22px;
+  border: 1px solid rgba(var(--ink-rgb), 0.10);
+  box-shadow:
+    0 0 0 1px rgba(var(--accent-rgb), 0.12),
+    0 0 50px rgba(var(--accent-rgb), 0.22),
+    0 26px 70px rgba(0, 0, 0, calc(0.6 * var(--shadow-k)));
+}
+.app-menu .am-item {
+  border-radius: 14px;
+  border: 1px solid transparent;
+  transition: background var(--anim-fast), border-color var(--anim-fast), box-shadow var(--anim-fast), transform var(--anim-fast);
+}
+.app-menu .am-item .am-icon {
+  color: var(--accent-hi);
+  background: rgba(var(--accent-rgb), 0.11);
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  border-radius: 11px;
+  transition: background var(--anim-fast), box-shadow var(--anim-fast), transform var(--anim-fast);
+}
+.app-menu .am-item:hover {
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.14), rgba(var(--accent-rgb), 0.04));
+  border-color: rgba(var(--accent-rgb), 0.28);
+  transform: translateX(2px);
+}
+.app-menu .am-item:hover .am-icon {
+  background: rgba(var(--accent-rgb), 0.22);
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.45);
+  transform: scale(1.06);
+}
+.app-menu .am-item.active {
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.20), rgba(var(--accent-rgb), 0.06));
+  border-color: rgba(var(--accent-rgb), 0.50);
+  box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.22);
+}
+.app-menu .am-section-title { color: var(--accent-hi); opacity: 0.75; }
+.app-menu .am-key {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(var(--ink-rgb), 0.06);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+   SHORTCUTS WINDOW
+   ============================================================ */
+#shortcuts-modal {
+  border-radius: 24px;
+  border: 1px solid rgba(var(--ink-rgb), 0.10);
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgba(var(--accent-rgb), 0.14),
+    0 0 70px rgba(var(--accent-rgb), 0.24),
+    0 34px 90px rgba(0, 0, 0, calc(0.65 * var(--shadow-k)));
+}
+#shortcuts-header {
+  background:
+    radial-gradient(90% 200% at 0% 0%, rgba(var(--accent-rgb), 0.20), transparent 60%),
+    linear-gradient(180deg, rgba(var(--ink-rgb), 0.05), transparent);
+}
+#shortcuts-grid {
+  overflow-x: hidden;
+  gap: 18px 22px;
+}
+#shortcuts-grid .sc-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent-hi);
+  opacity: 0.85;
+}
+#shortcuts-grid .sc-group-title::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+/* Action on the left, keys on the right */
+#shortcuts-grid .sc-row {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 36px;
+  padding: 5px 8px 5px 12px;
+  border-radius: 11px;
+  transition: background var(--anim-fast);
+}
+#shortcuts-grid .sc-row:nth-child(even) { background: rgba(var(--ink-rgb), 0.03); }
+#shortcuts-grid .sc-row:hover { background: rgba(var(--accent-rgb), 0.10); }
+#shortcuts-grid .sc-row span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: var(--text-1);
+  font-size: 12.5px;
+}
+#shortcuts-grid .sc-row kbd {
+  flex: none;
+  padding: 4px 9px;
+  border: 1px solid rgba(var(--ink-rgb), 0.14);
+  border-bottom-width: 2px;
+  border-radius: 8px;
+  background: rgba(var(--ink-rgb), 0.06);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: none;
+}
+#shortcuts-grid .sc-row:hover kbd { border-color: rgba(var(--accent-rgb), 0.5); color: var(--accent-hi); }
+
+@media (prefers-reduced-motion: reduce) {
+  #focus-pill svg, .focus-cover-ring { animation: none; }
+}
+
+/* The shortcut hint hugs its text instead of spanning the row */
+.app-menu .am-key { display: inline-block; width: fit-content; align-self: flex-start; }

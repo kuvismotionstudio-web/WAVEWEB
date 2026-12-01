@@ -1140,7 +1140,9 @@ function renderTopSites() {
   try {
     const sites = getPinnedSites();
     container.innerHTML = sites.map((s, i) => {
-      const icon = s.favicon ? `<img src="${esc(s.favicon)}" width=20 height=20 onerror="this.style.display='none'" />` : `<div class="ql-icon">${(s.icon || s.title || '?')[0].toUpperCase()}</div>`;
+      // The site's own icon; the first letter stays as the fallback
+      const letter = (s.title || getHost(s.url) || '?').trim()[0].toUpperCase();
+      const icon = `<div class="ql-icon ql-fav"><img src="${esc(s.favicon || siteFavicon(s.url))}" alt="" draggable="false" data-fb="${esc(letter)}" onerror="this.parentNode.classList.remove('ql-fav');this.parentNode.textContent=this.dataset.fb" /></div>`;
       return `<div class="top-site" data-url="${esc(s.url)}" data-index="${i}">
         ${icon}
         <span class="top-site-title">${esc(s.title)}</span>
@@ -1530,6 +1532,7 @@ function attachWebview(tab, url) {
 
   // Mouse back/forward buttons & zoom (via ipc-message from webview-preload)
   wv.addEventListener('ipc-message', e => {
+    if (typeof selOnMessage === 'function') selOnMessage(tab, wv, e);
     if (e.channel === 'mouse-nav') {
       const btn = e.args[0];
       if (btn === 3 && tab.webview?.canGoBack()) tab.webview.goBack();
@@ -1650,6 +1653,8 @@ function switchTab(id) {
   if (!tab) return;
   tab.lastActive = Date.now();
   if (typeof wsOnSwitchTab === 'function') wsOnSwitchTab(tab);
+  if (typeof selHide === 'function') selHide();
+  if (typeof focusRefresh === 'function') setTimeout(focusRefresh, 0);
   // A sleeping tab gets its page back the moment it is shown again
   if (tab.sleeping && !tab.webview && tab.url) attachWebview(tab, tab.url);
   updateStatusBar();
@@ -1864,6 +1869,8 @@ function onNavigated(id, url, saveToHistory = true) {
   const tab = tabs.find(t => t.id === id);
   if (!tab) return;
   tab.url = url;
+  if (typeof focusRefresh === 'function') focusRefresh();
+  if (typeof selHide === 'function') selHide();
 
   if (id === activeTabId) {
     setUrlBar(url);
@@ -3563,6 +3570,7 @@ function updateTabGroups() {
       el.style.borderTopColor = t.groupColor || 'transparent';
     }
   });
+  if (typeof groupsApply === 'function') groupsApply();
 }
 
 // ===== WEATHER WIDGET =====
@@ -4730,6 +4738,7 @@ function showTabContextMenu(tabId, x, y) {
       }
     }},
     { icon: '🎨', label: t('ctxMenu.groupColor'), submenu: groupItems },
+    { icon: '📑', label: t('group.bySite'), action: () => groupBySite() },
     { separator: true },
     { icon: '✕', label: t('ctxMenu.closeTab'), action: () => closeTab(tabId) },
     { label: t('ctxMenu.closeRight'), action: () => { const idx = tabs.findIndex(t => t.id === tabId); if (idx >= 0) tabs.filter((t,i) => i > idx).forEach(t => closeTab(t.id)); } },
@@ -5875,8 +5884,7 @@ async function takeScreenshot() {
   try {
     const img = await wv.capturePage();
     flashEffect();
-    const ok = await copyPngToClipboard(img.toPNG());
-    showToast(ok ? t('toast.shotCopied') : t('toast.shotSaved'));
+    await openShotEditor(img.toDataURL(), wv.hasAttribute('partition'));
   } catch (e) {
     showToast(t('toast.shotFail') + ': ' + e.message);
   }
@@ -5966,8 +5974,7 @@ async function cropAndCopyRegion(rect) {
       height: Math.round(h),
     });
     flashEffect();
-    const ok = await copyPngToClipboard(cropped.toPNG());
-    showToast(ok ? t('toast.regionCopied') : t('toast.regionSaved'));
+    await openShotEditor(cropped.toDataURL(), wv.hasAttribute('partition'));
   } catch (e) {
     showToast(t('toast.captureFail') + ': ' + e.message);
   }

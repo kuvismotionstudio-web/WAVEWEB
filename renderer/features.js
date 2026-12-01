@@ -303,6 +303,7 @@ function renderDock() {
     btn.className = 'dock-app';
     btn.dataset.id = app.id;
     btn.setAttribute('aria-label', app.name);
+    btn.draggable = true;
     // The entrance animation is staggered, and plays only the first time
     if (dock.drawn) btn.style.animation = 'none';
     else btn.style.setProperty('--i', index);

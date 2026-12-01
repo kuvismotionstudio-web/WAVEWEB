@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="extras.css" />
   <link rel="stylesheet" href="polish.css" />
   <link rel="stylesheet" href="intro.css" />
+  <link rel="stylesheet" href="tools.css" />
   <script>
     // Paint the saved theme and accent before the first frame, so the intro
     // does not flash the default colours.
@@ -112,6 +113,11 @@
     </div>
 
     <div id="nav-right">
+      <!-- Focus mode: time left, click for details -->
+      <button id="focus-pill" hidden title="Tryb skupienia" data-i18n="focus.title" data-i18n-mode="title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5"/></svg>
+        <span class="focus-pill-time">00:00</span>
+      </button>
       <!-- Mini player for whichever tab or Dock app is playing sound -->
       <div id="media-pill" hidden>
         <span class="ww-eq" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -217,6 +223,9 @@
         <div class="am-section">
           <div class="am-section-title" data-i18n="nav.menuProductivity" data-i18n-mode="text">Produktywność</div>
           <div class="am-grid" id="am-group-productivity">
+            <button class="nav-btn" id="btn-focus" title="Tryb skupienia" data-i18n="focus.title" data-i18n-mode="title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5"/></svg>
+            </button>
             <button class="nav-btn" id="btn-notes" title="Notatki (Ctrl+M)" data-i18n="nav.notesTip" data-i18n-mode="title" data-i18n-args='{"k":"Ctrl+M"}'>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 8h8M8 12h8M8 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </button>
@@ -792,6 +801,16 @@
           </div>
           <div class="settings-row">
             <div class="settings-label">
+              <span data-i18n="settingsLbl.selectionBar" data-i18n-mode="text">Akcje na zaznaczonym tekście</span>
+              <small data-i18n="settingsLbl.selectionBarSub" data-i18n-mode="text">Pasek nad zaznaczeniem: szukaj, tłumacz, zapytaj AI, notatka</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-selection-bar" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
               <span data-i18n="settingsLbl.import" data-i18n-mode="text">Import z innej przeglądarki</span>
               <small data-i18n="settingsLbl.importSub" data-i18n-mode="text">Zakładki i historia z Chrome, Edge lub Brave, hasła z pliku CSV</small>
             </div>
@@ -1018,6 +1037,13 @@
         <div class="settings-section" data-category="about">
           <div class="settings-section-title" data-i18n="settings.secAbout" data-i18n-mode="text">O WAVEWEB</div>
           <div id="system-info-content" class="system-info"></div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="settingsLbl.updates" data-i18n-mode="text">Aktualizacje</span>
+              <small data-i18n="settingsLbl.updatesSub" data-i18n-mode="text">WAVEWEB sprawdza je sam przy starcie</small>
+            </div>
+            <button id="btn-check-updates" class="panel-action-btn" data-i18n="settingsLbl.updatesBtn" data-i18n-mode="text">Sprawdź teraz</button>
+          </div>
           <div class="settings-row" style="border:none;margin-top:16px;justify-content:center;opacity:0.6;font-size:12px;">
             Zasilany przez <strong style="margin-left:4px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent">ASTROWORLD</strong>
           </div>
@@ -1423,6 +1449,7 @@
   <script src="browser.js"></script>
   <script src="features.js"></script>
   <script src="extras.js"></script>
+  <script src="tools.js"></script>
   <script src="app-menu.js"></script>
 </body>
 </html>

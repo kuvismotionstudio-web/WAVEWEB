@@ -16,6 +16,29 @@ document.addEventListener('wheel', (e) => {
   ipcRenderer.sendToHost('zoom', delta);
 }, { passive: false });
 
+// === TEXT SELECTION ===
+// Tells the browser UI where a text selection is, so it can offer actions on
+// it. Nothing is sent for form fields: those may hold passwords or card data.
+(() => {
+  let shown = false;
+  const clear = () => { if (shown) { shown = false; ipcRenderer.sendToHost('selection-clear'); } };
+  const report = () => {
+    const sel = window.getSelection();
+    const active = document.activeElement;
+    const inField = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+    const text = sel && !sel.isCollapsed ? sel.toString().trim() : '';
+    if (inField || text.length < 2 || text.length > 5000 || !sel.rangeCount) { clear(); return; }
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    if (!r.width && !r.height) { clear(); return; }
+    shown = true;
+    ipcRenderer.sendToHost('selection', { text, x: r.left, y: r.top, w: r.width, h: r.height });
+  };
+  document.addEventListener('mouseup', e => { if (e.button === 0) setTimeout(report, 10); });
+  document.addEventListener('keyup', e => { if (e.shiftKey || e.key === 'Shift') setTimeout(report, 10); });
+  document.addEventListener('mousedown', clear, true);
+  document.addEventListener('scroll', clear, true);
+})();
+
 // === STEALTH: Hide Electron from websites ===
 try {
   // navigator.webdriver = false

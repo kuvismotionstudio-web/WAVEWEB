@@ -18,6 +18,7 @@
     'btn-incognito':  { key: 'nav.incognito',  short: 'Ctrl+Shift+N' },
     'btn-privacy':    { key: 'privacy.title',  fallback: 'Raport prywatności' },
     'btn-passwords':  { key: 'nav.passwords',  short: 'Ctrl+Shift+P' },
+    'btn-focus':      { key: 'focus.title',    fallback: 'Tryb skupienia' },
     'btn-notes':      { key: 'nav.notes',      short: 'Ctrl+M' },
     'btn-clipboard':  { key: 'nav.clipboard' },
     'btn-scripts':    { key: 'nav.scripts' },

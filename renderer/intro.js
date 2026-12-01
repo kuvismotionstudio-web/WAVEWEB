@@ -393,11 +393,29 @@ function wuHandle(event, data) {
   }
 }
 
+// A check the user asked for: unlike the silent one at start-up, it always
+// answers, even when there is nothing new.
+let _wuManual = null;
+function wuCheckNow() {
+  if (wu.state === 'available' || wu.state === 'downloaded') { if (wu.minimized) wu.pill?.click(); else wuOpen(); return; }
+  clearTimeout(_wuManual);
+  showToast('🔄 ' + t('updater.checking'), 2000);
+  _wuManual = setTimeout(() => { _wuManual = null; showToast(t('updater.checkFail'), 3500); }, 12000);
+  window.electronAPI.updateCheck();
+}
+function wuManualDone(message) {
+  if (!_wuManual) return;
+  clearTimeout(_wuManual);
+  _wuManual = null;
+  if (message) showToast(message, 3500);
+}
+
 function initUpdater() {
   window.electronAPI.getSystemInfo().then(info => { wu.current = (info && info.version) || ''; }).catch(() => {});
-  window.electronAPI.on('update-available', data => wuHandle('available', data));
+  window.electronAPI.on('update-available', data => { wuManualDone(''); wuHandle('available', data); });
+  window.electronAPI.on('update-not-available', () => wuManualDone('✓ ' + t('updater.upToDate')));
   window.electronAPI.on('update-download-progress', data => wuHandle('progress', data));
   window.electronAPI.on('update-downloaded', data => wuHandle('downloaded', data));
-  window.electronAPI.on('update-error', message => { console.warn('[updater] error:', message); wuHandle('error', { message }); });
+  window.electronAPI.on('update-error', message => { console.warn('[updater] error:', message); wuManualDone(t('updater.checkFail')); wuHandle('error', { message }); });
   window.electronAPI.updateCheck();
 }

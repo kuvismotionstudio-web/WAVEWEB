@@ -489,7 +489,12 @@
     "tabSleep2h": "2 godz.",
     "import": "Import z innej przeglądarki",
     "importSub": "Zakładki i historia z Chrome, Edge lub Brave, hasła z pliku CSV",
-    "importBtn": "Importuj"
+    "importBtn": "Importuj",
+    "selectionBar": "Akcje na zaznaczonym tekście",
+    "selectionBarSub": "Pasek nad zaznaczeniem: szukaj, tłumacz, zapytaj AI, notatka",
+    "updates": "Aktualizacje",
+    "updatesSub": "WAVEWEB sprawdza je sam przy starcie",
+    "updatesBtn": "Sprawdź teraz"
   },
   "ai": {
     "local": "🧠 Local AI",
@@ -608,7 +613,9 @@
     "whatsNew": "Co nowego",
     "downloadingTitle": "Pobieranie nowej wersji",
     "starting": "Rozpoczynanie pobierania…",
-    "of": "z"
+    "of": "z",
+    "upToDate": "Masz najnowszą wersję",
+    "checkFail": "Nie udało się sprawdzić aktualizacji"
   },
   "qr": {
     "copyLink": "Kopiuj link"
@@ -817,5 +824,59 @@
     "showers": "Przelotne opady",
     "storm": "Burza",
     "unknown": ""
+  },
+  "focus": {
+    "title": "Tryb skupienia",
+    "intro": "Ustaw czas pracy. Do jego końca strony z listy poniżej będą zasłonięte i wyciszone.",
+    "length": "Długość sesji",
+    "custom": "Własna (min)",
+    "sites": "Zablokowane strony",
+    "addSite": "Dodaj stronę, np. onet.pl",
+    "start": "Zacznij sesję",
+    "running": "Sesja trwa. Zablokowane strony wrócą po jej zakończeniu.",
+    "end": "Zakończ sesję",
+    "goBack": "Wróć",
+    "blockedTitle": "Ta strona poczeka",
+    "blockedSub": "{host} jest zablokowana do końca sesji skupienia.",
+    "started": "Tryb skupienia: {n} min",
+    "stopped": "Sesja skupienia przerwana",
+    "done": "Sesja skupienia zakończona — dobra robota"
+  },
+  "shot": {
+    "arrow": "Strzałka",
+    "rect": "Ramka",
+    "pen": "Pisak",
+    "blur": "Zamazanie",
+    "text": "Tekst",
+    "undo": "Cofnij",
+    "save": "Zapisz",
+    "copy": "Kopiuj",
+    "saved": "Zrzut zapisany w folderze pobierania",
+    "saveFail": "Nie udało się zapisać zrzutu",
+    "copyFail": "Nie udało się skopiować zrzutu",
+    "textPrompt": "Tekst na zrzucie"
+  },
+  "sel": {
+    "search": "Szukaj",
+    "translate": "Tłumacz",
+    "ask": "Zapytaj AI",
+    "note": "Notatka",
+    "copy": "Kopiuj",
+    "askPrefix": "Wyjaśnij:",
+    "noted": "Zapisano w notatkach",
+    "copied": "Skopiowano"
+  },
+  "group": {
+    "bySite": "Pogrupuj karty według stron",
+    "none": "Brak kart z tej samej strony do pogrupowania",
+    "collapse": "Zwiń grupę",
+    "expand": "Rozwiń grupę",
+    "ungroup": "Rozgrupuj",
+    "close": "Zamknij karty grupy",
+    "made": [
+      "Utworzono {n} grupę",
+      "Utworzono {n} grupy",
+      "Utworzono {n} grup"
+    ]
   }
 }
