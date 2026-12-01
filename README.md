@@ -28,7 +28,7 @@ WAVEWEB is a custom browser designed for everyday work: fast, configurable, and 
 - **Safety Screen** – default protection against unsafe sites
 
 ### 🤖 AI Assistant
-- **Wave AI** – a sidebar assistant powered by OpenAI (GPT-4o mini)
+- **Wave AI** – a sidebar assistant running a local model on your computer (no API key, nothing sent to a server)
   - Summarize pages in two clicks
   - Translate content on the fly
   - Ask questions about the current tab in context
@@ -108,10 +108,8 @@ npm run publish
 
 ### AI Assistant
 1. Click the AI button in the toolbar (or press `Ctrl+I`)
-2. Enter your OpenAI API key (`sk-...`)
-3. Start chatting with Wave AI
-
-Get an API key at: <https://platform.openai.com/api-keys>
+2. Click the button to download the local model (first use only)
+3. Start chatting with Wave AI — it runs entirely on your computer
 
 ### Personalization
 - **Accent themes** – pick your accent color (purple, blue, sea, red, orange)
@@ -126,7 +124,7 @@ Get an API key at: <https://platform.openai.com/api-keys>
 | --- | --- |
 | UI | Electron + HTML/CSS/JavaScript |
 | Rendering engine | Chromium (WebView) |
-| AI | OpenAI API |
+| AI | Local model (Hugging Face Transformers.js) |
 | QR | Built-in offline (QR Code Generator, ECC L, versions 1–9) |
 | Packaging | electron-builder (NSIS) |
 

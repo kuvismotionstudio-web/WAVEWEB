@@ -9,6 +9,15 @@
    events) and they are replayed here through the normal handlers.
    ============================================================ */
 window.electronAPI.on('webview-shortcut', k => {
+  // The Ctrl+Tab switcher commits when Ctrl is released, and a key release
+  // inside a page is never reported — so from a page, Ctrl+Tab steps straight
+  // to the next (Shift: previous) tab of the workspace instead.
+  if (k.key === 'Tab') {
+    const list = wsVisibleTabs();
+    const at = list.findIndex(tab => tab.id === activeTabId);
+    if (list.length > 1 && at >= 0) switchTab(list[(at + (k.shift ? -1 : 1) + list.length) % list.length].id);
+    return;
+  }
   document.dispatchEvent(new KeyboardEvent('keydown', {
     key: k.key, code: k.code,
     ctrlKey: !!k.ctrl, metaKey: !!k.meta, shiftKey: !!k.shift, altKey: !!k.alt,
@@ -49,6 +58,34 @@ function wwPopOpen(id, anchor, build, align = 'left') {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') wwPopClose(); });
 window.addEventListener('blur', wwPopClose);
+
+// Replacement for window.prompt(), which Electron does not implement.
+// Resolves with the entered text, or null when cancelled.
+function wwPrompt(message, value = '') {
+  return new Promise(resolve => {
+    const overlay = wwEl('div', 'ww-modal');
+    const card = wwEl('form', 'ww-modal-card ww-prompt');
+    const input = wwEl('input', 'ws-input');
+    input.value = value;
+    input.maxLength = 80;
+    const cancel = wwEl('button', 'ww-btn', t('common.cancel'));
+    cancel.type = 'button';
+    const ok = wwEl('button', 'ww-btn-accent', t('common.ok'));
+    ok.type = 'submit';
+    const buttons = wwEl('div', 'ww-prompt-btns');
+    buttons.append(cancel, ok);
+    card.append(wwEl('div', 'ww-modal-title', message), input, buttons);
+    overlay.appendChild(card);
+    const done = result => { overlay.remove(); resolve(result); };
+    card.addEventListener('submit', e => { e.preventDefault(); done(input.value.trim()); });
+    cancel.addEventListener('click', () => done(null));
+    overlay.addEventListener('mousedown', e => { if (e.target === overlay) done(null); });
+    overlay.addEventListener('keydown', e => { if (e.key === 'Escape') done(null); e.stopPropagation(); });
+    document.body.appendChild(overlay);
+    input.focus();
+    input.select();
+  });
+}
 
 function wwEl(tag, cls, text) {
   const el = document.createElement(tag);

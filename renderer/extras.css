@@ -473,3 +473,14 @@
 @media (prefers-reduced-motion: reduce) {
   .ww-pop, .perm-card, .ww-modal-card { animation: none; }
 }
+
+/* ----- Text prompt (replaces window.prompt) ----- */
+.ww-prompt { width: min(380px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 14px; }
+.ww-prompt .ws-input { flex: none; height: 36px; }
+.ww-prompt-btns { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Vertical tabs: the column starts under the navigation bar, not behind it */
+#tabsbar.vertical-mode {
+  top: calc(var(--tb-h) + var(--nav-h));
+  height: calc(100vh - var(--tb-h) - var(--nav-h) - 22px);
+}

@@ -305,6 +305,17 @@ function isAuthUrl(url) {
   } catch (_) { return false; }
 }
 
+// AUTH_HOSTS lists whole sites (it exists to keep the ad blocker away from
+// them), so a host match alone must not turn a plain link into a popup window.
+function isLoginPopup(url, disposition) {
+  let signInAddress = false;
+  try {
+    signInAddress = AUTH_ALLOW.some(re => re.test(url)) || /oauth|authorize/i.test(new URL(url).pathname);
+  } catch (_) {}
+  if (signInAddress) return true;
+  return disposition === 'new-window' && isAuthUrl(url);
+}
+
 function rebuildPatterns() {
   // Built-in regex layer (fast fallback). Custom filters + subscriptions
   // are handled by the AdblockEngine.
@@ -444,6 +455,20 @@ function createWindow() {
     if (isMainFrame && !isInPlace) endIncognitoSession();
   });
   mainWindow.on('closed', endIncognitoSession);
+
+  // Hold the window open just long enough to save the session and, if the
+  // user asked for it, clear browsing data; then let it close for real.
+  mainWindow.on('close', (event) => {
+    if (sessionFinished) return;
+    event.preventDefault();
+    if (finishingSession) return;
+    finishingSession = true;
+    const win = mainWindow;
+    finishSession(win).finally(() => {
+      sessionFinished = true;
+      if (!win.isDestroyed()) win.close();
+    });
+  });
 
   mainWindow.on('enter-full-screen', () => {
     mainWindow.webContents.send('fullscreen-changed', true);
@@ -1068,7 +1093,7 @@ ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
 // which web editors use for bold and italic. Ctrl+Alt is AltGr on many
 // keyboard layouts (Polish letters), so it is never treated as a shortcut.
 const PAGE_SHORTCUTS_CTRL = new Set(['t', 'w', 'l', 'h', 'j', 'f', 'p', 'k', 'd', 'm', '+', '=', '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'tab']);
-const PAGE_SHORTCUTS_CTRL_SHIFT = new Set(['p', 't', 'd', 'a', 'r', 's', 'n', 'e', 'x', 'tab']);
+const PAGE_SHORTCUTS_CTRL_SHIFT = new Set(['p', 't', 'd', 'a', 'r', 's', 'n', 'e', 'x', 'm', 'tab']);
 function isBrowserShortcut(input, ctrl, key) {
   if (ctrl && input.alt) return false;
   if (!ctrl && !input.alt) return input.key === 'F11' || input.key === 'F12';
@@ -1083,6 +1108,7 @@ function configureWebview(wc) {
   // handlers. Reload is done here; the other browser shortcuts are handed to
   // the UI, which replays them through its normal handlers.
   wc.on('before-input-event', (event, input) => {
+    // The Ctrl+Tab switcher commits when Ctrl is released; tell the UI.
     if (input.type !== 'keyDown') return;
     const ctrl = input.control || input.meta;
     const key = (input.key || '').toLowerCase();
@@ -1100,10 +1126,13 @@ function configureWebview(wc) {
       key: input.key, code: input.code, ctrl: !!input.control, meta: !!input.meta, shift: !!input.shift, alt: !!input.alt,
     });
   });
-  wc.setWindowOpenHandler(({ url }) => {
+  wc.setWindowOpenHandler(({ url, disposition }) => {
     // OAuth / social login popups must open as real windows (not tabs),
     // because the parent page expects the token back via window.opener.
-    if (isAuthUrl(url)) {
+    // An ordinary link to github.com, reddit.com, x.com ... is not a login:
+    // only a script-opened popup, or an address that is itself a sign-in
+    // endpoint, gets a window. Everything else becomes a tab.
+    if (isLoginPopup(url, disposition)) {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
@@ -1228,10 +1257,12 @@ ipcMain.on('session-save-last', (e, data) => {
 ipcMain.handle('session-get-last', () => loadJSON(lastSessionFile, null));
 
 // Auto-save last session on quit + clear data on exit
-app.on('before-quit', async () => {
-  extras.flushStats();
-  if (mainWindow) {
-    mainWindow.webContents.send('before-quit-save');
+let sessionFinished = false;
+let finishingSession = false;
+
+async function finishSession(win) {
+  try {
+    win.webContents.send('before-quit-save');
     // Give renderer time to persist session
     await new Promise(r => setTimeout(r, 300));
     const settings = loadJSON(settingsFile, {});
@@ -1242,8 +1273,18 @@ app.on('before-quit', async () => {
       saveJSON(path.join(userDataPath, 'downloads.json'), []);
       await ses.clearStorageData({ storages: ['cookies', 'localStorage', 'sessionStorage'] });
     }
-  }
+  } catch (_) {}
+}
+
+// Quitting by any other route (updater, taskbar) goes through the window's
+// close handler first, which does the cleanup and then quits again.
+app.on('before-quit', (event) => {
+  extras.flushStats();
+  if (sessionFinished || !mainWindow || mainWindow.isDestroyed()) return;
+  event.preventDefault();
+  mainWindow.close();
 });
+
 
 // ===== EXTENSIONS SYSTEM =====
 const extensionsDir = path.join(userDataPath, 'extensions');

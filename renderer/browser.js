@@ -666,7 +666,7 @@ async function initSettings() {
     _webviewPreloadPath = (info && info.webviewPreload) || null;
     const infoEl = $('system-info-content');
     const rows = [
-      ['Wersja', '1.0.0'],
+      ['Wersja', (info && info.version) || 'nieznane'],
       ['Electron', (info && info.electronVersion) || 'nieznane'],
       ['Chromium', (info && info.chromiumVersion) || 'nieznane'],
       ['Node', (info && info.nodeVersion) || 'nieznane'],
@@ -3352,7 +3352,7 @@ const CMD_COMMANDS = [
 
   { name: 'Przełącz tryb ciemny', desc: 'Globalny tryb ciemny stron', icon: '🌙', shortcut: 'Ctrl+Shift+D', action: () => { settings.darkMode = !settings.darkMode; tabs.forEach(t => { if (settings.darkMode) applyDarkMode(t.webview, getHost(t.url)); else removeDarkMode(t.webview); }); saveSettings(); showToast(t('toast.darkGlobal') + (settings.darkMode ? ' ✓' : ' ✗')); }, cat: 'Funkcje' },
   { name: 'Tryb czytnika', desc: 'Czysty widok do czytania', icon: '📖', action: () => toggleReaderMode(), cat: 'Funkcje' },
-  { name: 'Przetłumacz stronę', desc: 'Przetłumacz tę stronę', icon: '🌐', action: () => { const lang = prompt('Tłumacz na (kod języka):', 'pl'); if (lang) translatePage(lang); }, cat: 'Funkcje' },
+  { name: 'Przetłumacz stronę', desc: 'Przetłumacz tę stronę', icon: '🌐', action: async () => { const lang = await wwPrompt('Tłumacz na (kod języka):', 'pl'); if (lang) translatePage(lang); }, cat: 'Funkcje' },
   { name: 'Wyczyść dane przeglądania', desc: 'Wyczyść pamięć podręczną, cookies, historię', icon: '🗑', action: () => clearBrowsingData(), cat: 'Funkcje' },
   { name: 'Nowa karta incognito', desc: 'Prywatne przeglądanie', icon: '🕵', action: () => createIncognitoTab(), cat: 'Funkcje' },
   { name: 'DevTools', desc: 'Otwórz narzędzia deweloperskie', icon: '🔧', shortcut: 'F12', action: () => toggleDevTools(), cat: 'Funkcje' },
@@ -3444,8 +3444,9 @@ let _qsList = [];
 
 function openQuickSwitcher() {
   _qsActive = true;
-  _qsIdx = tabs.findIndex(t => t.id === activeTabId);
-  _qsList = [...tabs];
+  // Only the current workspace's tabs
+  _qsList = typeof wsVisibleTabs === 'function' ? wsVisibleTabs() : [...tabs];
+  _qsIdx = Math.max(0, _qsList.findIndex(t => t.id === activeTabId));
   renderQuickSwitcher();
   $('quick-switcher')?.classList.remove('hidden');
 }
@@ -3507,8 +3508,8 @@ function showGroupMenu(tabId, x, y) {
   _groupMenuOpen = true;
 
   menu.querySelector('[data-action="none"]').addEventListener('click', () => { tab.group = ''; closeGroupMenu(); updateTabGroups(); });
-  menu.querySelector('[data-action="new"]').addEventListener('click', () => {
-    const name = prompt(t('ctxMenu.groupNamePrompt'), t('ctxMenu.group'));
+  menu.querySelector('[data-action="new"]').addEventListener('click', async () => {
+    const name = await wwPrompt(t('ctxMenu.groupNamePrompt'), t('ctxMenu.group'));
     if (name) { tab.group = name; tab.groupColor = GROUP_COLORS[Math.floor(Math.random() * GROUP_COLORS.length)]; closeGroupMenu(); updateTabGroups(); }
   });
   menu.querySelectorAll('.group-color-dot').forEach(dot => {
@@ -4944,9 +4945,9 @@ function showTabContextMenu(tabId, x, y) {
     { icon: '🔍', label: t('ctxMenu.inspect'), action: () => { const t = tabs.find(t2 => t2.id === tabId); if (t?.webview) t.webview.openDevTools(); } },
     { separator: true },
     { icon: '📌', label: isPinned ? t('ctxMenu.unpinTab') : t('ctxMenu.pinTab'), action: () => pinTab(tabId) },
-    { icon: '🏷', label: t('ctxMenu.setGroupName'), action: () => {
-      const name = prompt(t('ctxMenu.groupNamePrompt'), tab?.group || '');
-      if (name !== null) {
+    { icon: '🏷', label: t('ctxMenu.setGroupName'), action: async () => {
+      const name = await wwPrompt(t('ctxMenu.groupNamePrompt'), tab?.group || '');
+      if (name !== null && tab) {
         tab.group = name;
         updateTabGroups();
       }
@@ -5234,17 +5235,19 @@ document.addEventListener('keydown', e => {
     if (e.key === 'F5') { btnReload.click(); e.preventDefault(); }
     if (e.key === 'F11') { e.preventDefault(); toggleFullscreen(); }
     if (e.key === 'F12') { e.preventDefault(); toggleDevTools(); }
-    // Quick Switcher Ctrl+Tab / Ctrl+Shift+Tab
-    if (e.key === 'Tab' && ctrl) {
-      e.preventDefault();
-      if (!_qsActive) { openQuickSwitcher(); }
-      else {
-        _qsIdx = e.shiftKey
-          ? (_qsIdx - 1 + _qsList.length) % _qsList.length
-          : (_qsIdx + 1) % _qsList.length;
-        renderQuickSwitcher();
-      }
-      return;
+    return;
+  }
+
+  // Quick Switcher Ctrl+Tab / Ctrl+Shift+Tab: each press moves the
+  // selection, releasing Ctrl switches to it.
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    if (!_qsActive) openQuickSwitcher();
+    if (_qsList.length) {
+      _qsIdx = e.shiftKey
+        ? (_qsIdx - 1 + _qsList.length) % _qsList.length
+        : (_qsIdx + 1) % _qsList.length;
+      renderQuickSwitcher();
     }
     return;
   }
@@ -5263,6 +5266,9 @@ document.addEventListener('keydown', e => {
   }
   if (e.shiftKey && e.key.toLowerCase() === 't') {
     e.preventDefault(); reopenClosedTab(); return;
+  }
+  if (e.shiftKey && e.key.toLowerCase() === 'm') {
+    e.preventDefault(); muteAllTabs(!tabs.some(t => t.muted)); return;
   }
   if (e.shiftKey && e.key.toLowerCase() === 'd') {
     e.preventDefault();
@@ -5292,11 +5298,6 @@ document.addEventListener('keydown', e => {
     case '0': e.preventDefault(); {
       const tab = tabs.find(t => t.id === activeTabId);
       if (tab?.webview) { tab.zoom = 1; tab.webview.setZoomFactor(1); showToast(t('toast.zoomReset')); }
-      break;
-    }
-    case 'm': e.preventDefault(); {
-      const anyMuted = tabs.some(t => t.muted);
-      muteAllTabs(!anyMuted);
       break;
     }
     default:
@@ -5621,8 +5622,8 @@ async function checkLastSession() {
 }
 
 // Session save dialog
-$('session-save-btn')?.addEventListener('click', () => {
-  const name = prompt(t('session.namePrompt'), `Sesja ${new Date().toLocaleDateString()}`);
+$('session-save-btn')?.addEventListener('click', async () => {
+  const name = await wwPrompt(t('session.namePrompt'), `Sesja ${new Date().toLocaleDateString()}`);
   if (name !== null) saveCurrentSession(name);
 });
 
@@ -6422,7 +6423,7 @@ document.addEventListener('keydown', e => {
   }
 
   // Ctrl+M = notes
-  if (e.key.toLowerCase() === 'm') {
+  if (e.key.toLowerCase() === 'm' && !e.shiftKey) {
     e.preventDefault();
     openPanel('notes');
     renderNotesList();
