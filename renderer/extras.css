@@ -484,3 +484,42 @@
   top: calc(var(--tb-h) + var(--nav-h));
   height: calc(100vh - var(--tb-h) - var(--nav-h) - 22px);
 }
+
+/* ---------- Chrome Web Store install ---------- */
+#panel-extensions .ws-install-wrap { display: flex; flex-direction: column; gap: 8px; }
+#panel-extensions .ws-install-form { position: relative; display: flex; gap: 6px; }
+#panel-extensions .ws-install-form .panel-search { flex: 1; min-width: 0; padding-left: 14px; }
+#panel-extensions .ws-install-btn,
+#panel-extensions .ws-open-store {
+  border: 1px solid var(--p-line, rgba(255,255,255,.1));
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--text-1);
+  border-radius: 10px;
+  padding: 0 14px;
+  font: inherit; font-size: 12.5px; font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, opacity .15s;
+}
+#panel-extensions .ws-install-btn:hover,
+#panel-extensions .ws-open-store:hover { background: rgba(var(--accent-rgb), 0.26); }
+#panel-extensions .ws-install-btn:disabled { opacity: .5; cursor: progress; }
+#panel-extensions .ws-open-store { padding: 8px 12px; background: var(--p-fill, rgba(255,255,255,.04)); font-weight: 500; color: var(--text-2); }
+#panel-extensions .ws-item { align-items: flex-start; }
+#panel-extensions .ws-item .ext-icon img { width: 24px; height: 24px; object-fit: contain; }
+#panel-extensions .ws-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+#panel-extensions .ws-act {
+  border: 1px solid var(--p-line, rgba(255,255,255,.1));
+  background: transparent;
+  color: var(--text-2);
+  border-radius: 7px;
+  padding: 3px 9px;
+  font: inherit; font-size: 11px;
+  cursor: pointer;
+}
+#panel-extensions .ws-act:hover { background: var(--p-fill, rgba(255,255,255,.06)); color: var(--text-1); }
+#panel-extensions .ws-act.danger:hover { color: #ff5a6a; border-color: rgba(255,90,106,.4); }
+#panel-extensions .ws-section {
+  margin: 10px 4px 4px;
+  font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-3);
+}

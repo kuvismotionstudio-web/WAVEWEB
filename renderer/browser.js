@@ -5375,12 +5375,31 @@ PANELS['extensions'] = $('panel-extensions');
 
 function renderExtensionsList() {
   const list = $('extensions-list');
-  window.electronAPI.extensionsList().then(exts => {
-    if (!exts.length) {
-      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('🧩')}</div><span>${t('extensions.empty')}</span></div>`;
+  Promise.all([window.electronAPI.extensionsList(), window.electronAPI.webstoreList().catch(() => [])]).then(([exts, store]) => {
+    if (!exts.length && !store.length) {
+      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('🧩')}</div><span>Brak rozszerzeń.<br>Otwórz Chrome Web Store i kliknij „Dodaj do WAVEWEB” na stronie rozszerzenia.</span></div>`;
       return;
     }
-    list.innerHTML = exts.map(ext => `
+    const storeHtml = store.map(ext => `
+      <div class="ext-item ws-item" data-id="${esc(ext.id)}">
+        <div class="ext-icon">${ext.icon ? `<img src="${esc(ext.icon)}" alt="" width="24" height="24" />` : esc(ext.name[0]?.toUpperCase() || '?')}</div>
+        <div class="ext-info">
+          <div class="ext-name">${esc(ext.name)}<span class="ext-ver">v${esc(ext.version)}</span></div>
+          <div class="ext-desc" title="${esc(ext.description)}">${esc(ext.description) || 'Chrome Web Store'}</div>
+          <div class="ws-actions">
+            ${ext.hasPopup ? '<button class="ws-act" data-ws="popup">Otwórz</button>' : ''}
+            ${ext.hasOptions ? '<button class="ws-act" data-ws="options">Opcje</button>' : ''}
+            <button class="ws-act" data-ws="update">Aktualizuj</button>
+            <button class="ws-act danger" data-ws="remove">Usuń</button>
+          </div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" class="ws-toggle" ${ext.enabled ? 'checked' : ''} />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    `).join('');
+    list.innerHTML = storeHtml + (exts.length && store.length ? '<div class="ws-section">Lokalne (userData/extensions)</div>' : '') + exts.map(ext => `
       <div class="ext-item">
         <div class="ext-icon">${ext.name[0]?.toUpperCase() || '?'}</div>
         <div class="ext-info">
@@ -5404,6 +5423,100 @@ function renderExtensionsList() {
         showToast(this.checked ? t('extensions.enabled') : t('extensions.disabled'));
       });
     });
+
+    list.querySelectorAll('.ws-item').forEach(item => {
+      const id = item.dataset.id;
+      item.querySelector('.ws-toggle').addEventListener('change', async function () {
+        const res = await window.electronAPI.webstoreToggle(id, this.checked);
+        if (!res.ok) { this.checked = !this.checked; showToast('❌ ' + (res.error || 'Nie udało się')); return; }
+        showToast(this.checked ? t('extensions.enabled') : t('extensions.disabled'));
+      });
+      item.querySelectorAll('.ws-act').forEach(btn => btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const act = btn.dataset.ws;
+        if (act === 'popup') {
+          if (!await window.electronAPI.webstorePopup(id)) showToast('Włącz rozszerzenie, żeby je otworzyć');
+        } else if (act === 'options') {
+          const url = await window.electronAPI.webstoreOptionsUrl(id);
+          if (url) createTab(url); else showToast('Włącz rozszerzenie, żeby otworzyć opcje');
+        } else if (act === 'update') {
+          webstoreInstall(id, item.querySelector('.ext-name').firstChild.textContent);
+        } else if (act === 'remove') {
+          if (await window.electronAPI.webstoreRemove(id)) { showToast('Rozszerzenie usunięte'); renderExtensionsList(); }
+        }
+      }));
+    });
+  });
+}
+
+// ----- Chrome Web Store install -----
+let _wsBusy = false;
+async function webstoreInstall(input, pageName) {
+  if (_wsBusy) return;
+  _wsBusy = true;
+  const btn = $('ws-install-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await window.electronAPI.webstoreInstall(input, pageName);
+    if (res.ok) {
+      showToast(`✅ Dodano: ${res.name}`, 3500);
+      if ($('ws-install-input')) $('ws-install-input').value = '';
+      if (activePanel === 'extensions') renderExtensionsList();
+    } else if (!res.cancelled) {
+      showToast('❌ ' + (res.error || 'Instalacja nie powiodła się'), 4500);
+    }
+  } finally {
+    _wsBusy = false;
+    if (btn) btn.disabled = false;
+  }
+}
+
+$('ws-install-form')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = $('ws-install-input').value.trim();
+  if (v) webstoreInstall(v);
+});
+$('ws-open-store')?.addEventListener('click', () => createTab('https://chromewebstore.google.com/'));
+
+// On a store detail page, put an "Add to WAVEWEB" button into the page.
+// The store is a single-page app, so this runs on in-page navigations too.
+const WS_DETAIL_RE = /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\/(?:[^/?#]+\/)?([a-p]{32})/;
+function webstoreDecoratePage(wv, url) {
+  const m = WS_DETAIL_RE.exec(url || '');
+  const id = m ? m[1] : '';
+  wv.executeJavaScript(`(() => {
+    document.getElementById('ww-crx-btn')?.remove();
+    const id = ${JSON.stringify(id)};
+    if (!id) return;
+    const b = document.createElement('button');
+    b.id = 'ww-crx-btn';
+    b.textContent = '＋ Dodaj do WAVEWEB';
+    b.style.cssText = 'position:fixed;right:24px;bottom:24px;z-index:2147483647;padding:13px 22px;border:0;border-radius:999px;'
+      + 'background:linear-gradient(135deg,#7c5cff,#00d4ff);color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;'
+      + 'box-shadow:0 10px 30px rgba(80,60,255,.45);transition:transform .15s';
+    b.onmouseenter = () => b.style.transform = 'translateY(-2px)';
+    b.onmouseleave = () => b.style.transform = '';
+    b.onclick = () => {
+      const name = document.querySelector('h1')?.textContent?.trim() || document.title;
+      console.log('__WW_CRX__' + JSON.stringify({ id, name }));
+    };
+    document.body.appendChild(b);
+  })()`).catch(() => {});
+}
+
+function setupWebstore(tab) {
+  const wv = tab.webview;
+  const onNav = (e) => { if (/chromewebstore\.google\.com|chrome\.google\.com\/webstore/.test(e.url)) webstoreDecoratePage(wv, e.url); };
+  wv.addEventListener('did-navigate', onNav);
+  wv.addEventListener('did-navigate-in-page', onNav);
+  wv.addEventListener('dom-ready', () => onNav({ url: wv.getURL() }));
+  wv.addEventListener('console-message', (e) => {
+    if (!e.message.startsWith('__WW_CRX__')) return;
+    if (!WS_DETAIL_RE.test(wv.getURL())) return; // only from the store itself
+    try {
+      const { id, name } = JSON.parse(e.message.slice(10));
+      webstoreInstall(id, name);
+    } catch (_) {}
   });
 }
 
@@ -5512,6 +5625,7 @@ attachWebview = function(tab, url) {
   const wv = tab.webview;
   if (wv && !tab.incognito) {
     setupExtensionContentScripts(wv, tab.id);
+    setupWebstore(tab);
   }
 };
 

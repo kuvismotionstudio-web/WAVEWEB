@@ -7,6 +7,7 @@ const https = require('https');
 const { autoUpdater } = require('electron-updater');
 const AdblockEngine = require('./adblock-engine');
 const { NET_TYPE_MAP } = require('./adblock-engine');
+const webstore = require('./webstore');
 
 let mainWindow;
 
@@ -659,6 +660,8 @@ app.whenReady().then(() => {
   // Drop Electron's default menu: its hidden accelerators (Ctrl+R, Ctrl+Shift+R,
   // Ctrl+W) act on the whole app window instead of the active tab.
   Menu.setApplicationMenu(null);
+  webstore.init(app.getPath('userData'), session.defaultSession);
+  webstore.loadAll().catch(e => console.warn('[webstore]', e.message));
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -1520,6 +1523,50 @@ ipcMain.on('extension-reload-all', () => {
 
 // Load extensions on startup
 loadExtensions();
+
+// ===== CHROME WEB STORE =====
+ipcMain.handle('webstore-list', () => webstore.list());
+
+ipcMain.handle('webstore-install', async (e, input, pageName) => {
+  const id = webstore.parseId(input);
+  if (!id) return { ok: false, error: 'To nie jest link do rozszerzenia z Chrome Web Store' };
+  const name = String(pageName || '').replace(/\s*[-–]\s*Chrome Web Store\s*$/i, '').trim().slice(0, 120);
+  const already = webstore.list().some(x => x.id === id);
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'question',
+    buttons: [already ? 'Zaktualizuj' : 'Dodaj rozszerzenie', 'Anuluj'],
+    defaultId: 0, cancelId: 1,
+    title: 'Chrome Web Store',
+    message: `${already ? 'Zaktualizować' : 'Dodać'} „${name || id}”?`,
+    detail: 'Rozszerzenie dostanie dostęp do stron zgodnie ze swoimi uprawnieniami. Instaluj tylko te, którym ufasz.',
+  });
+  if (response !== 0) return { ok: false, cancelled: true };
+  try {
+    const info = await webstore.install(id);
+    mainWindow?.webContents.send('extensions-reloaded');
+    return { ok: true, ...info };
+  } catch (err) {
+    console.error('[webstore] install failed:', err);
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('webstore-toggle', async (e, id, enabled) => {
+  try { return { ok: await webstore.setEnabled(id, enabled) }; }
+  catch (err) { return { ok: false, error: err.message }; }
+});
+
+ipcMain.handle('webstore-remove', async (e, id) => {
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'warning', buttons: ['Usuń', 'Anuluj'], defaultId: 1, cancelId: 1,
+    title: 'Usuń rozszerzenie', message: `Usunąć „${webstore.nameOf(id)}”?`,
+  });
+  if (response !== 0) return false;
+  return webstore.remove(id);
+});
+
+ipcMain.handle('webstore-popup', (e, id) => webstore.openPopup(id, mainWindow));
+ipcMain.handle('webstore-options-url', (e, id) => webstore.optionsUrl(id));
 
 // Inject content scripts into webviews when they navigate
 ipcMain.on('extension-inject-content', (e, webviewId, url) => {

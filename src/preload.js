@@ -83,6 +83,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   extStorageGet: (id, keys) => ipcRenderer.invoke('ext-storage-get', id, keys),
   extStorageSet: (id, items) => ipcRenderer.send('ext-storage-set', id, items),
   extensionReadFile: (extId, filePath) => ipcRenderer.invoke('extension-read-file', extId, filePath),
+  webstoreList: () => ipcRenderer.invoke('webstore-list'),
+  webstoreInstall: (input, pageName) => ipcRenderer.invoke('webstore-install', input, pageName),
+  webstoreToggle: (id, en) => ipcRenderer.invoke('webstore-toggle', id, en),
+  webstoreRemove: (id) => ipcRenderer.invoke('webstore-remove', id),
+  webstorePopup: (id) => ipcRenderer.invoke('webstore-popup', id),
+  webstoreOptionsUrl: (id) => ipcRenderer.invoke('webstore-options-url', id),
 
   // AI
   aiLoadModel: (model) => ipcRenderer.invoke('ai-load-model', model),

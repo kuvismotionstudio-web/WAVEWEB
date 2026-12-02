@@ -722,8 +722,12 @@
           <button class="panel-close-btn" data-panel="extensions">✕</button>
         </div>
       </div>
-      <div class="panel-search-wrap">
-        <div class="ext-hint">Rozszerzenia są ładowane z <code>userData/extensions/</code></div>
+      <div class="panel-search-wrap ws-install-wrap">
+        <form id="ws-install-form" class="ws-install-form">
+          <input type="text" id="ws-install-input" class="panel-search" placeholder="Wklej link z Chrome Web Store..." autocomplete="off" spellcheck="false" />
+          <button type="submit" class="ws-install-btn" id="ws-install-btn">Dodaj</button>
+        </form>
+        <button type="button" class="ws-open-store" id="ws-open-store">Otwórz Chrome Web Store ↗</button>
       </div>
       <div id="extensions-list" class="panel-list"></div>
     </div>
