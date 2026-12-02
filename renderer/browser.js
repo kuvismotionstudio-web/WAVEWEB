@@ -4147,7 +4147,7 @@ async function loadAIModel() {
   if (aiPipeline) return true;
   if (_aiLoadPromise) return _aiLoadPromise;
   _aiLoadMsg = addAIMessage('bot', aiProgressHTML(2, t('ai.downloading')));
-  _aiLoadPromise = window.electronAPI.aiLoadModel().then(() => {
+  _aiLoadPromise = window.electronAPI.aiLoadModel(aiLocalModel()).then(() => {
     aiPipeline = true;
     _aiLoadPromise = null;
     _aiLoadMsg = null;

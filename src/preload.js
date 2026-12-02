@@ -85,11 +85,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   extensionReadFile: (extId, filePath) => ipcRenderer.invoke('extension-read-file', extId, filePath),
 
   // AI
-  aiLoadModel: () => ipcRenderer.invoke('ai-load-model'),
-  aiGenerate: (prompt, options) => ipcRenderer.invoke('ai-generate', prompt, options),
-  aiCloudKeyStatus: () => ipcRenderer.invoke('ai-cloud-key-status'),
-  aiCloudKeySet: (key) => ipcRenderer.invoke('ai-cloud-key-set', key),
-  aiCloudKeyClear: () => ipcRenderer.invoke('ai-cloud-key-clear'),
+  aiLoadModel: (model) => ipcRenderer.invoke('ai-load-model', model),
+  aiGenerate: (request) => ipcRenderer.invoke('ai-generate', request),
+  aiLocalStatus: () => ipcRenderer.invoke('ai-local-status'),
+  aiLocalAbort: () => ipcRenderer.send('ai-local-abort'),
+  aiKeysStatus: () => ipcRenderer.invoke('ai-keys-status'),
+  aiKeySet: (provider, key) => ipcRenderer.invoke('ai-key-set', provider, key),
+  aiKeyClear: (provider) => ipcRenderer.invoke('ai-key-clear', provider),
+  aiModels: (provider, customBase) => ipcRenderer.invoke('ai-models', provider, customBase),
   aiCloudChat: (request) => ipcRenderer.invoke('ai-cloud-chat', request),
   aiCloudAbort: (id) => ipcRenderer.send('ai-cloud-abort', id),
 

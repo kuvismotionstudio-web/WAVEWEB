@@ -390,3 +390,8 @@
 .ai-key-form .settings-input { flex: 1; min-width: 0; }
 .ai-key-form [hidden] { display: none; }
 .ai-key-hint { margin: 2px 0 10px; font-size: 11.5px; line-height: 1.5; color: var(--text-3); }
+
+/* !important: the panel styles give rows display:flex with a stronger selector */
+#ai-local-settings[hidden], #ai-cloud-settings[hidden], #ai-cloud-settings [hidden] { display: none !important; }
+.ai-wide-input { width: 100%; margin-top: 8px; }
+#ai-base-row { flex-wrap: wrap; }

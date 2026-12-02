@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, session, dialog, shell, Notification, webContents, clipboard, net, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, session, dialog, shell, Notification, webContents, clipboard, net, Menu, utilityProcess } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -1579,9 +1579,22 @@ ipcMain.handle('get-system-info', () => ({
 let _aiPipeline = null;
 let _aiPipelinePromise = null;
 
-const AI_MODEL = 'onnx-community/Llama-3.2-3B-Instruct-ONNX';
-const AI_DTYPE = 'q4';
-const AI_MODEL_FILES = ['onnx/model_q4.onnx', 'onnx/model_q4.onnx_data', 'onnx/model_q4.onnx_data_1'];
+// Built-in models, run on the processor through ONNX Runtime. Both were tried
+// on the same Polish prompts; Qwen3 answered all of them correctly.
+const LOCAL_MODELS = {
+  qwen3: {
+    repo: 'onnx-community/Qwen3-4B-ONNX',
+    dtype: 'q4f16',
+    files: ['onnx/model_q4f16.onnx', 'onnx/model_q4f16.onnx_data', 'onnx/model_q4f16.onnx_data_1'],
+    // Qwen3 reasons out loud unless told not to; the panel wants the answer only
+    noThink: true,
+  },
+  llama32: {
+    repo: 'onnx-community/Llama-3.2-3B-Instruct-ONNX',
+    dtype: 'q4',
+    files: ['onnx/model_q4.onnx', 'onnx/model_q4.onnx_data', 'onnx/model_q4.onnx_data_1'],
+  },
+};
 const AI_DL_PARTS = 6;
 
 function _resolveUrl(url) {
@@ -1612,8 +1625,8 @@ function _downloadRange(url, start, end, filePath) {
   });
 }
 
-async function _parallelDownload(basePath, filename, sendProgress) {
-  const fileUrl = `https://huggingface.co/${AI_MODEL}/resolve/main/${encodeURIComponent(filename).replace(/%2F/g, '/')}`;
+async function _parallelDownload(repo, basePath, filename, sendProgress) {
+  const fileUrl = `https://huggingface.co/${repo}/resolve/main/${encodeURIComponent(filename).replace(/%2F/g, '/')}`;
   const { url: resolvedUrl, total } = await _resolveUrl(fileUrl);
   if (total <= 0) return;
 
@@ -1653,33 +1666,86 @@ async function _parallelDownload(basePath, filename, sendProgress) {
   try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {}
 }
 
-async function getAIPipeline() {
-  if (_aiPipeline) return _aiPipeline;
-  if (_aiPipelinePromise) return _aiPipelinePromise;
-  _aiPipelinePromise = (async () => {
-    process.release.name = 'node';
-    const { env, pipeline } = await import('@huggingface/transformers');
-    const modelsDir = path.join(userDataPath, 'models');
-    fs.mkdirSync(modelsDir, { recursive: true });
-    env.cacheDir = modelsDir;
-    const sendProgress = (data) => {
-      try { mainWindow?.webContents.send('ai-download-progress', data); } catch (_) {}
-    };
-    const cacheDir = path.join(modelsDir, AI_MODEL);
-    fs.rmSync(path.join(modelsDir, 'opalitestudios'), { recursive: true, force: true });
-    for (const file of AI_MODEL_FILES) {
-      sendProgress({ status: 'initiate', name: AI_MODEL, file });
-      await _parallelDownload(cacheDir, file, sendProgress);
+function localModelsDir() {
+  return path.join(userDataPath, 'models');
+}
+
+// The model itself lives in a utility process (ai-local-worker.js): computing
+// an answer keeps a processor busy for a long time and must not stall the
+// window. This side downloads the files, starts the worker and relays.
+let _aiWorker = null;
+let _aiWorkerCalls = new Map();
+let _aiWorkerNextCall = 1;
+let _aiLoaded = null;        // model id the worker holds
+let _aiLoading = null;       // { id, promise } while a load is in flight
+
+function aiSendToWindow(channel, payload) {
+  try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload); } catch (_) {}
+}
+
+function aiWorker() {
+  if (_aiWorker) return _aiWorker;
+  const worker = utilityProcess.fork(path.join(__dirname, 'ai-local-worker.js'), [], { serviceName: 'WAVEWEB local AI' });
+  worker.on('message', msg => {
+    if (!msg) return;
+    if (msg.type === 'progress') aiSendToWindow('ai-download-progress', msg.data);
+    else if (msg.type === 'delta') aiSendToWindow('ai-cloud-delta', { id: msg.id, text: msg.text });
+    else if (msg.type === 'result') {
+      const call = _aiWorkerCalls.get(msg.call);
+      if (!call) return;
+      _aiWorkerCalls.delete(msg.call);
+      if (msg.ok) call.resolve(msg);
+      else call.reject(new Error(msg.error || 'model error'));
     }
-    _aiPipeline = await pipeline('text-generation', AI_MODEL, {
-      dtype: AI_DTYPE,
-      progress_callback: (data) => {
-        try { mainWindow?.webContents.send('ai-download-progress', data); } catch (_) {}
-      },
-    });
-    return _aiPipeline;
+  });
+  worker.on('exit', () => {
+    if (_aiWorker === worker) { _aiWorker = null; _aiLoaded = null; }
+    for (const call of _aiWorkerCalls.values()) call.reject(new Error('stopped'));
+    _aiWorkerCalls.clear();
+  });
+  _aiWorker = worker;
+  return worker;
+}
+
+function aiWorkerCall(message) {
+  return new Promise((resolve, reject) => {
+    const call = _aiWorkerNextCall++;
+    _aiWorkerCalls.set(call, { resolve, reject });
+    aiWorker().postMessage({ ...message, call });
+  });
+}
+
+function aiStopWorker() {
+  const worker = _aiWorker;
+  _aiWorker = null;
+  _aiLoaded = null;
+  _aiLoading = null;
+  if (worker) { try { worker.kill(); } catch (_) {} }
+}
+
+// Makes sure the chosen model is downloaded and loaded in the worker.
+function ensureLocalModel(modelId) {
+  const id = LOCAL_MODELS[modelId] ? modelId : 'qwen3';
+  if (_aiLoaded === id && _aiWorker) return Promise.resolve(id);
+  if (_aiLoading && _aiLoading.id === id) return _aiLoading.promise;
+  const model = LOCAL_MODELS[id];
+  const promise = (async () => {
+    const modelsDir = localModelsDir();
+    fs.mkdirSync(modelsDir, { recursive: true });
+    fs.rmSync(path.join(modelsDir, 'opalitestudios'), { recursive: true, force: true });
+    const cacheDir = path.join(modelsDir, model.repo);
+    for (const file of model.files) {
+      aiSendToWindow('ai-download-progress', { status: 'initiate', name: model.repo, file });
+      await _parallelDownload(model.repo, cacheDir, file, data => aiSendToWindow('ai-download-progress', data));
+    }
+    await aiWorkerCall({ type: 'load', repo: model.repo, dtype: model.dtype, modelsDir });
+    _aiLoaded = id;
+    return id;
   })();
-  return _aiPipelinePromise;
+  _aiLoading = { id, promise };
+  const done = () => { if (_aiLoading && _aiLoading.promise === promise) _aiLoading = null; };
+  promise.then(done, done);
+  return promise;
 }
 
 // ===== WAVEPASS (Password Manager) =====
@@ -1868,24 +1934,48 @@ ipcMain.handle('passwords-has-entry', (e, url, username) => {
   } catch (_) { return false; }
 });
 
-ipcMain.handle('ai-load-model', async () => {
-  await getAIPipeline();
+ipcMain.handle('ai-load-model', async (_event, modelId) => {
+  await ensureLocalModel(modelId);
   return true;
 });
 
-ipcMain.handle('ai-generate', async (event, prompt, options) => {
-  const pipe = await getAIPipeline();
-  const result = await pipe(prompt, options || {
-    max_new_tokens: 512,
-    temperature: 0.4,
-    top_p: 0.92,
-    top_k: 40,
-    do_sample: true,
-    repetition_penalty: 1.05,
-    return_full_text: false,
-  });
-  return result;
+// Stops an answer in progress. The worker is ended; the model loads again
+// on the next question.
+ipcMain.on('ai-local-abort', () => aiStopWorker());
+
+// Which built-in models are already on disk (so nobody is made to download
+// gigabytes again just because the default changed).
+ipcMain.handle('ai-local-status', () => {
+  const out = {};
+  for (const [id, model] of Object.entries(LOCAL_MODELS)) {
+    out[id] = model.files.every(file => fs.existsSync(path.join(localModelsDir(), model.repo, ...file.split('/'))));
+  }
+  return out;
 });
+
+// A chat turn on the built-in model. `messages` is the conversation
+// ({ role: 'system' | 'user' | 'assistant', content }); the answer is sent to
+// the window piece by piece under `id` and returned whole at the end.
+ipcMain.handle('ai-generate', async (_event, request) => {
+  const req = request || {};
+  const id = await ensureLocalModel(req.model);
+  const messages = (Array.isArray(req.messages) ? req.messages : [])
+    .filter(m => m && ['system', 'user', 'assistant'].includes(m.role) && typeof m.content === 'string')
+    .map(m => ({ role: m.role, content: m.content }));
+  if (!messages.length) return '';
+  const noThink = !!LOCAL_MODELS[id].noThink;
+  if (noThink) {
+    const last = messages[messages.length - 1];
+    if (last.role === 'user') last.content += ' /no_think';
+  }
+  const result = await aiWorkerCall({ type: 'generate', id: req.id, messages, noThink, maxNewTokens: 400 });
+  return result.text || '';
+});
+
+// A chat turn on the local model. `messages` is the conversation
+// ({ role: 'system' | 'user' | 'assistant', content }); the model's own chat
+// template is applied by the library. Returns the reply text.
+
 
 // ===== TAB GROUPS =====
 ipcMain.handle('tab-groups-get', () => loadJSON(tabGroupsFile, {}));

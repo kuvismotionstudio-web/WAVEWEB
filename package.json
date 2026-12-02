@@ -1,6 +1,6 @@
 {
   "name": "waveweb",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "WAVEWEB - Modern Chromium Browser with AI",
   "main": "src/main.js",
   "scripts": {
@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
-    "@huggingface/transformers": "^3.0.2",
+    "@huggingface/transformers": "^4.3.2",
     "electron-updater": "^6.8.9"
   },
   "build": {
