@@ -514,3 +514,91 @@ kbd {
   .cursor-light { display: none; }
   html { scroll-behavior: auto; }
 }
+
+/* ---------- Scroll progress ---------- */
+.scroll-progress {
+  position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 60; pointer-events: none;
+  transform-origin: 0 50%; transform: scaleX(var(--p, 0));
+  background: linear-gradient(90deg, var(--accent2), var(--accent-hi) 60%, #fff);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.9), 0 0 2px rgba(var(--accent-rgb), 1);
+}
+
+/* ---------- Magnetic buttons ---------- */
+.magnetic { transition: translate 0.6s var(--spring), transform 0.25s var(--spring), box-shadow 0.3s, background 0.3s, border-color 0.3s; }
+.magnetic.pulling { transition: translate 0.12s linear, transform 0.25s var(--spring), box-shadow 0.3s, background 0.3s, border-color 0.3s; }
+
+/* ---------- Intro ---------- */
+.intro { display: none; }
+.intro-on .intro {
+  display: grid; place-items: center; position: fixed; inset: 0; z-index: 200;
+  background: radial-gradient(600px 400px at 50% 50%, rgba(var(--accent-rgb), 0.12), transparent 70%), var(--bg-0);
+  animation: intro-out 0.7s var(--ease) 1.35s forwards;
+}
+.intro-inner { display: grid; justify-items: center; gap: 18px; animation: intro-zoom 0.7s var(--ease) 1.35s forwards; }
+.intro-mark { width: 132px; height: 132px; overflow: visible; filter: drop-shadow(0 0 18px rgba(255, 26, 53, 0.75)) drop-shadow(0 0 46px rgba(255, 26, 53, 0.45)); }
+.intro-mark path {
+  fill: none; stroke: url(#intro-g); stroke-width: 46; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1; animation: intro-draw 1s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards;
+}
+.intro-word {
+  font-weight: 700; font-size: 20px; letter-spacing: 0.9em; margin-right: -0.9em; color: #fff;
+  opacity: 0; filter: blur(8px); animation: intro-word 0.7s var(--ease) 0.65s forwards;
+}
+@keyframes intro-draw { to { stroke-dashoffset: 0; } }
+@keyframes intro-word { to { opacity: 1; filter: blur(0); letter-spacing: 0.42em; margin-right: -0.42em; } }
+@keyframes intro-zoom { to { transform: scale(1.18); filter: blur(6px); } }
+@keyframes intro-out { to { opacity: 0; visibility: hidden; } }
+.intro-on body { overflow: hidden; }
+
+/* ---------- Changelog ---------- */
+.releases { position: relative; max-width: 860px; margin: 0 auto; display: grid; gap: 22px; padding-left: 46px; }
+.releases::before {
+  content: ''; position: absolute; left: 13px; top: 18px; bottom: 18px; width: 2px; border-radius: 2px;
+  background: linear-gradient(to bottom, var(--accent), rgba(var(--accent-rgb), 0.25) 60%, transparent);
+}
+.rel {
+  position: relative; padding: 26px 30px; border-radius: var(--r);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), var(--glass);
+  border: 1px solid var(--line); backdrop-filter: blur(14px);
+}
+.rel::before {
+  content: ''; position: absolute; left: -40px; top: 31px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--bg-0); border: 2px solid rgba(var(--accent-rgb), 0.7);
+}
+.rel.latest { border-color: rgba(var(--accent-rgb), 0.35); box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.08) inset, 0 24px 60px -30px rgba(var(--accent-rgb), 0.55); }
+.rel.latest::before { background: var(--accent); border-color: var(--accent-hi); box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.18), 0 0 18px var(--accent); animation: rel-pulse 2.4s ease-in-out infinite; }
+@keyframes rel-pulse { 50% { box-shadow: 0 0 0 9px rgba(var(--accent-rgb), 0.06), 0 0 26px var(--accent); } }
+.rel-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 14px; }
+.rel-ver { font-size: 22px; font-weight: 700; color: var(--text-0); font-variant-numeric: tabular-nums; }
+.rel-tag {
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #fff;
+  padding: 4px 10px; border-radius: 999px; background: linear-gradient(135deg, var(--accent-hi), var(--accent));
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.55);
+}
+.rel time { margin-left: auto; font-size: 13.5px; color: var(--text-3); }
+.rel ul { list-style: none; display: grid; gap: 9px; }
+.rel li, .rel p { position: relative; color: var(--text-2); font-size: 15.5px; line-height: 1.6; }
+.rel li { padding-left: 22px; }
+.rel li::before { content: ''; position: absolute; left: 4px; top: 0.68em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.rel b { color: var(--text-1); font-weight: 600; }
+.rel code { font-family: Consolas, monospace; font-size: 0.9em; padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.07); }
+.rel-link { display: inline-block; margin-top: 16px; font-size: 14px; font-weight: 600; color: var(--accent-hi); transition: color 0.2s, translate 0.25s var(--spring); }
+.rel-link:hover { color: #fff; translate: 3px 0; }
+.releases-more { text-align: center; margin-top: 36px; }
+.releases-more a { color: var(--text-2); font-size: 15px; transition: color 0.2s; }
+.releases-more a:hover { color: var(--text-0); }
+@media (max-width: 760px) {
+  .releases { padding-left: 30px; }
+  .releases::before { left: 6px; }
+  .rel { padding: 22px 20px; }
+  .rel::before { left: -30px; }
+  .rel time { margin-left: 0; width: 100%; }
+}
+
+/* ---------- Hero video ---------- */
+.shot video { display: block; width: 100%; height: auto; }
+.shot-note {
+  position: absolute; left: 50%; bottom: 14px; translate: -50% 0; z-index: 3; pointer-events: none; white-space: nowrap;
+  font-size: 11.5px; color: rgba(255, 255, 255, 0.7); padding: 4px 10px; border-radius: 999px;
+  background: rgba(7, 7, 13, 0.6); border: 1px solid var(--line); backdrop-filter: blur(8px);
+}

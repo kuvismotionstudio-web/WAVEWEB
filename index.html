@@ -13,8 +13,29 @@
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
   <link rel="icon" href="assets/icon-64.png" sizes="64x64" />
   <link rel="stylesheet" href="style.css" />
+  <script>
+    // Intro plays once per visit (and never with reduced motion).
+    try {
+      if (!sessionStorage.getItem('ww-intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('intro-on');
+        sessionStorage.setItem('ww-intro', '1');
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body>
+  <!-- Intro: the logo's wave draws itself, then the page opens -->
+  <div class="intro" aria-hidden="true">
+    <div class="intro-inner">
+      <svg class="intro-mark" viewBox="0 0 512 512">
+        <defs><linearGradient id="intro-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a6e"/><stop offset="1" stop-color="#ff1a35"/></linearGradient></defs>
+        <path pathLength="1" d="M94 176 C118 322 172 372 204 298 C226 246 238 204 256 204 C274 204 286 246 308 298 C340 372 394 322 418 176"/>
+      </svg>
+      <div class="intro-word">WAVEWEB</div>
+    </div>
+  </div>
+  <div class="scroll-progress" aria-hidden="true"></div>
+
   <!-- Background layers: aurora, stars, grain, cursor light -->
   <div class="bg" aria-hidden="true">
     <div class="aurora a1"></div>
@@ -37,6 +58,7 @@
         <a href="#ai">Wave AI</a>
         <a href="#prywatnosc">Prywatność</a>
         <a href="#motywy">Motywy</a>
+        <a href="#nowosci">Nowości</a>
         <a href="#faq">FAQ</a>
       </nav>
       <a href="#pobierz" class="btn btn-sm btn-primary nav-cta" data-download>
@@ -77,7 +99,7 @@
           </a>
         </div>
         <p class="hero-meta reveal" data-delay="4">
-          <span data-version>Wersja 1.7.2</span><span class="sep">·</span>Windows 10 / 11, 64-bit<span class="sep">·</span><span data-size>ok. 190 MB</span><span class="sep">·</span>Za darmo
+          <span data-version>Wersja 1.7.2</span><span class="sep">·</span>Windows 10 / 11, 64-bit<span class="sep">·</span><span data-size>ok. 190 MB</span><span class="sep">·</span>Za darmo<span class="dl-count" hidden><span class="sep">·</span><span data-downloads></span></span>
         </p>
       </div>
 
@@ -86,7 +108,8 @@
         <div class="shot-stage reveal" data-delay="3">
           <div class="shot-glow"></div>
           <div class="shot" id="hero-shot">
-            <img src="assets/screen-home.jpg" alt="Okno WAVEWEB z nową kartą: zegar, pogoda, skróty i pasek Wave Dock" width="2400" height="1500" />
+            <video id="hero-video" src="assets/hero.mp4" poster="assets/hero-poster.jpg" width="1600" height="1000" autoplay muted loop playsinline preload="auto" aria-label="Nagranie WAVEWEB: wpisanie adresu, artykuł z Wikipedii i Wave AI, które streszcza go w bocznym panelu"></video>
+            <span class="shot-note">Odpowiedź AI przyspieszona</span>
             <div class="shot-sheen"></div>
           </div>
           <div class="float-card fc-1">
@@ -95,7 +118,7 @@
           </div>
           <div class="float-card fc-2">
             <span class="fc-ico ai"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>
-            <div><b>Wave AI</b><small>Qwen3 4B · działa lokalnie</small></div>
+            <div><b>Wave AI</b><small>Działa lokalnie, bez chmury</small></div>
           </div>
         </div>
       </div>
@@ -268,6 +291,19 @@
       </div>
     </section>
 
+    <!-- ========== CHANGELOG (filled from GitHub releases) ========== -->
+    <section class="section" id="nowosci" hidden>
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">Co nowego</span>
+          <h2>Ciągle w ruchu.<br /><span class="grad">Zobacz, co się zmieniło.</span></h2>
+          <p>Aktualizacje instalują się same, bez szukania nowych wersji. Oto, co przyniosły ostatnie wydania.</p>
+        </header>
+        <div class="releases" id="releases"></div>
+        <p class="releases-more reveal"><a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases" target="_blank" rel="noopener">Wszystkie wydania na GitHubie →</a></p>
+      </div>
+    </section>
+
     <!-- ========== DOWNLOAD CTA ========== -->
     <section class="section cta" id="pobierz">
       <div class="wrap">
@@ -285,6 +321,7 @@
             <li>Windows 10 lub 11 (64-bit)</li>
             <li><span data-size>ok. 190 MB</span></li>
             <li>Lokalne AI: model ok. 3 GB, pobierany raz</li>
+            <li class="dl-count" hidden><span data-downloads></span></li>
           </ul>
           <a class="all-releases" href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases" target="_blank" rel="noopener">Wszystkie wersje i lista zmian →</a>
         </div>
