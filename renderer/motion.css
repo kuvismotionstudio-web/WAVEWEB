@@ -363,3 +363,30 @@
   #browser-body .side-panel.open .panel-header, #browser-body .side-panel .ai-msg { animation: none; }
   #newtab-bg .newtab-orb { translate: none; transition: none; }
 }
+
+/* ============================================================
+   WAVE AI — notes in the conversation, key settings
+   ============================================================ */
+#browser-body .side-panel .ai-note {
+  align-self: center;
+  max-width: 88%;
+  padding: 5px 12px;
+  border: 1px solid rgba(var(--ink-rgb), 0.09);
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text-3);
+  font-size: 11px;
+  text-align: center;
+}
+#browser-body .side-panel .ai-msg-error .ai-bubble {
+  border-color: rgba(255, 90, 95, 0.45);
+  background: rgba(255, 90, 95, 0.10);
+  color: var(--text-1);
+}
+#browser-body .side-panel #ai-send:disabled { opacity: 0.45; cursor: default; transform: none; box-shadow: none; }
+#ai-cloud-settings[hidden] { display: none; }
+.ai-key-row { flex-wrap: wrap; }
+.ai-key-form { display: flex; gap: 6px; width: 100%; margin-top: 8px; }
+.ai-key-form .settings-input { flex: 1; min-width: 0; }
+.ai-key-form [hidden] { display: none; }
+.ai-key-hint { margin: 2px 0 10px; font-size: 11.5px; line-height: 1.5; color: var(--text-3); }

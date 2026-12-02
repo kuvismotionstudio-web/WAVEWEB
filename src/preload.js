@@ -87,6 +87,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // AI
   aiLoadModel: () => ipcRenderer.invoke('ai-load-model'),
   aiGenerate: (prompt, options) => ipcRenderer.invoke('ai-generate', prompt, options),
+  aiCloudKeyStatus: () => ipcRenderer.invoke('ai-cloud-key-status'),
+  aiCloudKeySet: (key) => ipcRenderer.invoke('ai-cloud-key-set', key),
+  aiCloudKeyClear: () => ipcRenderer.invoke('ai-cloud-key-clear'),
+  aiCloudChat: (request) => ipcRenderer.invoke('ai-cloud-chat', request),
+  aiCloudAbort: (id) => ipcRenderer.send('ai-cloud-abort', id),
 
   // WavePass
   passwordsSetPin: (pin) => ipcRenderer.invoke('passwords-set-pin', pin),
@@ -155,7 +160,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       'clipboard-new-entry',
       'adblock-subs-changed', 'adblock-sub-status',
       'update-checking', 'update-available', 'update-not-available', 'update-download-progress', 'update-downloaded', 'update-error',
-      'ai-download-progress',
+      'ai-download-progress', 'ai-cloud-delta',
       'passwords-locked',
       'webview-shortcut', 'permission-request',
     ];

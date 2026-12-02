@@ -148,6 +148,9 @@ const extras = require('./extras')({
   files: { bookmarks: bookmarksFile, history: historyFile },
 });
 
+// Wave AI through Claude with the user's own API key
+require('./ai-cloud')({ userDataPath, getMainWindow: () => mainWindow });
+
 // ===== AD BLOCK PRO =====
 let AD_PATTERNS = [];
 let adBlockEnabled = true;

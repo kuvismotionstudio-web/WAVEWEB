@@ -914,17 +914,42 @@
           <div class="settings-section-title" data-i18n="settings.secAi" data-i18n-mode="text">Wave AI</div>
           <div class="settings-row">
             <div class="settings-label">
-              <span data-i18n="settingsLbl.aiEngine" data-i18n-mode="text">🧠 Silnik AI</span>
-              <small data-i18n="settingsLbl.aiEngineSub" data-i18n-mode="text">Używa Transformers.js — działa lokalnie w przeglądarce, bez klucza API.</small>
+              <span data-i18n="settingsLbl.aiProvider" data-i18n-mode="text">Model AI</span>
+              <small data-i18n="settingsLbl.aiProviderSub" data-i18n-mode="text">Lokalny działa za darmo na Twoim komputerze. Claude jest dużo mądrzejszy i szybszy, ale wymaga własnego klucza API.</small>
             </div>
+            <select id="setting-ai-provider" class="settings-select">
+              <option value="local" data-i18n="settingsLbl.aiLocal" data-i18n-mode="text">Lokalny (Llama 3.2)</option>
+              <option value="cloud" data-i18n="settingsLbl.aiCloud" data-i18n-mode="text">Claude (własny klucz)</option>
+            </select>
           </div>
-          <div class="settings-row">
-            <div class="settings-label">
-              <span data-i18n="settingsLbl.model" data-i18n-mode="text">Model</span>
-              <small data-i18n="settingsLbl.modelSub" data-i18n-mode="text">Pobierany raz, buforowany w przeglądarce (~3,5 GB)</small>
+          <div id="ai-cloud-settings" hidden>
+            <div class="settings-row">
+              <div class="settings-label">
+                <span data-i18n="settingsLbl.aiCloudModel" data-i18n-mode="text">Model Claude</span>
+                <small data-i18n="settingsLbl.aiCloudModelSub" data-i18n-mode="text">Opus daje najlepsze odpowiedzi; Sonnet i Haiku są szybsze i tańsze</small>
+              </div>
+              <select id="setting-ai-cloud-model" class="settings-select">
+                <option value="claude-opus-5-5">Claude Opus 5.5</option>
+                <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+                <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+              </select>
             </div>
+            <div class="settings-row ai-key-row">
+              <div class="settings-label">
+                <span data-i18n="settingsLbl.aiKey" data-i18n-mode="text">Klucz API Anthropic</span>
+                <small id="ai-key-status">Brak klucza</small>
+              </div>
+              <div class="ai-key-form">
+                <input id="ai-key-input" type="password" class="settings-input" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
+                <button id="ai-key-save" class="panel-action-btn" data-i18n="common.save" data-i18n-mode="text">Zapisz</button>
+                <button id="ai-key-remove" class="panel-action-btn" hidden data-i18n="common.remove" data-i18n-mode="text">Usuń</button>
+              </div>
+            </div>
+            <p class="ai-key-hint" data-i18n="settingsLbl.aiKeyHint" data-i18n-mode="text">Klucz utworzysz na platform.claude.com. Jest przechowywany zaszyfrowany na tym komputerze. Każda odpowiedź kosztuje (rozlicza ją Anthropic z Twojego konta), a treść pytań i otwartej strony jest wysyłana do Anthropic.</p>
+          </div>
+          <div class="settings-row" style="display:none">
             <select id="setting-ai-model" class="settings-select">
-              <option value="onnx-community/Llama-3.2-3B-Instruct-ONNX">Llama 3.2-3B Instruct (najlepsza jakość)</option>
+              <option value="onnx-community/Llama-3.2-3B-Instruct-ONNX">Llama 3.2-3B Instruct</option>
             </select>
           </div>
         </div>
@@ -1465,6 +1490,7 @@
   <script src="features.js"></script>
   <script src="extras.js"></script>
   <script src="tools.js"></script>
+  <script src="ai.js"></script>
   <script src="motion.js"></script>
   <script src="app-menu.js"></script>
 </body>

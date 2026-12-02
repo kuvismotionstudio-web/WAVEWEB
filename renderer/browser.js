@@ -4146,7 +4146,7 @@ window.electronAPI.on('ai-download-progress', (data) => {
 async function loadAIModel() {
   if (aiPipeline) return true;
   if (_aiLoadPromise) return _aiLoadPromise;
-  _aiLoadMsg = addAIMessage('bot', aiProgressHTML(2, 'Pobieranie Llama 3.2-3B (~3.5GB, tylko raz)…'));
+  _aiLoadMsg = addAIMessage('bot', aiProgressHTML(2, t('ai.downloading')));
   _aiLoadPromise = window.electronAPI.aiLoadModel().then(() => {
     aiPipeline = true;
     _aiLoadPromise = null;
@@ -4195,39 +4195,7 @@ function addAILoading() {
   return msg;
 }
 
-async function sendAIMessage(text) {
-  if (!text.trim()) return;
-  addAIMessage('user', text);
-  $('ai-input').value = '';
-
-  const tab = tabs.find(t => t.id === activeTabId);
-  const currentUrl = tab?.url || 'New Tab';
-  const prompt = `<|begin_of_text|><|start_header_id|>system<|end_header_id|>
-You are Wave AI, a smart, helpful assistant built into the Wave browser. The user is currently viewing: ${currentUrl}.
-Be concise (2-4 sentences for casual questions, but give full detailed step-by-step answers when asked). Reply in the language the user writes in. Be friendly, accurate and never invent facts.<|eot_id|>
-<|start_header_id|>user<|end_header_id|>
-${text}<|eot_id|>
-<|start_header_id|>assistant<|end_header_id|>
-`;
-
-  // Load model if needed
-  if (!aiPipeline) {
-    const ok = await loadAIModel();
-    if (!ok) return;
-  }
-
-  const loadMsg = addAILoading();
-  try {
-    const output = await window.electronAPI.aiGenerate(prompt);
-    loadMsg.remove();
-    const full = Array.isArray(output) ? output[0]?.generated_text || '' : '';
-    const reply = full.trim() || '⚠️ Brak odpowiedzi.';
-    addAIMessage('bot', reply);
-  } catch (err) {
-    loadMsg.remove();
-    addAIMessage('bot', '❌ Error: ' + err.message);
-  }
-}
+// sendAIMessage() lives in ai.js: it adds the page text and the conversation history.
 
 $('ai-send').addEventListener('click', () => sendAIMessage($('ai-input').value));
 $('ai-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendAIMessage($('ai-input').value); });
@@ -4255,14 +4223,7 @@ $('ai-explain').addEventListener('click', () => {
   else addAIMessage('bot', t('ai.noPage'));
 });
 
-$('ai-clear-chat').addEventListener('click', () => {
-  aiMessages.innerHTML = `
-    <div class="ai-msg ai-msg-bot">
-      <div class="ai-avatar">W</div>
-      <div class="ai-bubble">${t('ai.chatCleared')}</div>
-    </div>
-  `;
-});
+$('ai-clear-chat').addEventListener('click', () => aiChatReset());
 
 // ===== FIND IN PAGE =====
 function openFindBar() {
