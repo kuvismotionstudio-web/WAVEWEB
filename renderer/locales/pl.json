@@ -500,7 +500,7 @@
     "themeLavender": "Lawenda"
   },
   "ai": {
-    "local": "🧠 Local AI",
+    "local": "Lokalne AI",
     "run": "Uruchom AI",
     "summarize": "Streszczaj",
     "translate": "Tłumacz",
@@ -511,10 +511,12 @@
     "explainPrompt": "Wyjaśnij, o czym jest witryna {url} i co mogę na niej zrobić.",
     "noPageToSummarize": "Najpierw otwórz stronę internetową, wtedy mogę ją podsumować.",
     "noPage": "Najpierw otwórz stronę internetową.",
-    "modelReady": "✅ Model AI gotowy! O co chcesz zapytać?",
-    "modelFail": "❌ Nie udało się wczytać modelu AI: ",
+    "modelReady": "Model AI gotowy! O co chcesz zapytać?",
+    "modelFail": "Nie udało się wczytać modelu AI: ",
     "openPageFirst": "Najpierw otwórz stronę internetową.",
-    "chatCleared": "Czat wyczyszczony. W czym mogę pomóc?"
+    "chatCleared": "Czat wyczyszczony. W czym mogę pomóc?",
+    "onDevice": "działa lokalnie",
+    "localSub": "Model działa wprost w przeglądarce — bez instalacji i bez kluczy API."
   },
   "session": {
     "title": "Menedżer sesji",
@@ -551,7 +553,7 @@
     "never": "Nigdy"
   },
   "status": {
-    "incognito": "🕵 Incognito"
+    "incognito": "Incognito"
   },
   "extensions": {
     "empty": "Brak zainstalowanych rozszerzeń.<br>Dodaj foldery do <code style=\"font-size:11px;background:var(--bg-4);padding:1px 5px;border-radius:2px\">userData/extensions/</code>",

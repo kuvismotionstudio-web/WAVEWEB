@@ -2256,12 +2256,9 @@ function loadBookmarksBar() {
     }
     listEl.innerHTML = bookmarks.slice(0, 30).map(b => `
       <div class="bb-item" data-url="${esc(b.url)}" title="${esc(b.title || b.url)}">
-        ${b.favicon
-          ? `<img class="bb-favicon" src="${esc(b.favicon)}" onerror="this.style.display='none'" />`
-          : `<span class="bb-favicon-fallback">⭐</span>`
-        }
+        <img class="bb-favicon" src="${esc(b.favicon || siteFavicon(b.url) || defaultFavicon())}" alt="" draggable="false" onerror="this.onerror=null;this.src=defaultFavicon()" />
         <span class="bb-label">${esc(b.title || b.url).replace(/(.{30})..+/, '$1…')}</span>
-        <button class="bb-remove" data-url="${esc(b.url)}" title="Usuń">✕</button>
+        <button class="bb-remove" data-url="${esc(b.url)}" title="${esc(t('common.remove'))}">✕</button>
       </div>
     `).join('');
 
@@ -4181,7 +4178,7 @@ function addAIMessage(role, text) {
   const msg = document.createElement('div');
   msg.className = `ai-msg ai-msg-${role === 'bot' ? 'bot' : 'user'}`;
   msg.innerHTML = `
-    <div class="ai-avatar">${role === 'bot' ? 'W' : 'U'}</div>
+    <div class="ai-avatar">${role === 'bot' ? '' : wwSvg('incognito')}</div>
     <div class="ai-bubble">${formatAI(text)}</div>
   `;
   aiMessages.appendChild(msg);
@@ -4192,7 +4189,7 @@ function addAIMessage(role, text) {
 function addAILoading() {
   const msg = document.createElement('div');
   msg.className = 'ai-msg ai-msg-bot';
-  msg.innerHTML = `<div class="ai-avatar">W</div><div class="ai-bubble loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
+  msg.innerHTML = `<div class="ai-avatar"></div><div class="ai-bubble loading"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
   aiMessages.appendChild(msg);
   aiMessages.scrollTop = aiMessages.scrollHeight;
   return msg;
@@ -4320,6 +4317,7 @@ function setZoom(delta) {
   zoomIndicator.classList.remove('hidden');
   clearTimeout(_zoomTimeout);
   _zoomTimeout = setTimeout(() => zoomIndicator.classList.add('hidden'), 1500);
+  updateStatusBar();
 }
 
 document.addEventListener('wheel', (e) => {
@@ -5077,7 +5075,7 @@ document.addEventListener('keydown', e => {
     case '-': e.preventDefault(); setZoom(-0.1); break;
     case '0': e.preventDefault(); {
       const tab = tabs.find(t => t.id === activeTabId);
-      if (tab?.webview) { tab.zoom = 1; tab.webview.setZoomFactor(1); showToast(t('toast.zoomReset')); }
+      if (tab?.webview) { tab.zoom = 1; tab.webview.setZoomFactor(1); updateStatusBar(); showToast(t('toast.zoomReset')); }
       break;
     }
     default:
@@ -6128,7 +6126,12 @@ function hideGesture() {
 function updateStatusBar() {
   const tab = tabs.find(t => t.id === activeTabId);
   const zoomEl = $('status-zoom');
-  if (zoomEl) zoomEl.textContent = Math.round((tab?.zoom || 1) * 100) + '%';
+  if (zoomEl) {
+    const pct = Math.round((tab?.zoom || 1) * 100);
+    zoomEl.textContent = pct + '%';
+    // Worth showing only when it differs from the normal size
+    zoomEl.classList.toggle('hidden', pct === 100 || !tab?.webview);
+  }
 
   const incEl = $('status-incognito');
   if (incEl) {
