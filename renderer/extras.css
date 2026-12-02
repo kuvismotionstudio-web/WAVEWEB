@@ -523,3 +523,33 @@
   font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase;
   color: var(--text-3);
 }
+
+/* ---------- Extension icons on the toolbar ---------- */
+#nav-extensions[hidden] { display: none !important; }
+#nav-extensions .ext-tool-btn img { width: 16px; height: 16px; object-fit: contain; pointer-events: none; }
+#nav-extensions .ext-tool-btn { font-size: 11px; font-weight: 700; }
+
+/* ---------- Translation: local / Google switch, progress toast ---------- */
+#translate-popup .tp-mode {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  margin: 8px 10px 4px; padding: 3px;
+  border-radius: 10px; background: rgba(var(--ink-rgb, 255,255,255), 0.06);
+}
+#translate-popup .tp-mode-btn {
+  border: 0; border-radius: 8px; padding: 6px 4px;
+  background: transparent; color: var(--text-2);
+  font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+}
+#translate-popup .tp-mode-btn:hover { color: var(--text-1); }
+#translate-popup .tp-mode-btn.active {
+  background: rgba(var(--accent-rgb), 0.22); color: var(--text-1); font-weight: 600;
+}
+.dl-toast .lt-stop, .dl-toast .lt-ask button {
+  margin-left: 10px; padding: 3px 10px;
+  border: 1px solid var(--border-2, rgba(255,255,255,.15)); border-radius: 7px;
+  background: transparent; color: var(--text-1);
+  font: inherit; font-size: 12px; cursor: pointer;
+}
+.dl-toast .lt-ask { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+.dl-toast .lt-ask button { margin-left: 0; }
+.dl-toast .lt-ask .lt-yes { background: rgba(var(--accent-rgb), 0.3); border-color: transparent; font-weight: 600; }

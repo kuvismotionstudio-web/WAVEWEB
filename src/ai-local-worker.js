@@ -21,7 +21,7 @@ async function load({ repo, dtype, modelsDir }) {
   loadedRepo = repo;
 }
 
-async function generate({ id, messages, noThink, maxNewTokens }) {
+async function generate({ id, messages, noThink, maxNewTokens, greedy }) {
   // Text arrives token by token. A reasoning model may open with a
   // <think>…</think> block: nothing is shown until that block has closed.
   let raw = '';
@@ -45,12 +45,11 @@ async function generate({ id, messages, noThink, maxNewTokens }) {
       }
     },
   });
+  // Translation wants the most likely wording, not variety: no sampling
+  const sampling = greedy ? { do_sample: false } : { temperature: 0.4, top_p: 0.92, top_k: 40, do_sample: true };
   await pipe(messages, {
     max_new_tokens: maxNewTokens || 400,
-    temperature: 0.4,
-    top_p: 0.92,
-    top_k: 40,
-    do_sample: true,
+    ...sampling,
     repetition_penalty: 1.05,
     streamer,
   });

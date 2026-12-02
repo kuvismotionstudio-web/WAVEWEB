@@ -1778,7 +1778,8 @@ function resolveUrl(input) {
   if (!input) return '';
   if (/^https?:\/\//i.test(input)) return input;
   if (/^localhost(:\d+)?/i.test(input) || /^\d{1,3}\.\d{1,3}\.\d{1,3}/.test(input)) return 'http://' + input;
-  if (/^[\w-]+\.[\w]{2,}(\/|$)/.test(input) && !input.includes(' ')) return 'https://' + input;
+  // any number of labels (pl.wikipedia.org, www.youtube.com), optional port, then a path, query, hash or the end
+  if (/^[\w-]+(\.[\w-]+)*\.[a-z][\w-]+(:\d+)?([\/?#]|$)/i.test(input) && !input.includes(' ')) return 'https://' + input;
   const engine = SEARCH_ENGINES[settings.searchEngine] || SEARCH_ENGINES.google;
   return engine + encodeURIComponent(input);
 }
@@ -1872,8 +1873,11 @@ function onNavigated(id, url, saveToHistory = true) {
     saveSearchHistory(tab.url, tab.title);
   }
 
+  // A new page in the tab being translated locally ends that translation
+  if (_localTr && _localTr.tabId === tab.id && saveToHistory) localTranslateStop(false);
+
   // Reset translate state on manual nav
-  if (translateActive && !url.startsWith('https://translate.google.com/translate?')) {
+  if (translateActive && !_localTr && !url.startsWith('https://translate.google.com/translate?')) {
     translateActive = false;
     translateOriginalUrl = '';
     $('btn-translate')?.classList.remove('active');
@@ -2063,7 +2067,24 @@ const TRANSLATE_LANGS = [
 let translateActive = false;
 let translateOriginalUrl = '';
 
+function translateMode() {
+  return localStorage.getItem('ww-translate-mode') === 'google' ? 'google' : 'local';
+}
+function renderTranslateMode() {
+  document.querySelectorAll('#translate-mode .tp-mode-btn').forEach(b => {
+    const on = b.dataset.mode === translateMode();
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-checked', on);
+  });
+}
+document.querySelectorAll('#translate-mode .tp-mode-btn').forEach(b => b.addEventListener('click', e => {
+  e.stopPropagation();
+  localStorage.setItem('ww-translate-mode', b.dataset.mode);
+  renderTranslateMode();
+}));
+
 function renderTranslateLangs() {
+  renderTranslateMode();
   const container = $('translate-langs');
   if (!container) return;
   container.innerHTML = TRANSLATE_LANGS.map(l => `
@@ -2093,12 +2114,20 @@ $('btn-translate')?.addEventListener('click', e => {
   }
   renderTranslateLangs();
   popup.classList.remove('hidden');
-  setTimeout(() => document.addEventListener('click', hideTranslatePopup, { once: true }), 10);
+  setTimeout(() => document.addEventListener('click', onTranslateOutside, true), 10);
 });
+
+// Clicks inside the popup (the mode switch) keep it open
+function onTranslateOutside(e) {
+  if (e.target.closest?.('#translate-popup')) return;
+  document.removeEventListener('click', onTranslateOutside, true);
+  hideTranslatePopup();
+}
 
 function hideTranslatePopup() {
   const popup = $('translate-popup');
   if (popup) popup.classList.add('hidden');
+  document.removeEventListener('click', onTranslateOutside, true);
 }
 
 $('btn-translate-original')?.addEventListener('click', () => {
@@ -2109,6 +2138,7 @@ $('btn-translate-original')?.addEventListener('click', () => {
 function translatePage(targetLang) {
   const tab = tabs.find(t => t.id === activeTabId);
   if (!tab?.url) return;
+  if (translateMode() === 'local') { localTranslate(tab, targetLang); return; }
   translateOriginalUrl = tab.url;
   translateActive = true;
   $('btn-translate')?.classList.add('active');
@@ -2116,7 +2146,181 @@ function translatePage(targetLang) {
   navigate(proxyUrl);
 }
 
+// ----- Local translation (built-in model, nothing is sent anywhere) -----
+// The page's text nodes are collected (what is on screen first), translated in
+// small batches by the local model and written back as each batch is ready.
+// "Show original" puts the saved text back without reloading.
+let _localTr = null; // { tabId, wv, lang, cancelled, toast }
+
+const LT_COLLECT = `(() => {
+  window.__wwTr?.restore();
+  const SKIP = new Set(['SCRIPT','STYLE','NOSCRIPT','CODE','PRE','TEXTAREA','INPUT','SELECT','OPTION','svg','SVG','MATH','KBD','SAMP','VAR','CANVAS','IFRAME','TEMPLATE']);
+  const skipEl = e => {
+    for (; e && e !== document.body; e = e.parentElement) {
+      if (SKIP.has(e.tagName) || e.isContentEditable || e.getAttribute('translate') === 'no' || e.classList.contains('notranslate')) return true;
+    }
+    return false;
+  };
+  const nodes = [], orig = [];
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => {
+      const t = n.nodeValue;
+      if (!t || t.trim().length < 2 || !/\\p{L}/u.test(t)) return NodeFilter.FILTER_REJECT;
+      return skipEl(n.parentElement) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  let n;
+  while ((n = walker.nextNode()) && nodes.length < 3000) { nodes.push(n); orig.push(n.nodeValue); }
+  window.__wwTr = {
+    nodes, orig,
+    apply(map) {
+      for (const k in map) {
+        const node = nodes[k];
+        if (!node || !node.isConnected || typeof map[k] !== 'string') continue;
+        const o = orig[k];
+        node.nodeValue = o.match(/^\\s*/)[0] + map[k] + o.match(/\\s*$/)[0];
+      }
+    },
+    restore() {
+      nodes.forEach((node, i) => { if (node.isConnected) node.nodeValue = orig[i]; });
+      window.__wwTr = null;
+    },
+  };
+  // On screen first, then below, then above
+  const vh = innerHeight;
+  return nodes.map((node, i) => {
+    const r = node.parentElement.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    const key = r.bottom < 0 ? 2e6 - r.bottom : (r.top < vh ? r.top : 1e6 + r.top);
+    return { i, key, t: orig[i].replace(/\\s+/g, ' ').trim() };
+  }).filter(Boolean).sort((a, b) => a.key - b.key).map(x => ({ i: x.i, t: x.t }));
+})()`;
+
+function ltToast(html) {
+  if (!_localTr) return;
+  if (!_localTr.toast || !_localTr.toast.isConnected) _localTr.toast = showUpdateToast('', 0);
+  _localTr.toast.innerHTML = html;
+  _localTr.toast.querySelector('[data-lt-stop]')?.addEventListener('click', () => localTranslateStop(true));
+}
+
+function ltLocalModel() {
+  return typeof aiLocalModel === 'function' ? aiLocalModel() : 'qwen3';
+}
+
+let _ltDownloadPct = -1;
+window.electronAPI.on('ai-download-progress', (data) => {
+  if (!_localTr || !_localTr.downloading || !data?.total) return;
+  const pct = Math.min(100, Math.round(((data.loaded || 0) / data.total) * 100));
+  if (pct === _ltDownloadPct) return;
+  _ltDownloadPct = pct;
+  ltToast(`🔒 Pobieranie modelu tłumaczenia… ${pct}% <button class="lt-stop" data-lt-stop>Anuluj</button>`);
+});
+
+function ltAsk(html, yes) {
+  return new Promise(resolve => {
+    const t = showUpdateToast(`${html}<div class="lt-ask"><button class="lt-yes">${yes}</button><button class="lt-no">Anuluj</button></div>`, 0);
+    const done = v => { closeToast(t); resolve(v); };
+    t.querySelector('.lt-yes').addEventListener('click', () => done(true));
+    t.querySelector('.lt-no').addEventListener('click', () => done(false));
+  });
+}
+
+async function localTranslate(tab, lang) {
+  const wv = tab.webview;
+  if (!wv) return;
+  if (_localTr) localTranslateStop(true);
+
+  const model = ltLocalModel();
+  let ready = false;
+  try { ready = !!(await window.electronAPI.aiLocalStatus())[model]; } catch (_) {}
+  if (!ready && !await ltAsk('🔒 Lokalne tłumaczenie potrzebuje wbudowanego modelu AI (pobierany raz, kilka GB). Pobrać teraz?', 'Pobierz')) return;
+
+  _localTr = { tabId: tab.id, wv, lang, cancelled: false, toast: null, downloading: !ready };
+  translateActive = true;
+  translateOriginalUrl = '';
+  $('btn-translate')?.classList.add('active');
+  const run = _localTr;
+
+  try {
+    if (!ready) {
+      ltToast('🔒 Pobieranie modelu tłumaczenia… <button class="lt-stop" data-lt-stop>Anuluj</button>');
+      await window.electronAPI.aiLoadModel(model);
+      run.downloading = false;
+      if (run.cancelled) return;
+    }
+    ltToast('🔒 Przygotowuję tłumaczenie… <button class="lt-stop" data-lt-stop>Zatrzymaj</button>');
+    const items = await wv.executeJavaScript(LT_COLLECT);
+    if (run.cancelled) return;
+    if (!items.length) { localTranslateStop(false); showToast(t('toast.translateFail')); return; }
+
+    // Same text appears many times (menus, buttons): translate it once
+    const groups = new Map();
+    for (const it of items) {
+      const key = it.t.slice(0, 600);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(it.i);
+    }
+    const unique = [...groups.keys()];
+
+    // Batches of up to ~900 characters / 30 lines keep each answer short
+    const batches = [];
+    let cur = [], len = 0;
+    for (const text of unique) {
+      if (cur.length && (len + text.length > 900 || cur.length >= 30)) { batches.push(cur); cur = []; len = 0; }
+      cur.push(text); len += text.length;
+    }
+    if (cur.length) batches.push(cur);
+
+    let done = 0;
+    for (let b = 0; b < batches.length; b++) {
+      if (run.cancelled) return;
+      ltToast(`🔒 Tłumaczę lokalnie… ${Math.round(done / unique.length * 100)}% <button class="lt-stop" data-lt-stop>Zatrzymaj</button>`);
+      const out = await window.electronAPI.aiTranslate({ texts: batches[b], target: lang, model, id: 'translate' });
+      if (run.cancelled) return;
+      const map = {};
+      batches[b].forEach((text, k) => {
+        if (out[k]) for (const i of groups.get(text)) map[i] = out[k];
+      });
+      await wv.executeJavaScript(`window.__wwTr?.apply(${JSON.stringify(map)})`).catch(() => {});
+      done += batches[b].length;
+    }
+    run.finished = true;
+    if (run.toast) closeToast(run.toast);
+    run.toast = null;
+    showToast('🔒 Przetłumaczono lokalnie', 2500);
+  } catch (err) {
+    if (run.cancelled) return;
+    console.error('[translate] local failed:', err);
+    localTranslateStop(true);
+    showToast('❌ Tłumaczenie nie powiodło się', 3500);
+  }
+}
+
+// restore: put the original text back on the page
+function localTranslateStop(restore) {
+  const run = _localTr;
+  if (!run) return;
+  run.cancelled = true;
+  _localTr = null;
+  if (run.toast) closeToast(run.toast);
+  // Only stop the model mid-translation; a finished one leaves it loaded
+  if (!run.finished) window.electronAPI.aiLocalAbort();
+  if (restore) run.wv.executeJavaScript('window.__wwTr?.restore()').catch(() => {});
+  translateActive = false;
+  $('btn-translate')?.classList.remove('active');
+}
+
 function showOriginal() {
+  if (_localTr || (translateActive && !translateOriginalUrl)) {
+    // local translation: running or finished on the current page
+    if (_localTr) localTranslateStop(true);
+    else {
+      tabs.find(t => t.id === activeTabId)?.webview?.executeJavaScript('window.__wwTr?.restore()').catch(() => {});
+      translateActive = false;
+      $('btn-translate')?.classList.remove('active');
+    }
+    return;
+  }
   if (!translateActive || !translateOriginalUrl) return;
   const tab = tabs.find(t => t.id === activeTabId);
   if (!tab) return;
@@ -2740,9 +2944,17 @@ $('history-clear-btn').addEventListener('click', async () => {
       const range = btn.dataset.range;
       if (range === 'all') {
         await window.electronAPI.historyClear();
+        localStorage.removeItem('ww_search_history');
       } else {
-        await window.electronAPI.historyClearRange(parseInt(range, 10));
+        const ms = parseInt(range, 10);
+        await window.electronAPI.historyClearRange(ms);
+        // the new tab's "recently visited" list goes too; entries saved before
+        // they carried a time can't be dated, so they are dropped as well
+        const cutoff = Date.now() - ms;
+        const recent = JSON.parse(localStorage.getItem('ww_search_history') || '[]');
+        localStorage.setItem('ww_search_history', JSON.stringify(recent.filter(h => h.time && h.time < cutoff)));
       }
+      renderSearchHistory();
       close();
       loadHistoryPanel();
       showToast(t('toast.clearedHistory'));
@@ -3697,7 +3909,9 @@ function renderSearchHistory() {
   const list = $('newtab-recent-list');
   if (!list) return;
   const history = JSON.parse(localStorage.getItem('ww_search_history') || '[]');
-  if (!history.length) return;
+  const section = $('newtab-recent');
+  if (section) section.hidden = !history.length;
+  if (!history.length) { list.innerHTML = ''; return; }
   list.innerHTML = history.slice(0, 6).map(h => {
     const host = getHost(h.url);
     const initial = (h.title || host || '?').trim().charAt(0).toUpperCase() || '🌐';
@@ -3744,7 +3958,7 @@ function saveSearchHistory(url, title) {
   if (!url || url === 'about:blank' || url.startsWith('chrome://')) return;
   let history = JSON.parse(localStorage.getItem('ww_search_history') || '[]');
   history = history.filter(h => h.url !== url);
-  history.unshift({ url, title: title || url });
+  history.unshift({ url, title: title || url, time: Date.now() });
   if (history.length > 12) history.length = 12;
 localStorage.setItem('ww_search_history', JSON.stringify(history));
 }
@@ -5399,7 +5613,8 @@ function renderExtensionsList() {
         </label>
       </div>
     `).join('');
-    list.innerHTML = storeHtml + (exts.length && store.length ? '<div class="ws-section">Lokalne (userData/extensions)</div>' : '') + exts.map(ext => `
+    renderExtToolbar(store);
+    list.innerHTML = storeHtml +(exts.length && store.length ? '<div class="ws-section">Lokalne (userData/extensions)</div>' : '') + exts.map(ext => `
       <div class="ext-item">
         <div class="ext-icon">${ext.name[0]?.toUpperCase() || '?'}</div>
         <div class="ext-info">
@@ -5430,6 +5645,7 @@ function renderExtensionsList() {
         const res = await window.electronAPI.webstoreToggle(id, this.checked);
         if (!res.ok) { this.checked = !this.checked; showToast('❌ ' + (res.error || 'Nie udało się')); return; }
         showToast(this.checked ? t('extensions.enabled') : t('extensions.disabled'));
+        renderExtToolbar();
       });
       item.querySelectorAll('.ws-act').forEach(btn => btn.addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -5448,6 +5664,56 @@ function renderExtensionsList() {
     });
   });
 }
+
+// ----- Extension icons on the toolbar -----
+// Every enabled store extension gets an icon next to the other nav buttons.
+// Click: its popup (or options page when it has none). Right click: the panel.
+async function renderExtToolbar(store) {
+  const bar = $('nav-extensions');
+  if (!bar) return;
+  if (!store) { try { store = await window.electronAPI.webstoreList(); } catch (_) { store = []; } }
+  const shown = store.filter(x => x.enabled);
+  bar.hidden = !shown.length;
+  bar.innerHTML = '';
+  for (const ext of shown) {
+    const btn = document.createElement('button');
+    btn.className = 'nav-btn ext-tool-btn';
+    btn.title = ext.name;
+    btn.dataset.id = ext.id;
+    if (ext.icon) {
+      const img = document.createElement('img');
+      img.src = ext.icon;
+      img.alt = '';
+      img.width = 16; img.height = 16;
+      img.draggable = false;
+      btn.appendChild(img);
+    } else {
+      btn.textContent = ext.name[0]?.toUpperCase() || '?';
+    }
+    btn.addEventListener('click', async () => {
+      if (ext.hasPopup) {
+        const r = btn.getBoundingClientRect();
+        if (await window.electronAPI.webstorePopup(ext.id, { x: r.left, y: r.top, w: r.width, h: r.height })) return;
+      }
+      const url = ext.hasOptions && await window.electronAPI.webstoreOptionsUrl(ext.id);
+      if (url) createTab(url);
+      else { openPanel('extensions'); renderExtensionsList(); }
+    });
+    btn.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      openPanel('extensions');
+      renderExtensionsList();
+    });
+    bar.appendChild(btn);
+  }
+}
+renderExtToolbar();
+window.electronAPI.on('extensions-reloaded', () => renderExtToolbar());
+window.electronAPI.on('webstore-updated', (names) => {
+  renderExtToolbar();
+  if (activePanel === 'extensions') renderExtensionsList();
+  if (names?.length) showToast(`🧩 Zaktualizowano: ${names.join(', ')}`, 4500);
+});
 
 // ----- Chrome Web Store install -----
 let _wsBusy = false;

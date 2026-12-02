@@ -109,6 +109,10 @@
       </div>
       <div id="translate-popup" class="hidden">
         <div class="tp-header">Przetłumacz stronę</div>
+        <div class="tp-mode" id="translate-mode" role="radiogroup">
+          <button type="button" class="tp-mode-btn" data-mode="local" title="Wbudowany model AI tłumaczy na tym komputerze. Treść strony nigdzie nie jest wysyłana.">🔒 Lokalnie</button>
+          <button type="button" class="tp-mode-btn" data-mode="google" title="Szybko, przez translate.google.com (adres strony trafia do Google)">Google</button>
+        </div>
         <div class="tp-langs" id="translate-langs"></div>
         <button id="btn-translate-original" class="tp-reset">Pokaż oryginał</button>
       </div>
@@ -137,6 +141,8 @@
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
+      <!-- Chrome Web Store extensions: click opens the extension's popup -->
+      <div class="nav-cluster" id="nav-extensions" hidden></div>
       <div class="nav-cluster" id="nav-primary">
         <button class="nav-btn" id="btn-downloads" title="Pobieranie (Ctrl+J)" data-i18n="nav.downloadsTip" data-i18n-mode="title" data-i18n-args='{"k":"Ctrl+J"}'>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3v13M7 11l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 19h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>

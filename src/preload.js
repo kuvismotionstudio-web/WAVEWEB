@@ -87,12 +87,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   webstoreInstall: (input, pageName) => ipcRenderer.invoke('webstore-install', input, pageName),
   webstoreToggle: (id, en) => ipcRenderer.invoke('webstore-toggle', id, en),
   webstoreRemove: (id) => ipcRenderer.invoke('webstore-remove', id),
-  webstorePopup: (id) => ipcRenderer.invoke('webstore-popup', id),
+  webstorePopup: (id, anchor) => ipcRenderer.invoke('webstore-popup', id, anchor),
   webstoreOptionsUrl: (id) => ipcRenderer.invoke('webstore-options-url', id),
 
   // AI
   aiLoadModel: (model) => ipcRenderer.invoke('ai-load-model', model),
   aiGenerate: (request) => ipcRenderer.invoke('ai-generate', request),
+  aiTranslate: (request) => ipcRenderer.invoke('ai-translate', request),
   aiLocalStatus: () => ipcRenderer.invoke('ai-local-status'),
   aiLocalAbort: () => ipcRenderer.send('ai-local-abort'),
   aiKeysStatus: () => ipcRenderer.invoke('ai-keys-status'),
@@ -172,6 +173,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       'ai-download-progress', 'ai-cloud-delta',
       'passwords-locked',
       'webview-shortcut', 'permission-request',
+      'webstore-updated',
     ];
     if (allowed.includes(channel)) {
       ipcRenderer.on(channel, (event, ...args) => cb(...args));

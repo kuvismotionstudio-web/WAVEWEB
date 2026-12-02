@@ -204,7 +204,7 @@ function unloadOne(id) {
 
 async function loadAll() {
   for (const [id, s] of Object.entries(state)) {
-    if (!s.enabled || !fs.existsSync(path.join(rootDir, id, 'manifest.json'))) continue;
+    if (!ID_RE.test(id) || !s.enabled || !fs.existsSync(path.join(rootDir, id, 'manifest.json'))) continue;
     try { await loadOne(id); }
     catch (e) { console.warn(`[webstore] ${id} failed to load:`, e.message); }
   }
@@ -246,16 +246,20 @@ async function install(id) {
     throw e;
   }
 
-  const ext = await loadOne(id);
+  // An update keeps the extension switched off if it was off
+  const enabled = state[id] ? state[id].enabled !== false : true;
+  if (enabled) {
+    const ext = await loadOne(id);
+    if (ext.id !== id) console.warn(`[webstore] loaded as ${ext.id}, store id ${id}`);
+  }
   const manifest = readManifest(finalDir);
-  state[id] = { enabled: true, installedAt: state[id]?.installedAt || Date.now(), version: manifest.version };
+  state[id] = { enabled, installedAt: state[id]?.installedAt || Date.now(), version: manifest.version };
   saveState();
-  if (ext.id !== id) console.warn(`[webstore] loaded as ${ext.id}, store id ${id}`);
   return { id, name: localize(finalDir, manifest, manifest.name), version: manifest.version };
 }
 
 function list() {
-  return Object.entries(state).map(([id, s]) => {
+  return Object.entries(state).filter(([id]) => ID_RE.test(id)).map(([id, s]) => {
     const dir = path.join(rootDir, id);
     let manifest;
     try { manifest = readManifest(dir); } catch (_) { return null; }
@@ -298,26 +302,105 @@ function nameOf(id) {
   } catch (_) { return id; }
 }
 
-// The toolbar popup, in a small window next to the main one
-function openPopup(id, parent) {
+// The toolbar popup, in a small frameless window under the icon that opened
+// it (anchor = the icon's rect in the main window's page, in CSS pixels).
+// Like Chrome, it takes the size of its page and closes when it loses focus.
+let openPopupWin = null;
+function openPopup(id, parent, anchor) {
   const ext = extApi().getExtension(id);
   if (!ext) return false;
   const page = popupPath(ext.manifest);
   if (!page) return false;
+  if (openPopupWin && !openPopupWin.isDestroyed()) {
+    const same = openPopupWin.__extId === id;
+    openPopupWin.close();
+    if (same) return true; // second click on the icon closes it
+  }
   const win = new BrowserWindow({
-    width: 380, height: 560,
-    parent, show: false, resizable: true, minimizable: false, maximizable: false,
-    title: nameOf(id), autoHideMenuBar: true, backgroundColor: '#ffffff',
+    width: 360, height: 480, frame: false,
+    parent, show: false, resizable: false, minimizable: false, maximizable: false, skipTaskbar: true,
+    title: nameOf(id), backgroundColor: '#ffffff',
     webPreferences: { session: targetSession, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  if (parent && !parent.isDestroyed()) {
-    const b = parent.getBounds();
-    win.setPosition(b.x + b.width - 400, b.y + 90);
-  }
+  win.__extId = id;
+  openPopupWin = win;
+
+  const place = (w, h) => {
+    if (!parent || parent.isDestroyed()) return;
+    const c = parent.getContentBounds();
+    const zoom = parent.webContents.getZoomFactor() || 1;
+    let x, y;
+    if (anchor) {
+      x = Math.round(c.x + (anchor.x + anchor.w) * zoom - w);
+      y = Math.round(c.y + (anchor.y + anchor.h) * zoom + 6);
+    } else {
+      x = c.x + c.width - w - 16;
+      y = c.y + 80;
+    }
+    win.setBounds({ x: Math.max(c.x + 8, x), y, width: w, height: h });
+  };
+  place(360, 480);
+
+  win.webContents.on('did-finish-load', async () => {
+    try {
+      // Let the page lay itself out, then fit the window to it (Chrome's limits: 25..800 x 25..600)
+      await new Promise(r => setTimeout(r, 60));
+      const size = await win.webContents.executeJavaScript(
+        '({ w: Math.ceil(document.documentElement.scrollWidth), h: Math.ceil(document.documentElement.scrollHeight) })');
+      const w = Math.min(800, Math.max(25, size.w || 360));
+      const h = Math.min(600, Math.max(25, size.h || 480));
+      place(w, h);
+    } catch (_) {}
+    if (!win.isDestroyed()) win.show();
+  });
   win.loadURL(`chrome-extension://${id}/${page.replace(/^\//, '')}`);
-  win.once('ready-to-show', () => win.show());
   win.on('blur', () => { if (!win.isDestroyed() && !win.webContents.isDevToolsOpened()) win.close(); });
+  win.on('closed', () => { if (openPopupWin === win) openPopupWin = null; });
   return true;
+}
+
+// ----- Updates -----
+
+function newer(a, b) {
+  const pa = String(a || '').split('.').map(Number), pb = String(b || '').split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0, y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
+// Asks the store which installed extensions have a newer version (one request
+// for all of them) and installs those. Returns the names that were updated.
+async function checkUpdates() {
+  const items = list();
+  if (!items.length) return [];
+  const xs = items.map(x => `&x=${encodeURIComponent(`id=${x.id}&v=${x.version}&uc`)}`).join('');
+  const url = 'https://clients2.google.com/service/update2/crx?response=updatecheck'
+    + `&prodversion=${process.versions.chrome}&acceptformat=crx2,crx3${xs}`;
+  const res = await net.fetch(url);
+  if (!res.ok) throw new Error(`update check ${res.status}`);
+  const xml = await res.text();
+  const updated = [];
+  for (const m of xml.matchAll(/<app appid="([a-p]{32})"[^>]*>([\s\S]*?)<\/app>/g)) {
+    const [, id, body] = m;
+    const v = body.match(/<updatecheck[^>]*\bversion="([^"]+)"/)?.[1];
+    const cur = items.find(x => x.id === id);
+    if (!cur || !v || !newer(v, cur.version)) continue;
+    try {
+      const info = await install(id);
+      updated.push(`${info.name} ${info.version}`);
+    } catch (e) {
+      console.warn(`[webstore] update of ${id} failed:`, e.message);
+    }
+  }
+  state.__lastUpdateCheck = Date.now();
+  saveState();
+  return updated;
+}
+
+function lastUpdateCheck() {
+  return state.__lastUpdateCheck || 0;
 }
 
 function optionsUrl(id) {
@@ -326,4 +409,4 @@ function optionsUrl(id) {
   return page ? `chrome-extension://${id}/${page.replace(/^\//, '')}` : null;
 }
 
-module.exports = { init, loadAll, parseId, install, list, setEnabled, remove, nameOf, openPopup, optionsUrl };
+module.exports = { init, loadAll, parseId, install, list, setEnabled, remove, nameOf, openPopup, optionsUrl, checkUpdates, lastUpdateCheck };

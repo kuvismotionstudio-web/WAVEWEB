@@ -229,7 +229,8 @@ const BUILTIN_PATTERNS = [
   // Generic ad patterns
   /\/ads\//, /\/adz\//, /\/banners?\//, /\/sponsor/,
   /\/analytics\//, /\/pixel\//, /\/beacon\//,
-  /ad\.js/, /ad\.php/, /ads\.js/, /analytics\.js/,
+  // the name must start a path segment, or "load.php" / "upload.js" match too
+  /[\/_.-]ad\.(?:js|php)\b/, /[\/_.-]ads\.js\b/, /analytics\.js/,
   /\.ads\b/, /\b_ad\b/, /\badframe/,
   
   // Common CDN ad patterns
@@ -712,8 +713,9 @@ ipcMain.on('history-delete', (e, url) => {
 });
 ipcMain.on('history-clear-range', (e, ms) => {
   const history = loadJSON(historyFile, []);
+  // "Last hour" removes the last hour: keep only what is older than the cutoff
   const cutoff = Date.now() - ms;
-  saveJSON(historyFile, history.filter(h => new Date(h.date).getTime() >= cutoff));
+  saveJSON(historyFile, history.filter(h => new Date(h.date).getTime() < cutoff));
 });
 ipcMain.on('history-clear', () => saveJSON(historyFile, []));
 
@@ -1565,8 +1567,29 @@ ipcMain.handle('webstore-remove', async (e, id) => {
   return webstore.remove(id);
 });
 
-ipcMain.handle('webstore-popup', (e, id) => webstore.openPopup(id, mainWindow));
+ipcMain.handle('webstore-popup', (e, id, anchor) => {
+  const a = anchor && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(anchor[k])) ? anchor : null;
+  return webstore.openPopup(id, mainWindow, a);
+});
 ipcMain.handle('webstore-options-url', (e, id) => webstore.optionsUrl(id));
+
+// Extensions update themselves: a minute after start (if the last check is
+// over a day old), then once a day while the browser is open.
+const WS_UPDATE_EVERY = 24 * 60 * 60 * 1000;
+async function webstoreAutoUpdate() {
+  try {
+    const updated = await webstore.checkUpdates();
+    if (updated.length) mainWindow?.webContents.send('webstore-updated', updated);
+  } catch (err) {
+    console.warn('[webstore] update check failed:', err.message);
+  }
+}
+app.whenReady().then(() => {
+  setTimeout(() => {
+    if (Date.now() - webstore.lastUpdateCheck() > WS_UPDATE_EVERY) webstoreAutoUpdate();
+    setInterval(webstoreAutoUpdate, WS_UPDATE_EVERY);
+  }, 60 * 1000);
+});
 
 // Inject content scripts into webviews when they navigate
 ipcMain.on('extension-inject-content', (e, webviewId, url) => {
@@ -2019,9 +2042,40 @@ ipcMain.handle('ai-generate', async (_event, request) => {
   return result.text || '';
 });
 
-// A chat turn on the local model. `messages` is the conversation
-// ({ role: 'system' | 'user' | 'assistant', content }); the model's own chat
-// template is applied by the library. Returns the reply text.
+// Page translation on the built-in model: nothing leaves the computer.
+// `texts` is a batch of short strings from the page; the answer is the same
+// list translated (an entry the model skipped comes back as null).
+const TRANSLATE_LANG_NAMES = {
+  pl: 'Polish', en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', pt: 'Portuguese',
+  uk: 'Ukrainian', ru: 'Russian', cs: 'Czech', sk: 'Slovak', nl: 'Dutch', sv: 'Swedish', tr: 'Turkish',
+  ja: 'Japanese', ko: 'Korean', 'zh-CN': 'Simplified Chinese', ar: 'Arabic',
+};
+ipcMain.handle('ai-translate', async (_event, request) => {
+  const req = request || {};
+  const texts = (Array.isArray(req.texts) ? req.texts : []).map(t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 600));
+  if (!texts.length) return [];
+  const lang = TRANSLATE_LANG_NAMES[req.target] || TRANSLATE_LANG_NAMES.pl;
+  const id = await ensureLocalModel(req.model);
+  const lines = texts.map((t, i) => `${i + 1}|${t}`).join('\n');
+  const messages = [
+    { role: 'system', content:
+      `You translate text from a web page into ${lang}. You get numbered lines in the form "N|text". `
+      + `Reply with every line translated, in the same form "N|translation", one per line, same numbers, nothing else. `
+      + `Keep names, brands, numbers, URLs and code as they are. If a line is already in ${lang}, copy it unchanged.` },
+    { role: 'user', content: lines + (LOCAL_MODELS[id].noThink ? ' /no_think' : '') },
+  ];
+  const chars = texts.reduce((n, t) => n + t.length, 0);
+  const maxNewTokens = Math.min(2048, Math.ceil(chars / 2) + texts.length * 6 + 32);
+  const result = await aiWorkerCall({ type: 'generate', id: req.id || 'translate', messages, noThink: !!LOCAL_MODELS[id].noThink, maxNewTokens, greedy: true });
+  const out = new Array(texts.length).fill(null);
+  for (const line of String(result.text || '').split('\n')) {
+    const m = line.match(/^\s*(\d+)\s*[|:.)]\s*(.+?)\s*$/);
+    if (!m) continue;
+    const i = Number(m[1]) - 1;
+    if (i >= 0 && i < texts.length && out[i] === null) out[i] = m[2];
+  }
+  return out;
+});
 
 
 // ===== TAB GROUPS =====
