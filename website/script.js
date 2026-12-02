@@ -8,24 +8,79 @@
 
   document.getElementById('year').textContent = new Date().getFullYear();
 
-  // ---------- Latest release: direct installer link, version, size ----------
-  // Falls back to the releases page (already in the HTML) when the API is unreachable.
-  fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } })
+  // ---------- Releases: installer link, version, size, changelog, downloads ----------
+  // One request feeds everything. Without it the page keeps the links to the
+  // releases page that are already in the HTML, and the changelog stays hidden.
+  fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=100', { headers: { Accept: 'application/vnd.github+json' } })
     .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then(rel => {
-      const exe = (rel.assets || []).find(a => /\.exe$/i.test(a.name));
-      const version = String(rel.tag_name || '').replace(/^v/, '');
+    .then(all => {
+      const releases = all.filter(r => !r.draft && !r.prerelease);
+      const isExe = a => /\.exe$/i.test(a.name);
+      const latest = releases[0];
+      if (!latest) return;
+
+      const exe = (latest.assets || []).find(isExe);
+      const version = String(latest.tag_name || '').replace(/^v/, '');
       if (exe) $$('[data-download]').forEach(a => { a.href = exe.browser_download_url; });
       if (version) {
-        $$('[data-version]').forEach(el => { el.textContent = `Wersja ${version}`; });
+        $$('[data-version]').forEach(el => { el.textContent = 'Wersja ' + version; });
         $$('[data-version-short]').forEach(el => { el.textContent = version; });
       }
       if (exe?.size) {
         const mb = Math.round(exe.size / 1024 / 1024);
-        $$('[data-size]').forEach(el => { el.textContent = `${mb} MB`; });
+        $$('[data-size]').forEach(el => { el.textContent = mb + ' MB'; });
       }
+
+      // installer downloads across every release (each asset counted once)
+      const seen = new Set();
+      let downloads = 0;
+      releases.forEach(r => (r.assets || []).filter(isExe).forEach(a => {
+        if (seen.has(a.id)) return;
+        seen.add(a.id);
+        downloads += a.download_count || 0;
+      }));
+      if (downloads > 0) {
+        const label = downloads.toLocaleString('pl-PL') + ' ' + plural(downloads, 'pobranie', 'pobrania', 'pobrań');
+        $$('[data-downloads]').forEach(el => { el.textContent = label; });
+        $$('.dl-count').forEach(el => { el.hidden = false; });
+      }
+
+      renderChangelog(releases.filter(r => (r.body || '').trim()).slice(0, 3), latest);
     })
     .catch(() => {});
+
+  function plural(n, one, few, many) {
+    if (n === 1) return one;
+    const d = n % 10, h = n % 100;
+    return d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many;
+  }
+
+  function renderChangelog(list, latest) {
+    if (!list.length) return;
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\x60(.+?)\x60/g, '<code>$1</code>');
+    const MAX = 4;
+    $('#releases').innerHTML = list.map((r, i) => {
+      const lines = r.body.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+      const bullets = lines.filter(l => /^[-*] /.test(l)).map(l => l.slice(2));
+      const paras = lines.filter(l => !/^[-*] /.test(l));
+      const body = bullets.length
+        ? '<ul>' + bullets.slice(0, MAX).map(b => '<li>' + inline(b) + '</li>').join('') + '</ul>'
+        : paras.slice(0, 2).map(p => '<p>' + inline(p) + '</p>').join('');
+      const more = bullets.length > MAX ? 'Jeszcze ' + (bullets.length - MAX) + ' ' + plural(bullets.length - MAX, 'zmiana', 'zmiany', 'zmian') + ' i szczegóły →' : 'Szczegóły wydania →';
+      const date = new Date(r.published_at).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
+      const isLatest = r.id === latest.id;
+      return '<article class="rel reveal' + (isLatest ? ' latest' : '') + '" data-delay="' + i + '">' +
+        '<div class="rel-head"><span class="rel-ver">' + esc(r.tag_name) + '</span>' +
+        (isLatest ? '<span class="rel-tag">Najnowsza</span>' : '') +
+        '<time datetime="' + esc(r.published_at) + '">' + date + '</time></div>' +
+        body +
+        '<a class="rel-link" href="' + esc(r.html_url) + '" target="_blank" rel="noopener">' + more + '</a>' +
+        '</article>';
+    }).join('');
+    $('#nowosci').hidden = false;
+    $$('.reveal', $('#nowosci')).forEach(revealObserve);
+  }
 
   // Nav "Pobierz" scrolls to the download section; the big buttons download.
   $('.nav-cta')?.addEventListener('click', e => {
@@ -35,7 +90,12 @@
 
   // ---------- Nav state ----------
   const nav = $('#nav');
-  const onScroll = () => nav.classList.toggle('scrolled', scrollY > 24);
+  const progress = $('.scroll-progress');
+  const onScroll = () => {
+    nav.classList.toggle('scrolled', scrollY > 24);
+    const max = document.documentElement.scrollHeight - innerHeight;
+    progress.style.setProperty('--p', max > 0 ? Math.min(1, scrollY / max).toFixed(4) : 0);
+  };
   onScroll();
   addEventListener('scroll', onScroll, { passive: true });
 
@@ -57,9 +117,16 @@
       revObs.unobserve(en.target);
     });
   }, { threshold: 0.14, rootMargin: '0px 0px -40px 0px' });
-  $$('.reveal').forEach(el => revObs.observe(el));
+  function revealObserve(el) { if (!el.classList.contains('in')) revObs.observe(el); }
+  // the hero is revealed below, on its own timing
+  $$('.reveal').filter(el => !el.closest('.hero')).forEach(revealObserve);
+
+  // ---------- Intro ----------
+  // Plays from CSS; the hero starts its entrance as the intro fades out.
+  const intro = document.documentElement.classList.contains('intro-on');
+  if (intro) setTimeout(() => document.documentElement.classList.remove('intro-on'), 2100);
   // hero is visible at load: reveal it on the next frame so the transition runs
-  requestAnimationFrame(() => $$('.hero .reveal').forEach(el => el.classList.add('in')));
+  setTimeout(() => requestAnimationFrame(() => $$('.hero .reveal').forEach(el => el.classList.add('in'))), intro ? 1450 : 0);
 
   // ---------- Counter ----------
   const countObs = new IntersectionObserver(entries => {
@@ -79,7 +146,13 @@
   });
   $$('[data-count]').forEach(el => countObs.observe(el));
 
-  if (reduced) { setupThemes(); return; }
+  if (reduced) {
+    // no autoplaying video: show its poster frame
+    const v = document.getElementById('hero-video');
+    if (v) { v.removeAttribute('autoplay'); v.pause(); }
+    setupThemes();
+    return;
+  }
 
   // ---------- Cursor light + card spotlights ----------
   const light = $('.cursor-light');
@@ -100,6 +173,24 @@
       card.style.setProperty('--cy', e.clientY - r.top + 'px');
     });
   });
+
+  // ---------- Magnetic buttons ----------
+  if (matchMedia('(hover: hover)').matches) {
+    $$('.btn-primary, .btn-ghost').forEach(btn => {
+      btn.classList.add('magnetic');
+      btn.addEventListener('pointermove', e => {
+        const r = btn.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width / 2);
+        const dy = e.clientY - (r.top + r.height / 2);
+        btn.classList.add('pulling');
+        btn.style.translate = (dx * 0.22).toFixed(1) + 'px ' + (dy * 0.36).toFixed(1) + 'px';
+      });
+      btn.addEventListener('pointerleave', () => {
+        btn.classList.remove('pulling');
+        btn.style.translate = '';
+      });
+    });
+  }
 
   // ---------- Hero shot: flattens as you scroll, follows the mouse ----------
   const shot = $('#hero-shot');
