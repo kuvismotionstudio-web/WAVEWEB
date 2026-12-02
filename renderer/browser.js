@@ -5462,6 +5462,8 @@ async function webstoreInstall(input, pageName) {
       showToast(`✅ Dodano: ${res.name}`, 3500);
       if ($('ws-install-input')) $('ws-install-input').value = '';
       if (activePanel === 'extensions') renderExtensionsList();
+      const wv = tabs.find(t => t.id === activeTabId)?.webview;
+      if (wv && WS_DETAIL_RE.test(wv.getURL())) webstoreDecoratePage(wv, wv.getURL());
     } else if (!res.cancelled) {
       showToast('❌ ' + (res.error || 'Instalacja nie powiodła się'), 4500);
     }
@@ -5481,26 +5483,101 @@ $('ws-open-store')?.addEventListener('click', () => createTab('https://chromeweb
 // On a store detail page, put an "Add to WAVEWEB" button into the page.
 // The store is a single-page app, so this runs on in-page navigations too.
 const WS_DETAIL_RE = /^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\/(?:[^/?#]+\/)?([a-p]{32})/;
-function webstoreDecoratePage(wv, url) {
+// The store sees a non-Chrome browser: it shows a "switch to Chrome" banner and
+// greys out its own "Add to Chrome" button. Hide the banner and turn that
+// button into a working "Add to WAVEWEB". The store re-renders as you move
+// around, so a MutationObserver keeps the changes applied.
+async function webstoreDecoratePage(wv, url) {
   const m = WS_DETAIL_RE.exec(url || '');
   const id = m ? m[1] : '';
+  let installed = false;
+  if (id) { try { installed = (await window.electronAPI.webstoreList()).some(x => x.id === id); } catch (_) {} }
   wv.executeJavaScript(`(() => {
-    document.getElementById('ww-crx-btn')?.remove();
-    const id = ${JSON.stringify(id)};
-    if (!id) return;
-    const b = document.createElement('button');
-    b.id = 'ww-crx-btn';
-    b.textContent = '＋ Dodaj do WAVEWEB';
-    b.style.cssText = 'position:fixed;right:24px;bottom:24px;z-index:2147483647;padding:13px 22px;border:0;border-radius:999px;'
-      + 'background:linear-gradient(135deg,#7c5cff,#00d4ff);color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;'
-      + 'box-shadow:0 10px 30px rgba(80,60,255,.45);transition:transform .15s';
-    b.onmouseenter = () => b.style.transform = 'translateY(-2px)';
-    b.onmouseleave = () => b.style.transform = '';
-    b.onclick = () => {
+    const S = window.__wwStore || (window.__wwStore = {});
+    S.id = ${JSON.stringify(id)};
+    S.label = ${JSON.stringify(installed ? '✓ Zaktualizuj w WAVEWEB' : 'Dodaj do WAVEWEB')};
+
+    const BANNER = /przełącz się na Chrome|Switch to Chrome|switch to Chrome/i;
+    const ADD = /^(Dodaj do Chrome|Add to Chrome|Dodaj do WAVEWEB|✓ Zaktualizuj w WAVEWEB)$/;
+
+    const send = () => {
+      if (!S.id) return;
       const name = document.querySelector('h1')?.textContent?.trim() || document.title;
-      console.log('__WW_CRX__' + JSON.stringify({ id, name }));
+      console.log('__WW_CRX__' + JSON.stringify({ id: S.id, name }));
     };
-    document.body.appendChild(b);
+
+    const hideBanner = () => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walker.nextNode())) {
+        if (!BANNER.test(n.textContent)) continue;
+        // climb while the box still holds only the banner (text + its link),
+        // never into the block with the title or the add button
+        let el = n.parentElement;
+        const ok = p => p && p !== document.body && !p.querySelector('h1, h2')
+          && ![...p.querySelectorAll('button')].some(b => ADD.test(b.textContent.trim()))
+          && p.innerText.trim().length < 180;
+        while (ok(el.parentElement)) el = el.parentElement;
+        el.style.setProperty('display', 'none', 'important');
+      }
+    };
+
+    const fixButton = () => {
+      let found = false;
+      document.querySelectorAll('button').forEach(b => {
+        if (!ADD.test(b.textContent.trim())) return;
+        found = true;
+        if (!S.id) return;
+        b.disabled = false;
+        b.removeAttribute('disabled');
+        b.removeAttribute('aria-disabled');
+        b.style.cssText += ';background:linear-gradient(135deg,#7c5cff,#00b8ff)!important;color:#fff!important;cursor:pointer!important;opacity:1!important;pointer-events:auto!important';
+        const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+        let t, last = null;
+        while ((t = walker.nextNode())) if (t.textContent.trim()) last = t;
+        if (last && last.textContent !== S.label) last.textContent = S.label;
+        if (!b.__ww) {
+          b.__ww = true;
+          b.addEventListener('click', e => { e.preventDefault(); e.stopImmediatePropagation(); send(); }, true);
+        }
+      });
+      return found;
+    };
+
+    // Fallback when the store's own button is not there
+    const floating = (show) => {
+      let f = document.getElementById('ww-crx-btn');
+      if (!show) { f?.remove(); return; }
+      if (!f) {
+        f = document.createElement('button');
+        f.id = 'ww-crx-btn';
+        f.style.cssText = 'position:fixed;right:24px;bottom:24px;z-index:2147483647;padding:13px 22px;border:0;border-radius:999px;'
+          + 'background:linear-gradient(135deg,#7c5cff,#00b8ff);color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer;'
+          + 'box-shadow:0 10px 30px rgba(80,60,255,.45)';
+        f.onclick = send;
+        document.body.appendChild(f);
+      }
+      f.textContent = '＋ ' + S.label;
+    };
+
+    S.apply = () => {
+      if (!document.body) return;
+      hideBanner();
+      const native = fixButton();
+      floating(!!S.id && !native && Date.now() - S.since > 2500);
+    };
+    S.since = Date.now();
+    if (!S.observer) {
+      let queued = false;
+      S.observer = new MutationObserver(() => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; S.apply(); });
+      });
+      S.observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+      setInterval(() => S.apply(), 1500);
+    }
+    S.apply();
   })()`).catch(() => {});
 }
 
