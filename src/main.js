@@ -580,7 +580,8 @@ function configureBrowsingSession(profile) {
         url: item.getURL(),
         totalBytes: item.getTotalBytes(),
         savePath,
-        canPause: typeof item.canPause === 'function' && item.canPause(),
+        // DownloadItem has no canPause(): a running download can always be paused
+        canPause: true,
         canResume: typeof item.canResume === 'function' && item.canResume(),
       });
     } catch (_) {}
@@ -588,7 +589,7 @@ function configureBrowsingSession(profile) {
     item.on('updated', (event, state) => {
       if (state === 'progressing') {
         try {
-          const canPause = typeof item.canPause === 'function' && item.canPause();
+          const canPause = !item.isPaused();
           const canResume = typeof item.canResume === 'function' && item.canResume();
           mainWindow.webContents.send('download-progress', {
             id: downloadId,
@@ -641,13 +642,14 @@ app.on('session-created', profile => {
 ipcMain.on('download-pause', (e, id) => {
   try {
     const item = activeDownloads[id];
-    if (item && typeof item.canPause === 'function' && item.canPause()) item.pause();
+    if (item && !item.isPaused()) item.pause();
   } catch (_) {}
 });
 ipcMain.on('download-resume', (e, id) => {
   try {
     const item = activeDownloads[id];
-    if (item && typeof item.canResume === 'function' && item.canResume()) item.resume();
+    // a paused download resumes even when canResume() (meant for interrupted ones) says no
+    if (item && (item.isPaused() || item.canResume())) item.resume();
   } catch (_) {}
 });
 ipcMain.on('download-cancel', (e, id) => {

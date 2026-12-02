@@ -3014,7 +3014,7 @@ window.electronAPI.on('download-progress', (data) => {
     activeDownloads[data.id].progress = pct;
     updateActiveDownloadUI(data.id, pct, data.speed, data.receivedBytes, data.totalBytes);
     syncDownloadButtons(data.id);
-    updateToastProgress(data.id, pct, data.speed);
+    updateToastProgress(data.id);
     _refreshDlSummary();
   }
 });
@@ -3022,7 +3022,7 @@ window.electronAPI.on('download-progress', (data) => {
 window.electronAPI.on('download-completed', (data) => {
   delete activeDownloads[data.id];
   removeActiveDownloadUI(data.id);
-  finishToast(data.id, data.filename, data.savePath);
+  finishToast(data.id, data.filename, data.savePath, data.totalBytes);
   updateDlBadge();
   _refreshDlSummary();
   if (activePanel === 'downloads') renderDownloadsPanel();
@@ -3106,10 +3106,14 @@ function toggleDownloadPause(id) {
     dl.paused = true;
   }
   syncDownloadButtons(id);
+  updateToastProgress(id);
   _refreshDlSummary();
 }
 
 function cancelDownload(id) {
+  // a cancelled download is not a failed one: close its card instead
+  const toast = document.getElementById('toast-' + id);
+  if (toast) { toast.dataset.cancelled = '1'; closeToast(toast); }
   window.electronAPI.downloadCancel(id);
   delete activeDownloads[id];
   removeActiveDownloadUI(id);
@@ -3133,7 +3137,7 @@ function syncDownloadButtons(id) {
       : '<svg viewBox="0 0 24 24" width="14" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
     btn.title = dl.paused ? 'Wznów' : 'Wstrzymaj';
     btn.classList.toggle('is-paused', !!dl.paused);
-    btn.disabled = dl.paused ? !dl.canResume : !dl.canPause;
+    btn.disabled = !dl.paused && !dl.canPause; // a paused download can always be resumed
     btn.setAttribute('data-label', dl.paused ? 'resume' : 'pause');
   }
   if (fill) fill.classList.toggle('paused', !!dl.paused);
@@ -3259,27 +3263,72 @@ $('dl-clear-btn').addEventListener('click', () => {
 });
 
 // ===== DOWNLOAD TOAST =====
+// One card per download: a file badge inside a progress ring, name, live
+// size / speed / time left, pause and cancel. On completion the ring turns
+// into a check with a small burst and offers Open / Show in folder.
+const DLX_ICONS = {
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2.2"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
+  open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7H10"/></svg>',
+};
+
+function dlxLeft(seconds) {
+  if (!seconds || !isFinite(seconds) || seconds < 0) return '';
+  let s = Math.max(1, Math.round(seconds));
+  if (s < 60) return t('panel.dlLeft', { t: s + ' s' });
+  const m = Math.round(s / 60);
+  if (m < 60) return t('panel.dlLeft', { t: m + ' min' });
+  return t('panel.dlLeft', { t: Math.floor(m / 60) + ' h ' + (m % 60) + ' min' });
+}
+
+function dlxCard(id, filename) {
+  const meta = getFileMeta(filename || '');
+  const ext = filename && filename.includes('.') ? meta.ext.slice(0, 4).toUpperCase() : '';
+  const toast = document.createElement('div');
+  toast.className = 'dl-toast dlx';
+  if (id) toast.id = `toast-${id}`;
+  toast.style.setProperty('--ft', meta.color);
+  const burst = Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg"></i>`).join('');
+  toast.innerHTML = `
+    <div class="dlx-ring">
+      <svg class="dlx-ring-svg" viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="dlx-ring-bg" cx="24" cy="24" r="21"/>
+        <circle class="dlx-ring-fg" cx="24" cy="24" r="21" pathLength="100"/>
+      </svg>
+      <span class="dlx-ext">${ext ? esc(ext) : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>'}</span>
+      <svg class="dlx-check" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5.5 12.5l4.2 4.2L18.5 7.8"/></svg>
+      <svg class="dlx-cross" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg>
+      <span class="dlx-burst" aria-hidden="true">${burst}</span>
+    </div>
+    <div class="dlx-body">
+      <div class="dlx-name" title="${esc(filename || '')}">${esc(filename || '')}</div>
+      <div class="dlx-meta"><span class="dlx-status"></span><span class="dlx-pct"></span></div>
+      <div class="dlx-bar"><i class="dlx-fill"></i></div>
+    </div>
+    <div class="dlx-actions"><span class="dlx-acts"></span><button class="dlx-btn dlx-hide" title="${esc(t('common.close'))}">${DLX_ICONS.close}</button></div>
+    <span class="dlx-timer"></span>`;
+  toast.querySelector('.dlx-hide').addEventListener('click', () => closeToast(toast));
+  // the countdown bar of a finished card closes it; hovering pauses it (CSS)
+  toast.querySelector('.dlx-timer').addEventListener('animationend', () => closeToast(toast));
+  $('downloads-toast-container').appendChild(toast);
+  return toast;
+}
+
 function showDownloadToast(id) {
   const dl = activeDownloads[id];
   if (!dl) return;
-  const container = $('downloads-toast-container');
-  const toast = document.createElement('div');
-  toast.className = 'dl-toast';
-  toast.id = `toast-${id}`;
-  toast.innerHTML = `
-    <div class="dl-toast-header">
-      <span>${getFileIcon(dl.filename)}</span>
-      <span class="dl-toast-title">${esc(dl.filename)}</span>
-      <button class="dl-toast-close" data-id="${id}">✕</button>
-    </div>
-    <div class="dl-toast-bar"><div class="dl-toast-fill" id="tf-${id}" style="width:0%"></div></div>
-    <div class="dl-toast-meta">
-      <span id="ts-${id}">Pobieranie...</span>
-      <span id="tp-${id}">0%</span>
-    </div>
-  `;
-  toast.querySelector('.dl-toast-close').addEventListener('click', () => closeToast(toast));
-  container.appendChild(toast);
+  const toast = dlxCard(id, dl.filename);
+  toast.dataset.state = 'active';
+  const actions = toast.querySelector('.dlx-acts');
+  actions.innerHTML = `
+    <button class="dlx-btn dlx-pause">${DLX_ICONS.pause}</button>
+    <button class="dlx-btn dlx-stop danger" title="${esc(t('common.cancel'))}">${DLX_ICONS.stop}</button>`;
+  actions.querySelector('.dlx-pause').addEventListener('click', () => toggleDownloadPause(id));
+  actions.querySelector('.dlx-stop').addEventListener('click', () => cancelDownload(id));
+  updateToastProgress(id);
 }
 
 function closeToast(toast) {
@@ -3289,60 +3338,64 @@ function closeToast(toast) {
   afterAnimation(toast, 'toastSlideOut', () => toast.remove());
 }
 
-function updateToastProgress(id, pct, speed) {
-  const fill = $(`tf-${id}`);
-  const sp = $(`ts-${id}`);
-  const pp = $(`tp-${id}`);
-  if (fill) fill.style.width = pct + '%';
-  if (sp) sp.textContent = formatSpeed(speed);
-  if (pp) pp.textContent = pct + '%';
+function updateToastProgress(id) {
+  const toast = $(`toast-${id}`);
+  const dl = activeDownloads[id];
+  if (!toast || !dl || toast.dataset.state === 'done' || toast.dataset.state === 'failed') return;
+  const received = dl.receivedBytes || 0;
+  const total = dl.totalBytes || 0;
+  const known = total > 0;
+  const pct = known ? Math.min(100, Math.round((received / total) * 100)) : 0;
+  toast.dataset.state = dl.paused ? 'paused' : 'active';
+  toast.classList.toggle('indeterminate', !known);
+  toast.classList.toggle('has-progress', pct > 0);
+  toast.style.setProperty('--p', known ? pct : 0);
+
+  let status;
+  if (dl.paused) status = t('panel.dlPaused');
+  else if (!received) status = t('panel.dlStarting');
+  else {
+    const size = known ? t('panel.dlOf', { a: formatBytes(received), b: formatBytes(total) }) : formatBytes(received);
+    const speed = dl.speed ? formatSpeed(dl.speed) : '';
+    const left = known && dl.speed ? dlxLeft((total - received) / dl.speed) : '';
+    status = [size, speed, left].filter(Boolean).join(' · ');
+  }
+  toast.querySelector('.dlx-status').textContent = status;
+  toast.querySelector('.dlx-pct').textContent = known ? pct + '%' : '';
+
+  const pause = toast.querySelector('.dlx-pause');
+  if (pause) {
+    pause.innerHTML = dl.paused ? DLX_ICONS.play : DLX_ICONS.pause;
+    pause.title = dl.paused ? t('panel.dlResume') : t('panel.dlPause');
+    pause.disabled = !dl.paused && !dl.canPause;
+  }
 }
 
-function finishToast(id, filename, savePath) {
-  const toast = $(`toast-${id}`);
-  if (!toast) {
-    // Create completion toast
-    const container = $('downloads-toast-container');
-    const t = document.createElement('div');
-    t.className = 'dl-toast';
-    t.innerHTML = `
-      <div class="dl-toast-header">
-        <span>✅</span>
-        <span class="dl-toast-title">${esc(filename)} — ${t('panel.done')}</span>
-        <button class="dl-toast-close">✕</button>
-      </div>
-      <div class="dl-toast-meta"><span style="color:var(--green);opacity:1">${t('panel.doneSub')}</span><button class="dl-toast-open" data-path="${esc(savePath)}">${t('panel.openNow')}</button></div>
-    `;
-    t.querySelector('.dl-toast-close').addEventListener('click', () => closeToast(t));
-    t.querySelector('.dl-toast-open')?.addEventListener('click', () => window.electronAPI.openFile(savePath));
-    container.appendChild(t);
-    setTimeout(() => closeToast(t), 8000);
-    return;
-  }
-  toast.innerHTML = `
-    <div class="dl-toast-header">
-      <span>✅</span>
-      <span class="dl-toast-title">${esc(filename)} — ${t('panel.done')}</span>
-      <button class="dl-toast-close">✕</button>
-    </div>
-    <div class="dl-toast-bar"><div class="dl-toast-fill" style="width:100%"></div></div>
-    <div class="dl-toast-meta">
-      <span style="color:var(--green);opacity:1">${t('panel.done')}</span>
-      <button class="dl-toast-open" data-path="${esc(savePath)}">${t('panel.openNow')}</button>
-    </div>
-  `;
-  toast.querySelector('.dl-toast-close').addEventListener('click', () => closeToast(toast));
-  toast.querySelector('.dl-toast-open')?.addEventListener('click', () => window.electronAPI.openFile(savePath));
-  setTimeout(() => closeToast(toast), 8000);
+function finishToast(id, filename, savePath, totalBytes) {
+  const toast = $(`toast-${id}`) || dlxCard(id, filename);
+  toast.dataset.state = 'done';
+  toast.classList.remove('indeterminate');
+  toast.style.setProperty('--p', 100);
+  toast.querySelector('.dlx-status').textContent = totalBytes ? t('panel.dlDoneSize', { size: formatBytes(totalBytes) }) : t('panel.doneSub');
+  toast.querySelector('.dlx-pct').textContent = '';
+  const actions = toast.querySelector('.dlx-acts');
+  actions.innerHTML = `
+    <button class="dlx-open">${DLX_ICONS.open}<span>${esc(t('panel.openNow'))}</span></button>
+    <button class="dlx-btn dlx-folder" title="${esc(t('panel.dlFolder'))}">${DLX_ICONS.folder}</button>`;
+  actions.querySelector('.dlx-open').addEventListener('click', () => { window.electronAPI.openFile(savePath); closeToast(toast); });
+  actions.querySelector('.dlx-folder').addEventListener('click', () => { window.electronAPI.showInFolder(savePath); closeToast(toast); });
+  toast.style.setProperty('--life', '9s');
 }
 
 function failToast(id) {
   const toast = $(`toast-${id}`);
-  if (toast) {
-    toast.innerHTML = `<div class="dl-toast-header"><span>❌</span><span class="dl-toast-title">${t('panel.dlDownloadFail')}</span><button class="dl-toast-close">✕</button></div>`;
-    toast.querySelector('.dl-toast-close').addEventListener('click', () => closeToast(toast));
-    setTimeout(() => closeToast(toast), 4000);
-  }
+  if (!toast || toast.dataset.cancelled) return;
+  toast.dataset.state = 'failed';
+  toast.classList.remove('indeterminate');
+  toast.querySelector('.dlx-status').textContent = t('panel.dlFailSub');
+  toast.querySelector('.dlx-pct').textContent = '';
+  toast.querySelector('.dlx-acts').innerHTML = '';
+  toast.style.setProperty('--life', '6s');
 }
 
 // ===== WAVEPASS (Password Manager) =====

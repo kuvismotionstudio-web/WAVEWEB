@@ -553,3 +553,232 @@
 .dl-toast .lt-ask { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
 .dl-toast .lt-ask button { margin-left: 0; }
 .dl-toast .lt-ask .lt-yes { background: rgba(var(--accent-rgb), 0.3); border-color: transparent; font-weight: 600; }
+
+/* ===== DOWNLOAD TOASTS =====
+   Glass card: file badge inside a progress ring, name, live meta, glowing
+   bar with a bright head. Finished: check + burst + Open / Show in folder. */
+.dl-toast.dlx {
+  --p: 0;
+  --life: 0s;
+  --dlx-ok: var(--green, #00d4a0);
+  --dlx-ok-rgb: 0, 212, 160;
+  --dlx-bad-rgb: 244, 63, 94;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "ring name actions" "ring meta meta" "ring bar bar";
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 0;
+  width: 372px;
+  min-width: 0;
+  max-width: 372px;
+  margin-left: auto;
+  padding: 14px 14px 15px;
+  border-radius: 18px;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(130% 150% at 0% 0%, rgba(var(--accent-rgb), 0.16), transparent 55%),
+    var(--glass-bg);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 18px 50px rgba(0, 0, 0, calc(0.6 * var(--shadow-k))),
+    0 0 34px rgba(var(--accent-rgb), 0.18);
+  transition: border-color 0.4s, box-shadow 0.4s;
+  animation: dlxIn 0.62s cubic-bezier(0.2, 1.25, 0.35, 1) both;
+}
+.dl-toast.dlx.closing { animation: toastSlideOut 0.3s cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes dlxIn {
+  from { opacity: 0; transform: translateX(46px) scale(0.94); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+/* one sheen sweep as the card arrives */
+.dl-toast.dlx::before {
+  content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.11) 50%, transparent 62%);
+  transform: translateX(-110%);
+  animation: dlxSheen 1.2s 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes dlxSheen { to { transform: translateX(110%); } }
+
+/* ---- ring + file badge ---- */
+.dlx-ring { grid-area: ring; position: relative; width: 48px; height: 48px; display: grid; place-items: center; }
+.dlx-ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: rotate(-90deg); }
+.dlx-ring-bg { fill: none; stroke: rgba(var(--ink-rgb), 0.08); stroke-width: 3.5; }
+.dlx-ring-fg {
+  fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round;
+  stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--p));
+  filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), 0.85));
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), stroke 0.35s;
+}
+.dlx-ext {
+  position: relative; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; line-height: 1; color: #fff;
+  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--ft) 72%, #fff), var(--ft) 58%, color-mix(in srgb, var(--ft) 62%, #000));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ft) 50%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.4s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.3s, filter 0.3s;
+}
+.dlx-ext svg { width: 16px; height: 16px; }
+.dlx[data-state="active"] .dlx-ext { animation: dlxBreath 2.4s ease-in-out infinite; }
+@keyframes dlxBreath {
+  50% { box-shadow: 0 0 24px color-mix(in srgb, var(--ft) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+}
+.dlx.indeterminate .dlx-ring-fg { stroke-dasharray: 26 74; stroke-dashoffset: 0; }
+.dlx.indeterminate .dlx-ring-svg { animation: dlxSpin 1.1s linear infinite; }
+@keyframes dlxSpin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+
+.dlx-check, .dlx-cross {
+  position: absolute; width: 26px; height: 26px; opacity: 0;
+  fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+}
+.dlx-check path, .dlx-cross path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.dlx-check { stroke: var(--dlx-ok); filter: drop-shadow(0 0 6px rgba(var(--dlx-ok-rgb), 0.75)); }
+.dlx-cross { stroke: rgb(var(--dlx-bad-rgb)); filter: drop-shadow(0 0 6px rgba(var(--dlx-bad-rgb), 0.7)); }
+@keyframes dlxDraw { to { stroke-dashoffset: 0; } }
+
+.dlx-burst { position: absolute; inset: 0; pointer-events: none; }
+.dlx-burst i {
+  position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px;
+  border-radius: 50%; background: var(--dlx-ok); opacity: 0;
+  box-shadow: 0 0 8px rgba(var(--dlx-ok-rgb), 0.9);
+}
+.dlx-burst i:nth-child(even) { background: var(--accent); box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.9); width: 4px; height: 4px; margin: -2px; }
+@keyframes dlxBurst {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(-14px) scale(1); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-38px) scale(0.3); }
+}
+
+/* ---- text + bar ---- */
+.dlx-body { display: contents; }
+.dlx-name {
+  grid-area: name; min-width: 0; font-size: 13px; font-weight: 650; color: var(--text-1);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dlx-meta {
+  grid-area: meta; min-width: 0;
+  display: flex; justify-content: space-between; gap: 10px; margin-top: 5px;
+  font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.dlx-status { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 0.3s; }
+.dlx-pct { flex: none; font-weight: 700; color: var(--text-1); }
+.dlx-bar { grid-area: bar; position: relative; height: 4px; margin-top: 9px; border-radius: 4px; background: rgba(var(--ink-rgb), 0.07); }
+.dlx-fill {
+  position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 1%); border-radius: inherit;
+  background:
+    linear-gradient(90deg, transparent 0 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65% 100%) 0 0 / 220% 100% no-repeat,
+    linear-gradient(90deg, var(--accent2), var(--accent));
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.7);
+  transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.3s;
+  animation: dlxShimmer 1.8s linear infinite;
+}
+@keyframes dlxShimmer { from { background-position: 120% 0, 0 0; } to { background-position: -120% 0, 0 0; } }
+/* bright head on the leading edge */
+.dlx-fill::after {
+  content: ''; position: absolute; right: -3px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
+  border-radius: 50%; background: #fff;
+  box-shadow: 0 0 6px #fff, 0 0 14px rgba(var(--accent-rgb), 1), 0 0 24px rgba(var(--accent-rgb), 0.8);
+  opacity: 1;
+  transition: opacity 0.3s;
+}
+.dlx:not(.has-progress) .dlx-fill::after { opacity: 0; }
+.dlx.indeterminate .dlx-bar { overflow: hidden; }
+.dlx.indeterminate .dlx-fill { width: 36%; animation: dlxSweep 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite, dlxShimmer 1.8s linear infinite; }
+.dlx.indeterminate .dlx-fill::after { display: none; }
+@keyframes dlxSweep { from { left: -36%; } to { left: 100%; } }
+
+/* ---- buttons ---- */
+.dlx-actions { grid-area: actions; display: flex; align-items: center; gap: 6px; margin: -4px -2px -4px 0; }
+.dlx-acts { display: flex; align-items: center; gap: 6px; }
+.dlx-acts:empty { display: none; }
+.dlx-btn {
+  width: 30px; height: 30px; padding: 0; border-radius: 10px; cursor: pointer;
+  display: grid; place-items: center; color: var(--text-2);
+  background: rgba(var(--ink-rgb), 0.05); border: 1px solid rgba(var(--ink-rgb), 0.08);
+  transition: color 0.15s, background 0.15s, border-color 0.15s, box-shadow 0.2s, transform 0.2s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.dlx-btn svg { width: 14px; height: 14px; }
+.dlx-btn:hover {
+  color: var(--text-1); background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.38);
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.28); transform: translateY(-1px);
+}
+.dlx-btn.danger:hover {
+  color: rgb(var(--dlx-bad-rgb)); background: rgba(var(--dlx-bad-rgb), 0.14); border-color: rgba(var(--dlx-bad-rgb), 0.42);
+  box-shadow: 0 0 14px rgba(var(--dlx-bad-rgb), 0.28);
+}
+.dlx-btn:active, .dlx-open:active { transform: scale(0.93); }
+.dlx-btn:disabled { opacity: 0.35; pointer-events: none; }
+.dlx-open {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 13px 0 11px;
+  border: 0; border-radius: 999px; cursor: pointer; color: #fff; font-size: 12px; font-weight: 650;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 68%, #fff), var(--accent));
+  box-shadow: 0 6px 18px -6px rgba(var(--accent-rgb), 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: filter 0.15s, transform 0.2s cubic-bezier(0.2, 1.4, 0.4, 1), box-shadow 0.2s;
+  animation: dlxPop 0.5s 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.dlx-open svg { width: 13px; height: 13px; }
+.dlx-open:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 10px 24px -6px rgba(var(--accent-rgb), 1), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.dlx-folder { animation: dlxPop 0.5s 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes dlxPop { from { opacity: 0; transform: scale(0.6); } }
+
+.dlx-btn.dlx-hide { width: 26px; height: 26px; border-radius: 50%; color: var(--text-3); background: transparent; border-color: transparent; }
+.dlx-btn.dlx-hide svg { width: 11px; height: 11px; }
+.dlx-btn.dlx-hide:hover { color: var(--text-1); background: rgba(var(--ink-rgb), 0.09); border-color: transparent; box-shadow: none; }
+
+/* countdown of a finished card; hovering holds it open */
+.dlx-timer {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none;
+  transform: scaleX(0); transform-origin: left;
+  background: linear-gradient(90deg, var(--dlx-ok), rgba(var(--dlx-ok-rgb), 0.2));
+}
+.dlx[data-state="done"] .dlx-timer, .dlx[data-state="failed"] .dlx-timer { animation: dlxLife var(--life) linear forwards; }
+.dlx[data-state="failed"] .dlx-timer { background: linear-gradient(90deg, rgb(var(--dlx-bad-rgb)), rgba(var(--dlx-bad-rgb), 0.2)); }
+.dlx:hover .dlx-timer { animation-play-state: paused; }
+@keyframes dlxLife { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* ---- paused ---- */
+.dlx[data-state="paused"] .dlx-ring-fg { stroke: var(--text-3); filter: none; }
+.dlx[data-state="paused"] .dlx-ext { filter: saturate(0.35) brightness(0.85); }
+.dlx[data-state="paused"] .dlx-fill { background: rgba(var(--ink-rgb), 0.28); box-shadow: none; animation: none; }
+.dlx[data-state="paused"] .dlx-fill::after { background: var(--text-2); box-shadow: none; }
+.dlx[data-state="paused"] .dlx-status { color: #f5b74a; }
+
+/* ---- done ---- */
+.dl-toast.dlx[data-state="done"] {
+  border-color: rgba(var(--dlx-ok-rgb), 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 18px 50px rgba(0, 0, 0, calc(0.6 * var(--shadow-k))),
+    0 0 34px rgba(var(--dlx-ok-rgb), 0.2);
+}
+.dl-toast.dlx[data-state="done"]::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(240px circle at 38px 50%, rgba(var(--dlx-ok-rgb), 0.3), transparent 65%);
+  animation: dlxFlash 1.4s ease-out forwards;
+}
+@keyframes dlxFlash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0.35; } }
+.dlx[data-state="done"] .dlx-ring-fg { stroke: var(--dlx-ok); filter: drop-shadow(0 0 5px rgba(var(--dlx-ok-rgb), 0.9)); }
+.dlx[data-state="done"] .dlx-ext { transform: scale(0); opacity: 0; }
+.dlx[data-state="done"] .dlx-check { opacity: 1; }
+.dlx[data-state="done"] .dlx-check path { animation: dlxDraw 0.45s 0.25s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.dlx[data-state="done"] .dlx-burst i { animation: dlxBurst 0.75s 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+.dlx[data-state="done"] .dlx-status { color: var(--dlx-ok); }
+.dlx[data-state="done"] .dlx-bar { display: none; }
+
+/* ---- failed ---- */
+.dl-toast.dlx[data-state="failed"] { border-color: rgba(var(--dlx-bad-rgb), 0.45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 50px rgba(0, 0, 0, calc(0.6 * var(--shadow-k))), 0 0 34px rgba(var(--dlx-bad-rgb), 0.2); }
+.dlx[data-state="failed"] .dlx-ring-fg { stroke: rgb(var(--dlx-bad-rgb)); stroke-dashoffset: 0; filter: drop-shadow(0 0 5px rgba(var(--dlx-bad-rgb), 0.8)); }
+.dlx[data-state="failed"] .dlx-ext { transform: scale(0); opacity: 0; }
+.dlx[data-state="failed"] .dlx-cross { opacity: 1; }
+.dlx[data-state="failed"] .dlx-cross path { animation: dlxDraw 0.4s 0.2s ease-out forwards; }
+.dlx[data-state="failed"] .dlx-ring, .dlx[data-state="failed"] .dlx-name, .dlx[data-state="failed"] .dlx-meta { animation: dlxShake 0.5s 0.1s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.dlx[data-state="failed"] .dlx-status { color: rgb(var(--dlx-bad-rgb)); }
+.dlx[data-state="failed"] .dlx-bar { display: none; }
+@keyframes dlxShake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-toast.dlx, .dl-toast.dlx::before, .dl-toast.dlx::after,
+  .dlx *:not(.dlx-timer) { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
