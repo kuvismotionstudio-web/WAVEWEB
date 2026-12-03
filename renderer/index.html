@@ -909,6 +909,28 @@
           </div>
           <div class="settings-row">
             <div class="settings-label">
+              <span data-i18n="settingsLbl.webrtc" data-i18n-mode="text">Ochrona adresu IP (WebRTC)</span>
+              <small data-i18n="settingsLbl.webrtcSub" data-i18n-mode="text">Strony nie odczytają adresu IP komputera, także za VPN. Rozmowy wideo działają dalej</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-webrtc-protect" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="settingsLbl.secureDns" data-i18n-mode="text">Szyfrowany DNS</span>
+              <small data-i18n="settingsLbl.secureDnsSub" data-i18n-mode="text">Dostawca internetu nie widzi, jakie strony odwiedzasz. Gdy nie zadziała, używany jest zwykły DNS</small>
+            </div>
+            <select id="setting-secure-dns" class="settings-select">
+              <option value="cloudflare">Cloudflare</option>
+              <option value="google">Google</option>
+              <option value="quad9">Quad9</option>
+              <option value="off" data-i18n="settingsLbl.secureDnsOff" data-i18n-mode="text">Wyłączony</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
               <span data-i18n="settingsLbl.clearOnExit" data-i18n-mode="text">Wyczyść dane przy wyjściu</span>
               <small data-i18n="settingsLbl.clearOnExitSub" data-i18n-mode="text">Automatycznie czyść historię przy zamknięciu przeglądarki</small>
             </div>
@@ -1553,6 +1575,7 @@
   <script src="qr.js"></script>
   <script src="polish.js"></script>
   <script src="look.js"></script>
+  <script src="security.js"></script>
   <script src="intro.js"></script>
   <script src="browser.js"></script>
   <script src="features.js"></script>

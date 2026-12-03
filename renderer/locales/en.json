@@ -306,7 +306,9 @@
     "readLater": "Read later",
     "sendToPhone": "Send to phone",
     "bbDropHint": "Drag URLs here to add them to bookmarks",
-    "emptyBookmarks": "No bookmarks yet.<br>Click the star on the address bar to save sites."
+    "emptyBookmarks": "No bookmarks yet.<br>Click the star on the address bar to save sites.",
+    "dlDanger": "This file runs a program — only open it from sites you trust",
+    "dlDangerShort": "program — be careful"
   },
   "safety": {
     "title": "Page blocked by WAVEWEB",
@@ -319,7 +321,9 @@
     "malwareTitle": "Malicious / dangerous site detected",
     "malwareReason": "This site is known to distribute malicious software or other security threats.",
     "drugsTitle": "Illegal substances site detected",
-    "drugsReason": "This site appears to be related to the sale or distribution of illegal substances."
+    "drugsReason": "This site appears to be related to the sale or distribution of illegal substances.",
+    "lookalikeTitle": "This address imitates another site",
+    "lookalikeReason": "The address looks almost like {brand}, but it is a different site. This is how pages that steal passwords and card details look. If you meant to visit {brand}, type the address yourself."
   },
   "splash": {
     "init": "Initializing engine…",
@@ -534,7 +538,12 @@
     "httpsOnly": "HTTPS-only mode",
     "httpsOnlySub": "Open sites over an encrypted connection and warn when there is none",
     "fpProtect": "Fingerprinting protection",
-    "fpProtectSub": "Makes it harder to recognise this computer by its GPU, canvas and audio — without cookies"
+    "fpProtectSub": "Makes it harder to recognise this computer by its GPU, canvas and audio — without cookies",
+    "webrtc": "IP address protection (WebRTC)",
+    "webrtcSub": "Sites cannot read this computer's IP address, even behind a VPN. Video calls keep working",
+    "secureDns": "Secure DNS",
+    "secureDnsSub": "Your internet provider cannot see which sites you visit. Falls back to normal DNS if it fails",
+    "secureDnsOff": "Off"
   },
   "ai": {
     "local": "Local AI",

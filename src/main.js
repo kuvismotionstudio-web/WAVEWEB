@@ -259,6 +259,47 @@ function applyPrivacySettings(s) {
   httpsOnlyEnabled = s.httpsOnly !== false;
   fpProtectEnabled = s.fpProtect !== false;
   fpExceptions = Array.isArray(s.fpExceptions) ? s.fpExceptions.filter(h => typeof h === 'string') : [];
+  applyWebRtcPolicy(s.webrtcProtect !== false);
+  applySecureDns(typeof s.secureDns === 'string' ? s.secureDns : 'cloudflare');
+}
+
+// ===== WEBRTC IP PROTECTION =====
+// Video calls keep working, but a page can no longer read this computer's
+// local network addresses, or its real IP past a VPN: WebRTC only uses the
+// interface the system routes public traffic through.
+let webrtcProtectEnabled = true;
+const WEBRTC_SAFE = 'default_public_interface_only';
+function applyWebRtcPolicy(on) {
+  webrtcProtectEnabled = on;
+  for (const wc of webContents.getAllWebContents()) {
+    try { wc.setWebRTCIPHandlingPolicy(on ? WEBRTC_SAFE : 'default'); } catch (_) {}
+  }
+}
+app.on('web-contents-created', (event, wc) => {
+  try { if (webrtcProtectEnabled) wc.setWebRTCIPHandlingPolicy(WEBRTC_SAFE); } catch (_) {}
+});
+
+// ===== SECURE DNS (DNS over HTTPS) =====
+// "automatic" mode: lookups go encrypted to the chosen provider, and fall back
+// to the system's normal DNS whenever that fails (captive Wi-Fi, firewalls),
+// so turning it on can never cut the browser off the internet.
+const SECURE_DNS_SERVERS = {
+  cloudflare: 'https://cloudflare-dns.com/dns-query',
+  google: 'https://dns.google/dns-query',
+  quad9: 'https://dns.quad9.net/dns-query',
+};
+let secureDnsApplied = null;
+function applySecureDns(provider) {
+  if (!app.isReady() || provider === secureDnsApplied) return;
+  try {
+    const server = SECURE_DNS_SERVERS[provider];
+    if (server) {
+      app.configureHostResolver({ enableBuiltInResolver: true, secureDnsMode: 'automatic', secureDnsServers: [server] });
+    } else {
+      app.configureHostResolver({ secureDnsMode: 'off', secureDnsServers: [] });
+    }
+    secureDnsApplied = provider;
+  } catch (e) { console.warn('[secure-dns]', e.message); }
 }
 
 // Hosts that normally have no certificate: the machine itself, the home
@@ -317,6 +358,30 @@ ipcMain.on('fp-config', (e, host) => {
   const exempt = fpExceptions.some(d => h === d || h.endsWith('.' + d));
   e.returnValue = { enabled: fpProtectEnabled && !exempt, key: fpSessionKey };
 });
+
+// ===== DOWNLOAD SAFETY =====
+// Files that run code when opened. They download normally; opening one from
+// WAVEWEB asks first. Every finished download also gets the Windows "from the
+// internet" mark, so SmartScreen / Defender / Office Protected View check it
+// on open, exactly as with files from Chrome or Edge.
+const DANGEROUS_EXT = new Set([
+  'exe', 'msi', 'msix', 'msixbundle', 'appx', 'appxbundle', 'bat', 'cmd', 'com', 'scr', 'pif',
+  'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'ps1', 'psm1', 'hta', 'cpl', 'msc', 'jar', 'reg',
+  'lnk', 'scf', 'inf', 'application', 'gadget', 'msp', 'dll',
+]);
+function isDangerousFile(name) {
+  const ext = path.extname(String(name || '')).slice(1).toLowerCase();
+  return DANGEROUS_EXT.has(ext);
+}
+function markFromInternet(savePath, url, incognito) {
+  if (process.platform !== 'win32') return;
+  const lines = ['[ZoneTransfer]', 'ZoneId=3'];
+  // A private window leaves no trace of where the file came from
+  if (!incognito && /^https?:/i.test(url || '')) lines.push('HostUrl=' + url);
+  else lines.push('HostUrl=about:internet');
+  // NTFS alternate data stream; silently skipped on FAT/exFAT drives
+  try { fs.writeFileSync(savePath + ':Zone.Identifier', lines.join('\r\n') + '\r\n'); } catch (_) {}
+}
 
 // ===== AUTH / OAUTH ALLOW =====
 // Endpoints required for "Continue with Google/Facebook/Discord/..." buttons.
@@ -700,11 +765,13 @@ function configureBrowsingSession(profile) {
     item.once('done', (event, state) => {
       delete activeDownloads[downloadId];
       if (state === 'completed') {
+        markFromInternet(savePath, item.getURL(), incognito);
         mainWindow.webContents.send('download-completed', {
           id: downloadId,
           filename: item.getFilename(),
           savePath,
           totalBytes: item.getTotalBytes(),
+          dangerous: isDangerousFile(item.getFilename()),
         });
         if (incognito) return;
         // Save to download history
@@ -894,7 +961,25 @@ ipcMain.on('downloads-delete-one', (e, id) => {
 });
 
 // Open file in system
-ipcMain.on('open-file', (e, filePath) => {
+ipcMain.on('open-file', async (e, filePath) => {
+  if (typeof filePath !== 'string' || !filePath) return;
+  if (isDangerousFile(filePath)) {
+    const pl = (loadJSON(settingsFile, {}).lang || 'pl') === 'pl';
+    const name = path.basename(filePath);
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: 'WAVEWEB',
+      message: pl ? `Otworzyć plik „${name}”?` : `Open “${name}”?`,
+      detail: pl
+        ? 'Ten plik może uruchomić program na komputerze. Otwieraj go tylko, jeśli pochodzi ze strony, której ufasz.'
+        : 'This file can run a program on your computer. Only open it if it comes from a site you trust.',
+      buttons: pl ? ['Otwórz', 'Anuluj'] : ['Open', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (response !== 0) return;
+  }
   shell.openPath(filePath);
 });
 ipcMain.on('show-in-folder', (e, filePath) => {

@@ -782,3 +782,7 @@
   .dl-toast.dlx, .dl-toast.dlx::before, .dl-toast.dlx::after,
   .dlx *:not(.dlx-timer) { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* Program / script downloads (security.js) */
+.dlx.dlx-danger[data-state="done"] .dlx-status { color: #f5b74a; }
+.dl-danger { color: #f5b74a; font-weight: 600; }

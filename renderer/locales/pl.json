@@ -310,7 +310,9 @@
     "readLater": "Przeczytaj później",
     "sendToPhone": "Wyślij na telefon",
     "bbDropHint": "Przeciągnij adresy URL tutaj, aby dodać do zakładek",
-    "emptyBookmarks": "Brak zakładek.<br>Kliknij gwiazdkę na pasku adresu, aby zapisywać strony."
+    "emptyBookmarks": "Brak zakładek.<br>Kliknij gwiazdkę na pasku adresu, aby zapisywać strony.",
+    "dlDanger": "Plik uruchamia program — otwieraj tylko z zaufanych stron",
+    "dlDangerShort": "program — uważaj"
   },
   "safety": {
     "title": "Strona zablokowana przez WAVEWEB",
@@ -323,7 +325,9 @@
     "malwareTitle": "Wykryto złośliwą / niebezpieczną witrynę",
     "malwareReason": "Ta strona jest znana z rozpowszechniania złośliwego oprogramowania lub innych zagrożeń bezpieczeństwa.",
     "drugsTitle": "Wykryto witrynę z nielegalnymi substancjami",
-    "drugsReason": "Ta strona wydaje się być związana ze sprzedażą lub dystrybucją nielegalnych substancji."
+    "drugsReason": "Ta strona wydaje się być związana ze sprzedażą lub dystrybucją nielegalnych substancji.",
+    "lookalikeTitle": "Ten adres udaje inną stronę",
+    "lookalikeReason": "Adres wygląda prawie jak {brand}, ale to inna witryna. Tak wyglądają strony wyłudzające hasła i dane kart. Jeśli chcesz wejść na {brand}, wpisz adres samodzielnie."
   },
   "splash": {
     "init": "Inicjalizacja silnika…",
@@ -539,7 +543,12 @@
     "httpsOnly": "Tryb „tylko HTTPS”",
     "httpsOnlySub": "Otwieraj strony przez szyfrowane połączenie i ostrzegaj, gdy go nie ma",
     "fpProtect": "Ochrona przed fingerprintingiem",
-    "fpProtectSub": "Utrudnia rozpoznanie komputera po karcie graficznej, canvas i audio — bez ciasteczek"
+    "fpProtectSub": "Utrudnia rozpoznanie komputera po karcie graficznej, canvas i audio — bez ciasteczek",
+    "webrtc": "Ochrona adresu IP (WebRTC)",
+    "webrtcSub": "Strony nie odczytają adresu IP komputera, także za VPN. Rozmowy wideo działają dalej",
+    "secureDns": "Szyfrowany DNS",
+    "secureDnsSub": "Dostawca internetu nie widzi, jakie strony odwiedzasz. Gdy nie zadziała, używany jest zwykły DNS",
+    "secureDnsOff": "Wyłączony"
   },
   "ai": {
     "local": "Lokalne AI",

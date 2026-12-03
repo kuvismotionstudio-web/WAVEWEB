@@ -157,6 +157,11 @@ function checkSafetyScreen(url) {
         }
       }
     }
+    // An address that imitates a well-known site (g00gle.com, allegro-pl.shop…)
+    if (!_safetyWhitelisted.has(hostname) && typeof wwLookalike === 'function') {
+      const fake = wwLookalike(hostname);
+      if (fake) return { category: 'lookalike', icon: '🎭', url, brand: fake.real };
+    }
   } catch (_) {}
   return null;
 }
@@ -166,7 +171,7 @@ function showSafetyScreen(info) {
   if (!el) return;
   $('safety-icon').innerHTML = wwSvg('alert');
   $('safety-title').textContent = t(`safety.${info.category}Title`);
-  $('safety-reason').textContent = t(`safety.${info.category}Reason`);
+  $('safety-reason').textContent = t(`safety.${info.category}Reason`, { brand: info.brand || '' });
   $('safety-url').textContent = info.url;
   el.classList.remove('hidden');
   el._safetyUrl = info.url;
@@ -572,7 +577,7 @@ function t(key, args) {
   if (typeof node !== 'string') return key;
   if (args) {
     for (const [k, v] of Object.entries(args)) {
-      node = node.replace(`{${k}}`, String(v));
+      node = node.split(`{${k}}`).join(String(v));
     }
   }
   return node;
@@ -649,6 +654,8 @@ async function initSettings() {
   $('setting-safety-screen').checked = settings.safetyScreen !== false;
   $('setting-https-only').checked = settings.httpsOnly !== false;
   $('setting-fp-protect').checked = settings.fpProtect !== false;
+  $('setting-webrtc-protect').checked = settings.webrtcProtect !== false;
+  $('setting-secure-dns').value = ['cloudflare', 'google', 'quad9', 'off'].includes(settings.secureDns) ? settings.secureDns : 'cloudflare';
 
   // Appearance
   const theme = THEMES.includes(settings.theme) ? settings.theme : 'default';
@@ -698,6 +705,8 @@ function saveSettings() {
   settings.safetyScreen = $('setting-safety-screen').checked;
   settings.httpsOnly = $('setting-https-only').checked;
   settings.fpProtect = $('setting-fp-protect').checked;
+  settings.webrtcProtect = $('setting-webrtc-protect').checked;
+  settings.secureDns = $('setting-secure-dns').value;
   settings.theme = $('setting-theme').value;
   settings.compact = $('setting-compact').checked;
   settings.bgEffect = $('setting-bg-effect').value;
@@ -1813,6 +1822,7 @@ function detectPhishing(url) {
 
     // Check for homograph attacks (cyrillic in domain)
     if (/[а-яА-ЯёЁ]/.test(host)) return true;
+    if (typeof wwLookalike === 'function' && wwLookalike(host)) return true;
 
     // Check for brand name + phishing keywords in path
     const pathLower = pathname.toLowerCase();
@@ -3216,7 +3226,7 @@ async function loadDownloadsHistory() {
       </div>
       <div class="dl-info">
         <div class="dl-name" title="${esc(dl.filename)}">${esc(dl.filename)}${isActive ? ' <span class="dl-badge-active">●</span>' : ''}</div>
-        <div class="dl-meta">${formatBytes(dl.size)} · ${timeAgo(dl.date)}</div>
+        <div class="dl-meta">${formatBytes(dl.size)} · ${timeAgo(dl.date)}${typeof wwIsDangerousFile === 'function' && wwIsDangerousFile(dl.filename) ? ` · <span class="dl-danger">${esc(t('panel.dlDangerShort'))}</span>` : ''}</div>
       </div>
       <div class="dl-actions">
         <button class="dl-act-btn" data-action="open" data-path="${esc(dl.savePath)}" title="${t('panel.dlOpen')}"><svg viewBox="0 0 24 24" width="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></button>
@@ -3382,6 +3392,10 @@ function finishToast(id, filename, savePath, totalBytes) {
   toast.style.setProperty('--p', 100);
   toast.querySelector('.dlx-status').textContent = totalBytes ? t('panel.dlDoneSize', { size: formatBytes(totalBytes) }) : t('panel.doneSub');
   toast.querySelector('.dlx-pct').textContent = '';
+  // A program or script: say so before anyone opens it (opening asks again)
+  const dangerous = typeof wwIsDangerousFile === 'function' && wwIsDangerousFile(filename);
+  toast.classList.toggle('dlx-danger', dangerous);
+  if (dangerous) toast.querySelector('.dlx-status').textContent = t('panel.dlDanger');
   const actions = toast.querySelector('.dlx-acts');
   actions.innerHTML = `
     <button class="dlx-open">${DLX_ICONS.open}<span>${esc(t('panel.openNow'))}</span></button>
