@@ -123,6 +123,10 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
   let stats = loadJSON(statsFile, {});
   if (!stats || typeof stats !== 'object' || Array.isArray(stats)) stats = {};
   let statsDirty = false;
+  // All-time counter, kept apart from the per-day stats (those keep 30 days)
+  const totalFile = path.join(userDataPath, 'privacy-total.json');
+  let allTime = loadJSON(totalFile, null);
+  if (!allTime || typeof allTime.total !== 'number') allTime = { total: 0, since: new Date().toISOString() };
   const dayKey = (date = new Date()) => {
     const pad = n => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -134,6 +138,7 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
     const key = dayKey();
     const day = stats[key] || (stats[key] = { total: 0, trackers: {}, sites: {} });
     day.total++;
+    allTime.total++;
     day.trackers[tracker] = (day.trackers[tracker] || 0) + 1;
     if (pageHost) {
       const site = day.sites[pageHost] || (day.sites[pageHost] = { total: 0, trackers: {} });
@@ -149,6 +154,7 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
     const keys = Object.keys(stats).sort();
     while (keys.length > KEEP_DAYS) delete stats[keys.shift()];
     try { fs.writeFileSync(statsFile, JSON.stringify(stats)); } catch (_) {}
+    try { fs.writeFileSync(totalFile, JSON.stringify(allTime)); } catch (_) {}
   }
   setInterval(flushStats, 15000).unref();
 
@@ -177,7 +183,7 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
       }
       return { date: key, total: day ? day.total : 0 };
     });
-    return { days: perDay, total, trackerCount: Object.keys(trackers).length, trackers: topOf(trackers, 200), sites: topOf(sites, 6) };
+    return { days: perDay, total, allTime: allTime.total, since: allTime.since, trackerCount: Object.keys(trackers).length, trackers: topOf(trackers, 200), sites: topOf(sites, 6) };
   });
 
   ipcMain.handle('privacy-site', (_e, url) => {
@@ -193,7 +199,13 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
     return { host, total, trackers: topOf(trackers, 5) };
   });
 
-  ipcMain.handle('privacy-reset', () => { stats = {}; statsDirty = true; flushStats(); return true; });
+  ipcMain.handle('privacy-reset', () => {
+    stats = {};
+    allTime = { total: 0, since: new Date().toISOString() };
+    statsDirty = true;
+    flushStats();
+    return true;
+  });
 
   /* ===================== IMPORT FROM OTHER BROWSERS ===================== */
   const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');

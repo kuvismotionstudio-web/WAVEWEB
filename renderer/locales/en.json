@@ -389,7 +389,37 @@
     "editTitleNew": "Add entry",
     "editDataSavedLogin": "Saved login details",
     "editDataPrompt": "Save login details for a website",
-    "password": "Password"
+    "password": "Password",
+    "reportBtn": "🛡 Report",
+    "reportChecking": "Checking passwords…",
+    "reportEmpty": "No saved passwords to check",
+    "reportOk": "All passwords look good",
+    "reportIssues": [
+      "{n} password to change",
+      "{n} passwords to change"
+    ],
+    "reportPrivacy": "Passwords never leave your computer: only 5 characters of their hash are sent to the leak database.",
+    "reportLeaked": "Leaked",
+    "reportWeak": "Weak",
+    "reportReused": "Reused",
+    "reportOffline": "Couldn't reach the leak database. Weak and reused passwords were checked, leaks weren't.",
+    "reportChange": "Change",
+    "reportOpenSite": "Open the site to change the password",
+    "reportChangeHint": "Change the password on the site. WavePass will offer to save the new one.",
+    "whyLeaked": "Found in data leaks ({n}×)",
+    "why_weak": "Easy to guess",
+    "why_reused": "Used on several sites",
+    "tag_leaked": "Leaked",
+    "tag_weak": "Weak",
+    "tag_reused": "Reused",
+    "totpField": "2FA key (optional)",
+    "totpPlaceholder": "e.g. JBSW Y3DP EHPK 3PXP or otpauth://…",
+    "totpHint": "The key from the site's two-step verification settings (\"enter code manually\"). WavePass will show codes like an authenticator app.",
+    "totpBad": "That doesn't look like a 2FA key. Paste the key (letters A–Z and digits 2–7) or an otpauth://totp/… link.",
+    "totpCopy": "Copy 2FA code",
+    "totpLabel": "2FA code",
+    "totpInvalid": "Invalid 2FA key",
+    "totpFilled": "2FA code filled in"
   },
   "adblock": {
     "title": "Ad blocker",
@@ -856,7 +886,11 @@
     "domains": [
       "{n} domain",
       "{n} domains"
-    ]
+    ],
+    "allTime": "Blocked in total",
+    "savedData": "Less data downloaded",
+    "savedTime": "Faster loading",
+    "savingsNote": "Since {date}. Data and time are an estimate: about 15 KB and 30 ms per blocked ad or tracker."
   },
   "import": {
     "title": "Import from another browser",

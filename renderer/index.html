@@ -527,7 +527,9 @@
         <div style="padding: 4px 12px; display: flex; gap: 6px;">
           <button id="btn-gen-password" class="settings-btn" style="font-size:11px;flex:1" data-i18n="wp.generator" data-i18n-mode="text">🎲 Generator haseł</button>
           <button id="wp-add-btn" class="settings-btn" style="font-size:11px;flex:1" data-i18n="wp.add" data-i18n-mode="text">➕ Dodaj</button>
+          <button id="wp-report-btn" class="settings-btn" style="font-size:11px;flex:1" data-i18n="wp.reportBtn" data-i18n-mode="text">🛡 Raport</button>
         </div>
+        <div id="wp-report" class="wp-report hidden"></div>
         <div id="wp-gen-result" class="wp-gen hidden">
           <div class="wp-gen-top">
             <code id="wp-gen-pwd"></code>
@@ -613,6 +615,12 @@
             <span class="ab-stat-label" data-i18n="privacy.companies" data-i18n-mode="text">Firmy</span>
           </div>
         </div>
+        <div class="pr-savings">
+          <div class="pr-saving"><b id="pr-alltime">0</b><span data-i18n="privacy.allTime" data-i18n-mode="text">Zablokowane łącznie</span></div>
+          <div class="pr-saving"><b id="pr-saved-data">0 MB</b><span data-i18n="privacy.savedData" data-i18n-mode="text">Mniej pobranych danych</span></div>
+          <div class="pr-saving"><b id="pr-saved-time">0 s</b><span data-i18n="privacy.savedTime" data-i18n-mode="text">Szybsze ładowanie</span></div>
+        </div>
+        <div class="pr-savings-note" id="pr-savings-note"></div>
         <div class="adblock-section">
           <div class="adblock-section-title" data-i18n="privacy.week" data-i18n-mode="text">Ostatnie 7 dni</div>
           <div id="pr-chart"></div>

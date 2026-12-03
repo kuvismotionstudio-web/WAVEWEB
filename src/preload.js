@@ -118,6 +118,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   passwordsDelete: (id) => ipcRenderer.invoke('passwords-delete', id),
   passwordsHasEntry: (url, username) => ipcRenderer.invoke('passwords-has-entry', url, username),
   passwordsImport: (entries) => ipcRenderer.invoke('passwords-import', entries),
+  passwordsAudit: () => ipcRenderer.invoke('passwords-audit'),
 
   // Site permissions
   sitePermissionsGet: (url) => ipcRenderer.invoke('site-permissions-get', url),

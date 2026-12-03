@@ -423,6 +423,19 @@ async function renderPrivacyPanel() {
   $('pr-trackers').textContent = report.trackerCount;
   $('pr-companies').textContent = companyList.length;
 
+  // Rough savings: an average blocked ad/tracker request is about 15 KB and
+  // 30 ms of loading. Shown as an estimate, never as a measurement.
+  const all = report.allTime || 0;
+  const loc = (settings.lang || 'pl') === 'en' ? 'en-US' : 'pl-PL';
+  const nf = (n, d = 0) => n.toLocaleString(loc, { maximumFractionDigits: d });
+  const kb = all * 15;
+  $('pr-alltime').textContent = nf(all);
+  $('pr-saved-data').textContent = kb >= 1048576 ? nf(kb / 1048576, 1) + ' GB' : kb >= 1024 ? nf(kb / 1024, kb >= 102400 ? 0 : 1) + ' MB' : nf(kb) + ' KB';
+  const secs = all * 0.03;
+  $('pr-saved-time').textContent = secs >= 3600 ? nf(secs / 3600, 1) + ' h' : secs >= 60 ? nf(secs / 60) + ' min' : nf(secs) + ' s';
+  const since = report.since ? new Date(report.since).toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  $('pr-savings-note').textContent = t('privacy.savingsNote', { date: since });
+
   const chart = $('pr-chart');
   chart.textContent = '';
   const peak = Math.max(1, ...report.days.map(day => day.total));

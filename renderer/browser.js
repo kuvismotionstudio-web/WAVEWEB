@@ -3421,6 +3421,7 @@ let _wpUnlocked = false;
 let _wpData = [];
 let _wpFiltered = [];
 let _wpRevealed = {};
+let _wpAudit = null; // { counts: { id: leaks }, failed, at } after a password report
 
 async function loadPasswordsPanel() {
   const autoLockSel = $('wp-auto-lock');
@@ -3546,12 +3547,18 @@ function renderPasswordsList() {
     const pwRow = revealed
       ? `<div class="wp-item-password">${esc(p.password)}</div>`
       : `<div class="wp-item-mask">••••••••</div>`;
+    const totpRow = p.totp
+      ? `<button class="wp-totp" data-action="copy-totp" title="${esc(t('wp.totpCopy'))}"><span class="wp-totp-code">··· ···</span><span class="wp-totp-ring"></span></button>`
+      : '';
+    const badges = wpIssueTags(p).map(tag => `<span class="wp-tag wp-tag-${tag}">${esc(t('wp.tag_' + tag))}</span>`).join('');
     return `<div class="wp-item" data-id="${esc(p.id)}">
       <div class="wp-item-icon">${initial}</div>
       <div class="wp-item-info">
         <div class="wp-item-site">${esc(host || p.url)}</div>
         <div class="wp-item-username">${esc(p.username || '—')}</div>
         ${pwRow}
+        ${badges ? `<div class="wp-tags">${badges}</div>` : ''}
+        ${totpRow}
       </div>
       <div class="wp-item-actions">
         <button class="wp-item-btn" data-action="reveal" title="${revealed ? t('wp.hidePassword') : t('wp.showPassword')}">${revealed ? '🙈' : '👁'}</button>
@@ -3589,14 +3596,123 @@ function renderPasswordsList() {
       }
     });
   });
+  list.querySelectorAll('.wp-totp').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const entry = _wpData.find(p => p.id === btn.closest('.wp-item').dataset.id);
+      const otp = entry && await wwTotp(entry.totp);
+      if (otp) copySensitive(otp.code, t('wp.totpLabel'));
+    });
+  });
+  wpTickTotp();
   list.querySelectorAll('.wp-item').forEach(el => {
     el.addEventListener('click', (e) => {
-      if (e.target.closest('.wp-item-btn')) return;
+      if (e.target.closest('.wp-item-btn') || e.target.closest('.wp-totp')) return;
       const entry = _wpData.find(p => p.id === el.dataset.id);
       if (entry) openPasswordEditor(entry);
     });
   });
 }
+
+// ===== WAVEPASS: 2FA codes =====
+// Codes refresh every second while the list is on screen.
+async function wpTickTotp() {
+  const rows = document.querySelectorAll('#wp-list .wp-totp');
+  for (const row of rows) {
+    const entry = _wpData.find(p => p.id === row.closest('.wp-item')?.dataset.id);
+    const otp = entry && await wwTotp(entry.totp);
+    const codeEl = row.querySelector('.wp-totp-code');
+    if (!otp) { codeEl.textContent = t('wp.totpInvalid'); row.classList.add('bad'); continue; }
+    const half = Math.ceil(otp.code.length / 2);
+    codeEl.textContent = otp.code.slice(0, half) + ' ' + otp.code.slice(half);
+    row.style.setProperty('--p', (otp.remaining / otp.period).toFixed(3));
+    row.classList.toggle('ending', otp.remaining <= 5);
+  }
+}
+setInterval(() => {
+  if (_wpUnlocked && activePanel === 'passwords' && document.querySelector('#wp-list .wp-totp')) wpTickTotp();
+}, 1000);
+
+// ===== WAVEPASS: password report (leaked, weak, reused) =====
+function wpReusedCounts() {
+  const seen = new Map();
+  _wpData.forEach(p => { if (p.password) seen.set(p.password, (seen.get(p.password) || 0) + 1); });
+  return seen;
+}
+// Issue tags shown on an entry once a report has been run
+function wpIssueTags(entry, reused = null) {
+  if (!_wpAudit) return [];
+  const tags = [];
+  if ((_wpAudit.counts[entry.id] || 0) > 0) tags.push('leaked');
+  if (wwIsWeakPassword(entry.password)) tags.push('weak');
+  if (((reused || wpReusedCounts()).get(entry.password) || 0) > 1) tags.push('reused');
+  return tags;
+}
+
+async function wpRunAudit() {
+  const box = $('wp-report');
+  box.classList.remove('hidden');
+  box.innerHTML = `<div class="wp-report-loading"><span class="wp-report-spin"></span>${esc(t('wp.reportChecking'))}</div>`;
+  let res = { counts: {}, failed: 0 };
+  try { res = await window.electronAPI.passwordsAudit(); } catch (_) { res.failed = 1; }
+  _wpAudit = { counts: res.counts || {}, failed: res.failed || 0, at: Date.now() };
+  renderPasswordReport();
+  filterPasswordsList();
+  renderPasswordsList();
+}
+
+function renderPasswordReport() {
+  const box = $('wp-report');
+  if (!box || !_wpAudit) return;
+  const reused = wpReusedCounts();
+  const issues = _wpData.map(p => ({ p, tags: wpIssueTags(p, reused) })).filter(x => x.tags.length);
+  const count = tag => issues.filter(x => x.tags.includes(tag)).length;
+  const leaked = count('leaked'), weak = count('weak'), dup = count('reused');
+  const ok = !issues.length;
+  const order = { leaked: 0, weak: 1, reused: 2 };
+  issues.sort((a, b) => order[a.tags[0]] - order[b.tags[0]]);
+  const title = !_wpData.length ? t('wp.reportEmpty') : ok ? t('wp.reportOk') : tp('wp.reportIssues', issues.length, { n: issues.length });
+  box.innerHTML = `
+    <div class="wp-report-head">
+      <div class="wp-report-badge ${ok ? 'ok' : 'bad'}">${ok ? '✓' : '!'}</div>
+      <div class="wp-report-title"><b>${esc(title)}</b><span>${esc(t('wp.reportPrivacy'))}</span></div>
+      <button class="wp-report-close" title="${esc(t('wp.close'))}">✕</button>
+    </div>
+    <div class="wp-report-stats">
+      <div class="wp-report-stat ${leaked ? 'leaked' : ''}"><b>${leaked}</b><span>${esc(t('wp.reportLeaked'))}</span></div>
+      <div class="wp-report-stat ${weak ? 'weak' : ''}"><b>${weak}</b><span>${esc(t('wp.reportWeak'))}</span></div>
+      <div class="wp-report-stat ${dup ? 'reused' : ''}"><b>${dup}</b><span>${esc(t('wp.reportReused'))}</span></div>
+    </div>
+    ${_wpAudit.failed ? `<div class="wp-report-warn">${esc(t('wp.reportOffline'))}</div>` : ''}
+    ${issues.length ? `<div class="wp-report-list">${issues.map(({ p, tags }) => {
+      const leaks = _wpAudit.counts[p.id] || 0;
+      const why = tags.map(tag => tag === 'leaked'
+        ? t('wp.whyLeaked', { n: leaks.toLocaleString(settings.lang === 'en' ? 'en-US' : 'pl-PL') })
+        : t('wp.why_' + tag)).join(' · ');
+      return `<div class="wp-report-item" data-id="${esc(p.id)}">
+        <span class="wp-report-dot ${tags[0]}"></span>
+        <div class="wp-report-info"><b>${esc(getHost(p.url) || p.url)}</b><span>${esc(p.username || '—')}</span><em>${esc(why)}</em></div>
+        <button class="wp-report-fix" data-act="site" title="${esc(t('wp.reportOpenSite'))}">${esc(t('wp.reportChange'))}</button>
+      </div>`;
+    }).join('')}</div>` : ''}`;
+  box.querySelector('.wp-report-close').addEventListener('click', () => box.classList.add('hidden'));
+  box.querySelectorAll('.wp-report-item').forEach(row => {
+    const entry = _wpData.find(p => p.id === row.dataset.id);
+    if (!entry) return;
+    row.querySelector('.wp-report-fix').addEventListener('click', (e) => {
+      e.stopPropagation();
+      createTab(entry.url);
+      showToast(t('wp.reportChangeHint'));
+    });
+    row.addEventListener('click', () => openPasswordEditor(entry));
+  });
+}
+
+$('wp-report-btn')?.addEventListener('click', () => {
+  const box = $('wp-report');
+  if (!box.classList.contains('hidden') && _wpAudit) { box.classList.add('hidden'); return; }
+  wpRunAudit();
+});
 
 // ===== COMMAND PALETTE (Ctrl+K) =====
 const CMD_COMMANDS = [
@@ -4091,6 +4207,30 @@ async function autofillPasswords(webview, url) {
   const creds = await window.electronAPI.passwordsGetForUrl(url);
   if (!creds.length) return;
 
+  // 2FA step: one saved login for this site with a 2FA key -> fill the
+  // one-time-code field if the page shows one
+  const withTotp = creds.filter(c => c.totp);
+  if (withTotp.length === 1) {
+    const otp = await wwTotp(withTotp[0].totp);
+    if (otp && otp.remaining >= 3) {
+      webview.executeJavaScript(`
+        (function(code){
+          const sel = 'input[autocomplete="one-time-code"], input[name*="otp" i], input[id*="otp" i], input[name*="totp" i], input[id*="totp" i], input[name*="2fa" i], input[id*="2fa" i], input[name*="mfa" i], input[name*="twofactor" i]';
+          const okType = el => ['text', 'tel', 'number', ''].includes(el.type) || (el.type === 'password' && el.autocomplete === 'one-time-code');
+          const f = Array.from(document.querySelectorAll(sel)).find(el =>
+            okType(el) && !el.value && !el.disabled && !el.readOnly && el.offsetParent !== null &&
+            !(el.maxLength > 0 && el.maxLength < code.length));
+          if (!f) return false;
+          f.focus();
+          f.value = code;
+          f.dispatchEvent(new Event('input', {bubbles:true}));
+          f.dispatchEvent(new Event('change', {bubbles:true}));
+          return true;
+        })(${JSON.stringify(otp.code)});
+      `).then(filled => { if (filled) showToast(t('wp.totpFilled')); }).catch(() => {});
+    }
+  }
+
   function inject(cred) {
     webview.executeJavaScript(`
       (function(){
@@ -4226,6 +4366,8 @@ function showVaultLocked() {
   $('wp-lock-title').textContent = t('wp.lockedTitle');
   $('wp-lock-sub').textContent = t('wp.lockedSub');
   $('wp-unlock-confirm')?.remove();
+  _wpAudit = null;
+  $('wp-report')?.classList.add('hidden');
 }
 
 function wpShake() {
@@ -4249,6 +4391,7 @@ function openPasswordEditor(entry) {
   const url = entry ? entry.url : '';
   const username = entry ? entry.username : '';
   const password = entry ? entry.password : '';
+  const totp = entry && entry.totp ? entry.totp : '';
 
   const overlay = document.createElement('div');
   overlay.id = 'wp-editor-wrap';
@@ -4271,6 +4414,11 @@ function openPasswordEditor(entry) {
         <label class="as-label" for="wp-ed-pass">${t('wp.password')}</label>
         <div class="as-input-wrap"><input id="wp-ed-pass" type="password" value="${esc(password)}" placeholder="••••••" autocomplete="off" /><button class="wp-ed-eye" id="wp-ed-eye" tabindex="-1">${wwSvg('eye')}</button></div>
       </div>
+      <div class="as-field">
+        <label class="as-label" for="wp-ed-totp">${t('wp.totpField')}</label>
+        <div class="as-input-wrap"><input id="wp-ed-totp" type="password" value="${esc(totp)}" placeholder="${esc(t('wp.totpPlaceholder'))}" autocomplete="off" spellcheck="false" /></div>
+        <div class="wp-ed-hint" id="wp-ed-totp-hint">${esc(t('wp.totpHint'))}</div>
+      </div>
       <div class="as-actions">
         <button class="as-btn as-btn-ghost" id="wp-ed-cancel">${t('common.cancel')}</button>
         <button class="as-btn as-btn-primary" id="wp-ed-save">${t('common.save')}</button>
@@ -4282,7 +4430,15 @@ function openPasswordEditor(entry) {
   const urlInput = overlay.querySelector('#wp-ed-url');
   const userInput = overlay.querySelector('#wp-ed-user');
   const passInput = overlay.querySelector('#wp-ed-pass');
+  const totpInput = overlay.querySelector('#wp-ed-totp');
+  const totpHint = overlay.querySelector('#wp-ed-totp-hint');
   const eyeBtn = overlay.querySelector('#wp-ed-eye');
+  totpInput.addEventListener('input', () => {
+    const val = totpInput.value.trim();
+    const valid = !val || !!wwTotpParse(val);
+    totpHint.textContent = valid ? t('wp.totpHint') : t('wp.totpBad');
+    totpHint.classList.toggle('bad', !valid);
+  });
 
   eyeBtn.addEventListener('click', () => {
     const show = passInput.type === 'password';
@@ -4299,10 +4455,15 @@ function openPasswordEditor(entry) {
     let url = urlInput.value.trim();
     if (!url) return;
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    await window.electronAPI.passwordsSave({ url, username: userInput.value.trim(), password: passInput.value });
+    const totpVal = totpInput.value.trim();
+    if (totpVal && !wwTotpParse(totpVal)) { totpHint.textContent = t('wp.totpBad'); totpHint.classList.add('bad'); totpInput.focus(); return; }
+    await window.electronAPI.passwordsSave({ id: entry ? entry.id : undefined, url, username: userInput.value.trim(), password: passInput.value, totp: totpVal });
     _wpData = await window.electronAPI.passwordsGetAll();
+    // a changed password hasn't been checked for leaks yet
+    if (_wpAudit && entry && entry.password !== passInput.value) delete _wpAudit.counts[entry.id];
     filterPasswordsList();
     renderPasswordsList();
+    if (_wpAudit && !$('wp-report').classList.contains('hidden')) renderPasswordReport();
     close();
     showToast(entry ? t('wp.editSaved') : t('wp.editSavedNew'));
   });
@@ -4314,6 +4475,9 @@ function openPasswordEditor(entry) {
     if (e.key === 'Enter') { e.preventDefault(); passInput.focus(); }
   });
   passInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); totpInput.focus(); }
+  });
+  totpInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); overlay.querySelector('#wp-ed-save').click(); }
   });
 

@@ -393,7 +393,38 @@
     "editTitleNew": "Dodaj wpis",
     "editDataSavedLogin": "Zapisane dane logowania",
     "editDataPrompt": "Zapisz dane logowania do strony internetowej",
-    "password": "Hasło"
+    "password": "Hasło",
+    "reportBtn": "🛡 Raport",
+    "reportChecking": "Sprawdzam hasła…",
+    "reportEmpty": "Brak zapisanych haseł do sprawdzenia",
+    "reportOk": "Wszystkie hasła wyglądają dobrze",
+    "reportIssues": [
+      "{n} hasło do zmiany",
+      "{n} hasła do zmiany",
+      "{n} haseł do zmiany"
+    ],
+    "reportPrivacy": "Hasła nie opuszczają komputera: do bazy wycieków idzie tylko 5 znaków ich skrótu.",
+    "reportLeaked": "Wycieki",
+    "reportWeak": "Słabe",
+    "reportReused": "Powtórzone",
+    "reportOffline": "Nie udało się połączyć z bazą wycieków. Słabe i powtórzone hasła są sprawdzone, wycieki nie.",
+    "reportChange": "Zmień",
+    "reportOpenSite": "Otwórz stronę, żeby zmienić hasło",
+    "reportChangeHint": "Zmień hasło na stronie. WavePass zaproponuje zapisanie nowego.",
+    "whyLeaked": "Znalezione w wyciekach ({n}×)",
+    "why_weak": "Łatwe do odgadnięcia",
+    "why_reused": "Użyte na kilku stronach",
+    "tag_leaked": "Wyciek",
+    "tag_weak": "Słabe",
+    "tag_reused": "Powtórzone",
+    "totpField": "Klucz 2FA (opcjonalnie)",
+    "totpPlaceholder": "np. JBSW Y3DP EHPK 3PXP albo otpauth://…",
+    "totpHint": "Klucz z ustawień weryfikacji dwuetapowej strony („wpisz kod ręcznie”). WavePass będzie pokazywał kody jak aplikacja Authenticator.",
+    "totpBad": "To nie wygląda na klucz 2FA. Wklej klucz (litery A–Z i cyfry 2–7) albo link otpauth://totp/…",
+    "totpCopy": "Kopiuj kod 2FA",
+    "totpLabel": "Kod 2FA",
+    "totpInvalid": "Błędny klucz 2FA",
+    "totpFilled": "Wpisano kod 2FA"
   },
   "adblock": {
     "title": "Bloker reklam",
@@ -863,7 +894,11 @@
       "{n} domena",
       "{n} domeny",
       "{n} domen"
-    ]
+    ],
+    "allTime": "Zablokowane łącznie",
+    "savedData": "Mniej pobranych danych",
+    "savedTime": "Szybsze ładowanie",
+    "savingsNote": "Od {date}. Dane i czas to szacunek: ok. 15 KB i 30 ms na każdą zablokowaną reklamę lub tracker."
   },
   "import": {
     "title": "Import z innej przeglądarki",

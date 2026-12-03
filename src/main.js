@@ -2120,9 +2120,16 @@ ipcMain.handle('passwords-save', (e, entry) => {
       data = decryptVault(raw, _vaultKey) || [];
     } catch (_) { data = []; }
   }
-  // Check for existing entry for same URL+username, update if found
-  const idx = data.findIndex(p => p.url === entry.url && p.username === entry.username);
-  const newEntry = { ...entry, id: Date.now().toString(), updated: new Date().toISOString() };
+  // Update the entry being edited (by id), else the one with the same
+  // URL+username. Fields the caller didn't send (e.g. the 2FA key when a
+  // login form updates the password) are kept.
+  let idx = entry.id ? data.findIndex(p => p.id === entry.id) : -1;
+  if (idx < 0) idx = data.findIndex(p => p.url === entry.url && p.username === entry.username);
+  const clean = { url: String(entry.url || ''), username: String(entry.username || ''), password: String(entry.password || '') };
+  if (typeof entry.totp === 'string') clean.totp = entry.totp.trim();
+  const old = idx >= 0 ? data[idx] : {};
+  const newEntry = { ...old, ...clean, id: old.id || Date.now().toString(), updated: new Date().toISOString() };
+  if (!newEntry.totp) delete newEntry.totp;
   if (idx >= 0) data[idx] = newEntry;
   else data.unshift(newEntry);
   const encrypted = encryptVault(data, _vaultKey);
@@ -2171,6 +2178,46 @@ ipcMain.handle('passwords-delete', (e, id) => {
     fs.writeFileSync(passwordsFile, JSON.stringify(encrypted));
     return true;
   } catch (_) { return false; }
+});
+
+// Leak check (Have I Been Pwned, k-anonymity): only the first 5 characters of
+// each password's SHA-1 leave the computer; the matching is done here.
+// Returns { counts: { id: timesSeenInLeaks }, failed: number of lookups that
+// didn't answer }.
+ipcMain.handle('passwords-audit', async () => {
+  if (!_vaultKey || !fs.existsSync(passwordsFile)) return { counts: {}, failed: 0 };
+  let data = [];
+  try { data = decryptVault(JSON.parse(fs.readFileSync(passwordsFile, 'utf8')), _vaultKey) || []; } catch (_) { return { counts: {}, failed: 0 }; }
+  const byPrefix = new Map();
+  for (const p of data) {
+    if (!p.password) continue;
+    const sha = crypto.createHash('sha1').update(p.password, 'utf8').digest('hex').toUpperCase();
+    const prefix = sha.slice(0, 5);
+    if (!byPrefix.has(prefix)) byPrefix.set(prefix, []);
+    byPrefix.get(prefix).push({ id: p.id, suffix: sha.slice(5) });
+  }
+  const counts = {};
+  let failed = 0;
+  const prefixes = [...byPrefix.keys()];
+  const worker = async () => {
+    while (prefixes.length) {
+      const prefix = prefixes.shift();
+      try {
+        const res = await net.fetch('https://api.pwnedpasswords.com/range/' + prefix, {
+          headers: { 'Add-Padding': 'true', 'User-Agent': 'WAVEWEB-password-check' },
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const found = new Map();
+        for (const line of (await res.text()).split('\n')) {
+          const [suffix, n] = line.trim().split(':');
+          if (suffix && n && n !== '0') found.set(suffix.toUpperCase(), parseInt(n, 10) || 0);
+        }
+        for (const item of byPrefix.get(prefix)) counts[item.id] = found.get(item.suffix) || 0;
+      } catch (_) { failed++; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, prefixes.length) }, worker));
+  return { counts, failed };
 });
 
 ipcMain.handle('passwords-has-entry', (e, url, username) => {

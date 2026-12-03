@@ -198,3 +198,79 @@ function wwIsDangerousFile(name) {
   const m = /\.([a-z0-9]+)$/i.exec(name || '');
   return !!m && WW_DANGEROUS_EXT.has(m[1].toLowerCase());
 }
+
+/* ============================================================
+   2FA CODES (TOTP, RFC 6238)
+   Accepts a base32 key ("JBSW Y3DP …") or an otpauth://totp/… link,
+   the same thing an authenticator app gets from the QR code.
+   ============================================================ */
+function wwTotpParse(input) {
+  let text = String(input || '').trim();
+  if (!text) return null;
+  const cfg = { secret: '', digits: 6, period: 30, algorithm: 'SHA-1' };
+  if (/^otpauth:/i.test(text)) {
+    let url;
+    try { url = new URL(text); } catch (_) { return null; }
+    if (url.host.toLowerCase() !== 'totp') return null;
+    text = url.searchParams.get('secret') || '';
+    const digits = parseInt(url.searchParams.get('digits') || '6', 10);
+    const period = parseInt(url.searchParams.get('period') || '30', 10);
+    const alg = (url.searchParams.get('algorithm') || 'SHA1').toUpperCase().replace('-', '');
+    if ([6, 7, 8].includes(digits)) cfg.digits = digits;
+    if (period >= 10 && period <= 300) cfg.period = period;
+    cfg.algorithm = { SHA1: 'SHA-1', SHA256: 'SHA-256', SHA512: 'SHA-512' }[alg] || 'SHA-1';
+  }
+  const secret = text.replace(/[\s-]/g, '').replace(/=+$/, '').toUpperCase();
+  if (secret.length < 16 || !/^[A-Z2-7]+$/.test(secret)) return null;
+  cfg.secret = secret;
+  return cfg;
+}
+
+function wwBase32Bytes(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const out = [];
+  let bits = 0, value = 0;
+  for (const ch of secret) {
+    value = (value << 5) | alphabet.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return new Uint8Array(out);
+}
+
+// Returns { code, remaining, period } or null for an invalid key.
+async function wwTotp(input, now = Date.now()) {
+  const cfg = wwTotpParse(input);
+  if (!cfg) return null;
+  const step = Math.floor(now / 1000 / cfg.period);
+  const counter = new Uint8Array(8);
+  let rest = step;
+  for (let i = 7; i >= 0; i--) { counter[i] = rest & 255; rest = Math.floor(rest / 256); }
+  const key = await crypto.subtle.importKey('raw', wwBase32Bytes(cfg.secret), { name: 'HMAC', hash: cfg.algorithm }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, counter));
+  const offset = mac[mac.length - 1] & 15;
+  const bin = ((mac[offset] & 127) << 24) | (mac[offset + 1] << 16) | (mac[offset + 2] << 8) | mac[offset + 3];
+  const code = String(bin % 10 ** cfg.digits).padStart(cfg.digits, '0');
+  const remaining = cfg.period - (Math.floor(now / 1000) % cfg.period);
+  return { code, remaining, period: cfg.period };
+}
+
+/* ============================================================
+   PASSWORD REPORT helpers: weak and reused passwords
+   (leaks are checked in the main process).
+   ============================================================ */
+const WW_COMMON_PASSWORDS = new Set([
+  '123456', '123456789', '12345678', '12345', '1234567', '1234567890', 'qwerty', 'qwerty123',
+  'password', 'password1', 'haslo', 'haslo123', 'zaq12wsx', 'qwertyuiop', '111111', '000000',
+  'abc123', 'iloveyou', 'admin', 'admin123', 'polska', 'polska1', 'kochanie', 'misiek', 'monika',
+  'marcin', 'agnieszka', 'qazwsx', '1q2w3e4r', '1q2w3e', 'asdfgh', 'football', 'dragon', 'letmein',
+  'welcome', 'sunshine', 'master', 'superman', 'zaq1@wsx', 'samsung', 'lol123', 'test123',
+]);
+function wwIsWeakPassword(pwd) {
+  if (!pwd) return false;
+  if (pwd.length < 8) return true;
+  if (WW_COMMON_PASSWORDS.has(pwd.toLowerCase())) return true;
+  if (/^(.)\1+$/.test(pwd) || /^\d+$/.test(pwd)) return true;
+  const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(r => r.test(pwd)).length;
+  return pwd.length < 12 && classes < 3;
+}
