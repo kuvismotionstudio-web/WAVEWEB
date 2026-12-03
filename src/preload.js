@@ -39,6 +39,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Settings
   settingsGet: () => ipcRenderer.invoke('settings-get'),
   settingsSet: (s) => ipcRenderer.send('settings-set', s),
+  httpsOnlyCheck: (url) => ipcRenderer.invoke('https-only-check', url),
+  httpsOnlyAllow: (url) => ipcRenderer.invoke('https-only-allow', url),
   localeGet: (lang) => ipcRenderer.invoke('locale-get', lang),
   selectDownloadPath: () => ipcRenderer.invoke('select-download-path'),
 
@@ -173,7 +175,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       'ai-download-progress', 'ai-cloud-delta',
       'passwords-locked',
       'webview-shortcut', 'permission-request',
-      'webstore-updated',
+      'webstore-updated', 'https-only-failed',
     ];
     if (allowed.includes(channel)) {
       ipcRenderer.on(channel, (event, ...args) => cb(...args));

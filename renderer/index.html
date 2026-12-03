@@ -889,6 +889,26 @@
           </div>
           <div class="settings-row">
             <div class="settings-label">
+              <span data-i18n="settingsLbl.httpsOnly" data-i18n-mode="text">Tryb „tylko HTTPS”</span>
+              <small data-i18n="settingsLbl.httpsOnlySub" data-i18n-mode="text">Otwieraj strony przez szyfrowane połączenie i ostrzegaj, gdy go nie ma</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-https-only" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="settingsLbl.fpProtect" data-i18n-mode="text">Ochrona przed fingerprintingiem</span>
+              <small data-i18n="settingsLbl.fpProtectSub" data-i18n-mode="text">Utrudnia rozpoznanie komputera po karcie graficznej, canvas i audio — bez ciasteczek</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-fp-protect" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
               <span data-i18n="settingsLbl.clearOnExit" data-i18n-mode="text">Wyczyść dane przy wyjściu</span>
               <small data-i18n="settingsLbl.clearOnExitSub" data-i18n-mode="text">Automatycznie czyść historię przy zamknięciu przeglądarki</small>
             </div>

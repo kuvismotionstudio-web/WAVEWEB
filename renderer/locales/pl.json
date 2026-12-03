@@ -535,7 +535,11 @@
     "aiKeyFor": "Klucz API — {provider}",
     "aiKeyOptional": "Klucz nie jest wymagany",
     "aiKeyHintFor": "Klucz utworzysz na {url}. Jest przechowywany zaszyfrowany na tym komputerze. Każda odpowiedź kosztuje (rozlicza ją {provider} z Twojego konta), a treść pytań i otwartej strony jest tam wysyłana.",
-    "aiCustomHint": "Pytania i treść otwartej strony są wysyłane na podany adres. Przy Ollamie lub LM Studio na tym komputerze nic nie opuszcza Twojego urządzenia i nic nie kosztuje."
+    "aiCustomHint": "Pytania i treść otwartej strony są wysyłane na podany adres. Przy Ollamie lub LM Studio na tym komputerze nic nie opuszcza Twojego urządzenia i nic nie kosztuje.",
+    "httpsOnly": "Tryb „tylko HTTPS”",
+    "httpsOnlySub": "Otwieraj strony przez szyfrowane połączenie i ostrzegaj, gdy go nie ma",
+    "fpProtect": "Ochrona przed fingerprintingiem",
+    "fpProtectSub": "Utrudnia rozpoznanie komputera po karcie graficznej, canvas i audio — bez ciasteczek"
   },
   "ai": {
     "local": "Lokalne AI",
@@ -818,7 +822,9 @@
     "permissions": "Uprawnienia",
     "clearData": "Wyczyść dane witryny",
     "dataCleared": "Usunięto dane witryny {host}",
-    "dataClearFail": "Nie udało się usunąć danych"
+    "dataClearFail": "Nie udało się usunąć danych",
+    "fpProtect": "Ochrona przed fingerprintingiem",
+    "fpReload": "Odśwież stronę, aby zastosować zmianę"
   },
   "perm": {
     "camera": "Kamera",
@@ -969,6 +975,9 @@
     "certificateTitle": "Połączenie nie jest bezpieczne",
     "certificateSub": "Certyfikat tej witryny jest nieprawidłowy, więc WAVEWEB jej nie wczytał.",
     "genericTitle": "Nie udało się wczytać strony",
-    "genericSub": "Coś poszło nie tak podczas ładowania. Spróbuj ponownie za chwilę."
+    "genericSub": "Coś poszło nie tak podczas ładowania. Spróbuj ponownie za chwilę.",
+    "httpsContinue": "Otwórz mimo to",
+    "httpsTitle": "Ta strona nie ma bezpiecznego połączenia",
+    "httpsSub": "Tryb „tylko HTTPS” nie znalazł szyfrowanej wersji. Ktoś w tej samej sieci mógłby podejrzeć lub podmienić to, co tu zobaczysz i wpiszesz."
   }
 }

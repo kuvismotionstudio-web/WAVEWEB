@@ -26,6 +26,7 @@ Object.assign(WW_EMOJI_ICON, {
    ============================================================ */
 // Chromium net error codes worth a sentence of their own.
 function errorKind(code) {
+  if (code === 'https') return 'https';
   if (code === -106) return 'offline';
   if (code === -105 || code === -137 || code === -300) return 'notFound';
   if (code === -102 || code === -104 || code === -101 || code === -100) return 'refused';
@@ -35,14 +36,35 @@ function errorKind(code) {
 }
 
 // Called from the tab webview's did-fail-load handler in browser.js.
-function wwTabLoadFailed(tab, e) {
+async function wwTabLoadFailed(tab, e) {
   if (e.isMainFrame === false) return;
   const url = e.validatedURL || tab.url || '';
+  // HTTPS-only mode moved this http:// address to https:// and the secure
+  // version failed: warn instead of showing a plain error. Offline stays offline.
+  if (e.errorCode !== -106 && url.startsWith('https://')) {
+    let insecure = null;
+    try { insecure = await window.electronAPI.httpsOnlyCheck(url); } catch (_) {}
+    if (insecure) { wwHttpsBlocked(tab, insecure); return; }
+  }
   tab.loadError = { code: e.errorCode, description: e.errorDescription || '', url };
   if (url && !url.startsWith('chrome-error:')) tab.url = url;
   if (tab.id === activeTabId) setUrlBar(tab.url);
   errorRefresh();
 }
+
+// The site has no working https:// version (HTTPS-only mode is on).
+function wwHttpsBlocked(tab, insecureUrl) {
+  tab.loadError = { code: 'https', description: 'ERR_HTTPS_ONLY', url: insecureUrl };
+  tab.url = insecureUrl;
+  if (tab.id === activeTabId) setUrlBar(tab.url);
+  errorRefresh();
+}
+window.electronAPI.on('https-only-failed', info => {
+  const tab = tabs.find(candidate => {
+    try { return candidate.webview && candidate.webview.getWebContentsId() === info.webContentsId; } catch (_) { return false; }
+  });
+  if (tab) { onStopLoading(tab.id); wwHttpsBlocked(tab, info.url); }
+});
 
 // Called when a tab starts loading: whatever failed before is being retried.
 function errorClear(id) {
@@ -71,9 +93,13 @@ function errorRefresh() {
       const current = tabs.find(candidate => candidate.id === activeTabId);
       if (!current?.webview || !current.loadError) return;
       const target = current.loadError.url || current.url;
+      const allowInsecure = current.loadError.code === 'https';
       current.loadError = null;
       errorRefresh();
-      current.webview.loadURL(target).catch(() => {});
+      // "Open anyway": remember the choice for this site until restart
+      (allowInsecure ? window.electronAPI.httpsOnlyAllow(target) : Promise.resolve())
+        .catch(() => {})
+        .then(() => current.webview.loadURL(target).catch(() => {}));
     });
     cover.querySelector('[data-act="back"]').addEventListener('click', () => {
       const current = tabs.find(candidate => candidate.id === activeTabId);
@@ -87,15 +113,15 @@ function errorRefresh() {
   }
   const kind = errorKind(error.code);
   cover.dataset.kind = kind;
-  cover.querySelector('.ww-cover-icon').innerHTML = wwSvg(kind === 'offline' ? 'wifiOff' : kind === 'certificate' ? 'lock' : kind === 'timeout' ? 'clock' : 'alert');
+  cover.querySelector('.ww-cover-icon').innerHTML = wwSvg(kind === 'offline' ? 'wifiOff' : (kind === 'certificate' || kind === 'https') ? 'lock' : kind === 'timeout' ? 'clock' : 'alert');
   cover.querySelector('.ww-cover-title').textContent = t('err.' + kind + 'Title');
   cover.querySelector('.ww-cover-sub').textContent = t('err.' + kind + 'Sub');
   let host = error.url;
   try { host = new URL(error.url).host || error.url; } catch (_) {}
   cover.querySelector('.ww-cover-chip').textContent = host;
-  cover.querySelector('[data-act="retry"]').textContent = t('err.retry');
+  cover.querySelector('[data-act="retry"]').textContent = t(kind === 'https' ? 'err.httpsContinue' : 'err.retry');
   cover.querySelector('[data-act="back"]').textContent = t('err.back');
-  cover.querySelector('.ww-cover-foot').textContent = (error.description || 'ERR') + ' (' + error.code + ')';
+  cover.querySelector('.ww-cover-foot').textContent = kind === 'https' ? 'HTTPS-only' : (error.description || 'ERR') + ' (' + error.code + ')';
 }
 
 /* Suggestion row for the address bar: the site's icon, falling back to a line icon. */

@@ -289,6 +289,27 @@ async function siteInfoOpen() {
     });
     el.appendChild(block);
 
+    // Fingerprinting protection can break the odd site: allow turning it off per site
+    if (settings.fpProtect !== false) {
+      const fpLine = wwEl('div', 'si-perm si-toggle');
+      fpLine.appendChild(wwEl('span', '', t('site.fpProtect')));
+      const toggle = wwEl('label', 'toggle');
+      const input = wwEl('input');
+      input.type = 'checkbox';
+      const exceptions = Array.isArray(settings.fpExceptions) ? settings.fpExceptions : [];
+      input.checked = !exceptions.includes(host);
+      input.addEventListener('change', () => {
+        const list = (Array.isArray(settings.fpExceptions) ? settings.fpExceptions : []).filter(h => h !== host);
+        if (!input.checked) list.push(host);
+        settings.fpExceptions = list;
+        window.electronAPI.settingsSet(settings);
+        showToast(t('site.fpReload'));
+      });
+      toggle.append(input, wwEl('span', 'toggle-slider'));
+      fpLine.appendChild(toggle);
+      block.appendChild(fpLine);
+    }
+
     const actions = wwEl('div', 'si-actions');
     const clear = wwEl('button', 'ww-btn', t('site.clearData'));
     clear.hidden = incognito;

@@ -530,7 +530,11 @@
     "aiKeyFor": "API key — {provider}",
     "aiKeyOptional": "A key is not required",
     "aiKeyHintFor": "Create a key at {url}. It is stored encrypted on this computer. Every answer costs money (billed by {provider} to your account), and your questions and the text of the open page are sent there.",
-    "aiCustomHint": "Your questions and the text of the open page are sent to the address you enter. With Ollama or LM Studio on this computer nothing leaves your device and nothing is billed."
+    "aiCustomHint": "Your questions and the text of the open page are sent to the address you enter. With Ollama or LM Studio on this computer nothing leaves your device and nothing is billed.",
+    "httpsOnly": "HTTPS-only mode",
+    "httpsOnlySub": "Open sites over an encrypted connection and warn when there is none",
+    "fpProtect": "Fingerprinting protection",
+    "fpProtectSub": "Makes it harder to recognise this computer by its GPU, canvas and audio — without cookies"
   },
   "ai": {
     "local": "Local AI",
@@ -812,7 +816,9 @@
     "permissions": "Permissions",
     "clearData": "Clear site data",
     "dataCleared": "Removed data of {host}",
-    "dataClearFail": "Could not remove the data"
+    "dataClearFail": "Could not remove the data",
+    "fpProtect": "Fingerprinting protection",
+    "fpReload": "Reload the page to apply the change"
   },
   "perm": {
     "camera": "Camera",
@@ -960,6 +966,9 @@
     "certificateTitle": "The connection is not secure",
     "certificateSub": "This site's certificate is not valid, so WAVEWEB did not load it.",
     "genericTitle": "The page could not be loaded",
-    "genericSub": "Something went wrong while loading. Try again in a moment."
+    "genericSub": "Something went wrong while loading. Try again in a moment.",
+    "httpsContinue": "Open anyway",
+    "httpsTitle": "This site has no secure connection",
+    "httpsSub": "HTTPS-only mode found no encrypted version. Someone on the same network could see or change what you view and type here."
   }
 }

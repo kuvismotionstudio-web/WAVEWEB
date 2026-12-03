@@ -241,6 +241,83 @@ const BUILTIN_PATTERNS = [
   /coinhive\.com/, /miner\./, /cryptoloot\.pro/,
 ];
 
+// ===== HTTPS-ONLY MODE + FINGERPRINT PROTECTION =====
+// Both are on by default. HTTPS-only upgrades top-level http:// navigations to
+// https://; when the secure version fails, the renderer shows a warning cover
+// (it asks httpsOnlyCheck whether a failed address was one we upgraded).
+let httpsOnlyEnabled = true;
+let fpProtectEnabled = true;
+let fpExceptions = [];
+// Changes every launch, so a site cannot link visits across sessions; the
+// per-site seed is derived from it in the page, keeping one site consistent.
+const fpSessionKey = crypto.randomBytes(16).toString('hex');
+const httpsAllowedHosts = new Set();   // "Open anyway" — remembered until restart
+const httpsUpgraded = new Map();       // https url -> { http url, time }
+const httpsUpgradeTimes = new Map();   // host -> recent upgrade timestamps (loop guard)
+
+function applyPrivacySettings(s) {
+  httpsOnlyEnabled = s.httpsOnly !== false;
+  fpProtectEnabled = s.fpProtect !== false;
+  fpExceptions = Array.isArray(s.fpExceptions) ? s.fpExceptions.filter(h => typeof h === 'string') : [];
+}
+
+// Hosts that normally have no certificate: the machine itself, the home
+// network (routers, printers, NAS) and single-label intranet names.
+function isLocalHost(host) {
+  if (!host) return true;
+  if (host.startsWith('[')) return true; // IPv6 literal
+  if (!host.includes('.')) return true;
+  if (/\.(local|localhost|lan|home|internal|test|arpa)$/i.test(host)) return true;
+  const m = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (m) {
+    const a = +m[1], b = +m[2];
+    return a === 10 || a === 127 || a === 0 || (a === 192 && b === 168) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  }
+  return false;
+}
+
+// Returns the https:// address to send a top-level request to, or null to
+// leave it alone. Sets `loop` when the site keeps sending us back to http.
+function httpsUpgradeFor(rawUrl) {
+  if (!httpsOnlyEnabled || !rawUrl.startsWith('http://')) return null;
+  let u;
+  try { u = new URL(rawUrl); } catch (_) { return null; }
+  const host = u.hostname.toLowerCase();
+  if (u.port && u.port !== '80') return null; // dev servers etc. rarely speak TLS on the same port
+  if (isLocalHost(host) || httpsAllowedHosts.has(host)) return null;
+  const now = Date.now();
+  const recent = (httpsUpgradeTimes.get(host) || []).filter(time => now - time < 6000);
+  recent.push(now);
+  httpsUpgradeTimes.set(host, recent);
+  // The https page redirected back to http several times in a row: the site
+  // has no working secure version.
+  if (recent.length > 3) { httpsUpgradeTimes.delete(host); return { loop: true }; }
+  u.protocol = 'https:';
+  const target = u.toString();
+  httpsUpgraded.set(target, { http: rawUrl, time: now });
+  if (httpsUpgraded.size > 200) httpsUpgraded.delete(httpsUpgraded.keys().next().value);
+  return { url: target };
+}
+
+ipcMain.handle('https-only-check', (e, url) => {
+  const hit = typeof url === 'string' && httpsUpgraded.get(url);
+  return hit && Date.now() - hit.time < 5 * 60 * 1000 ? hit.http : null;
+});
+ipcMain.handle('https-only-allow', (e, url) => {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (host) httpsAllowedHosts.add(host);
+    return true;
+  } catch (_) { return false; }
+});
+// Read synchronously by the webview preload before any page script runs.
+ipcMain.on('fp-config', (e, host) => {
+  const h = String(host || '').toLowerCase();
+  const exempt = fpExceptions.some(d => h === d || h.endsWith('.' + d));
+  e.returnValue = { enabled: fpProtectEnabled && !exempt, key: fpSessionKey };
+});
+
 // ===== AUTH / OAUTH ALLOW =====
 // Endpoints required for "Continue with Google/Facebook/Discord/..." buttons.
 // These must never be blocked by the ad-blocker, and OAuth popups must be
@@ -483,6 +560,7 @@ function createWindow() {
   });
 
   adBlockEnabled = loadJSON(settingsFile, {}).adBlock !== false;
+  applyPrivacySettings(loadJSON(settingsFile, {}));
   configureBrowsingSession(session.defaultSession);
 }
 
@@ -504,6 +582,19 @@ function configureBrowsingSession(profile) {
 
   // ===== AD BLOCKER =====
   profile.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
+    // HTTPS-only: upgrade top-level navigations before anything else
+    if (details.resourceType === 'mainFrame' && details.method === 'GET') {
+      const upgrade = httpsUpgradeFor(details.url);
+      if (upgrade && upgrade.url) { callback({ redirectURL: upgrade.url }); return; }
+      if (upgrade && upgrade.loop) {
+        try {
+          const wcId = details.webContents && !details.webContents.isDestroyed() ? details.webContents.id : details.webContentsId;
+          mainWindow?.webContents.send('https-only-failed', { webContentsId: wcId, url: details.url });
+        } catch (_) {}
+        callback({ cancel: true });
+        return;
+      }
+    }
     if (adBlockEnabled && mainWindow) {
       const url = details.url;
       // Never block top-level navigations — a blocked main document makes the
@@ -814,6 +905,7 @@ ipcMain.on('show-in-folder', (e, filePath) => {
 ipcMain.handle('settings-get', () => loadJSON(settingsFile, { adBlock: true, theme: 'dark', searchEngine: 'google' }));
 ipcMain.on('settings-set', (e, settings) => {
   saveJSON(settingsFile, settings);
+  if (settings && typeof settings === 'object') applyPrivacySettings(settings);
 });
 
 // ===== I18N: locale loader =====

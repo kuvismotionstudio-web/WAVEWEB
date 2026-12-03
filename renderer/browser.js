@@ -647,6 +647,8 @@ async function initSettings() {
   $('setting-zoom').value = settings.zoom || 1;
   $('setting-dark-mode').checked = settings.darkMode === true;
   $('setting-safety-screen').checked = settings.safetyScreen !== false;
+  $('setting-https-only').checked = settings.httpsOnly !== false;
+  $('setting-fp-protect').checked = settings.fpProtect !== false;
 
   // Appearance
   const theme = THEMES.includes(settings.theme) ? settings.theme : 'default';
@@ -694,6 +696,8 @@ function saveSettings() {
   settings.aiModel = $('setting-ai-model').value;
   settings.darkMode = $('setting-dark-mode').checked;
   settings.safetyScreen = $('setting-safety-screen').checked;
+  settings.httpsOnly = $('setting-https-only').checked;
+  settings.fpProtect = $('setting-fp-protect').checked;
   settings.theme = $('setting-theme').value;
   settings.compact = $('setting-compact').checked;
   settings.bgEffect = $('setting-bg-effect').value;
