@@ -6,6 +6,23 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
+  // Texts the script writes itself; the rest of the page is plain HTML per language.
+  const EN = document.documentElement.lang === 'en';
+  const LOCALE = EN ? 'en-US' : 'pl-PL';
+  const L = EN ? {
+    version: v => 'Version ' + v,
+    downloads: n => n.toLocaleString(LOCALE) + (n === 1 ? ' download' : ' downloads'),
+    more: n => n + ' more ' + (n === 1 ? 'change' : 'changes') + ' and details →',
+    details: 'Release details →',
+    latest: 'Latest',
+  } : {
+    version: v => 'Wersja ' + v,
+    downloads: n => n.toLocaleString(LOCALE) + ' ' + plural(n, 'pobranie', 'pobrania', 'pobrań'),
+    more: n => 'Jeszcze ' + n + ' ' + plural(n, 'zmiana', 'zmiany', 'zmian') + ' i szczegóły →',
+    details: 'Szczegóły wydania →',
+    latest: 'Najnowsza',
+  };
+
   document.getElementById('year').textContent = new Date().getFullYear();
 
   // ---------- Releases: installer link, version, size, changelog, downloads ----------
@@ -23,7 +40,7 @@
       const version = String(latest.tag_name || '').replace(/^v/, '');
       if (exe) $$('[data-download]').forEach(a => { a.href = exe.browser_download_url; });
       if (version) {
-        $$('[data-version]').forEach(el => { el.textContent = 'Wersja ' + version; });
+        $$('[data-version]').forEach(el => { el.textContent = L.version(version); });
         $$('[data-version-short]').forEach(el => { el.textContent = version; });
       }
       if (exe?.size) {
@@ -40,7 +57,7 @@
         downloads += a.download_count || 0;
       }));
       if (downloads > 0) {
-        const label = downloads.toLocaleString('pl-PL') + ' ' + plural(downloads, 'pobranie', 'pobrania', 'pobrań');
+        const label = L.downloads(downloads);
         $$('[data-downloads]').forEach(el => { el.textContent = label; });
         $$('.dl-count').forEach(el => { el.hidden = false; });
       }
@@ -67,12 +84,12 @@
       const body = bullets.length
         ? '<ul>' + bullets.slice(0, MAX).map(b => '<li>' + inline(b) + '</li>').join('') + '</ul>'
         : paras.slice(0, 2).map(p => '<p>' + inline(p) + '</p>').join('');
-      const more = bullets.length > MAX ? 'Jeszcze ' + (bullets.length - MAX) + ' ' + plural(bullets.length - MAX, 'zmiana', 'zmiany', 'zmian') + ' i szczegóły →' : 'Szczegóły wydania →';
-      const date = new Date(r.published_at).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
+      const more = bullets.length > MAX ? L.more(bullets.length - MAX) : L.details;
+      const date = new Date(r.published_at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
       const isLatest = r.id === latest.id;
       return '<article class="rel reveal' + (isLatest ? ' latest' : '') + '" data-delay="' + i + '">' +
         '<div class="rel-head"><span class="rel-ver">' + esc(r.tag_name) + '</span>' +
-        (isLatest ? '<span class="rel-tag">Najnowsza</span>' : '') +
+        (isLatest ? '<span class="rel-tag">' + L.latest + '</span>' : '') +
         '<time datetime="' + esc(r.published_at) + '">' + date + '</time></div>' +
         body +
         '<a class="rel-link" href="' + esc(r.html_url) + '" target="_blank" rel="noopener">' + more + '</a>' +
@@ -134,11 +151,11 @@
       if (!en.isIntersecting) return;
       countObs.unobserve(en.target);
       const end = +en.target.dataset.count;
-      if (reduced) { en.target.textContent = end.toLocaleString('pl-PL'); return; }
+      if (reduced) { en.target.textContent = end.toLocaleString(LOCALE); return; }
       const t0 = performance.now(), dur = 1800;
       const step = t => {
         const p = Math.min(1, (t - t0) / dur);
-        en.target.textContent = Math.round(end * (1 - Math.pow(1 - p, 4))).toLocaleString('pl-PL');
+        en.target.textContent = Math.round(end * (1 - Math.pow(1 - p, 4))).toLocaleString(LOCALE);
         if (p < 1) requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
