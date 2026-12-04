@@ -901,3 +901,196 @@ body.vertical-tabs.dock-on #wave-dock { margin-left: 230px; }
   #dock-glider { transition: opacity 0.2s; }
   #dock-panel { animation: none; }
 }
+
+/* ============================================================
+   "Add app" picker — second pass
+   Tiles in each app's colour with a check when added, the user's
+   own sites listed too, and an address field that previews the icon.
+   ============================================================ */
+#dock-picker {
+  width: 356px;
+  padding: 16px;
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(var(--accent-rgb), 0.14), transparent 60%),
+    linear-gradient(180deg, rgba(var(--ink-rgb), 0.06), rgba(var(--ink-rgb), 0.02)),
+    var(--glass-bg);
+  border: 1px solid rgba(var(--ink-rgb), 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(var(--ink-rgb), 0.10),
+    0 0 0 1px rgba(var(--accent-rgb), 0.12),
+    0 0 46px rgba(var(--accent-rgb), 0.22),
+    0 24px 60px rgba(0, 0, 0, calc(0.6 * var(--shadow-k)));
+  transform-origin: 0 var(--arrow-y, 50%);
+  animation: dpIn 0.38s cubic-bezier(0.22, 1.1, 0.36, 1) both;
+}
+@keyframes dpIn {
+  from { opacity: 0; transform: translateX(-10px) scale(0.94); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+/* Arrow towards the + button */
+#dock-picker::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: var(--arrow-y, 50%);
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
+  transform: rotate(45deg);
+  background: var(--glass-bg);
+  border-left: 1px solid rgba(var(--ink-rgb), 0.12);
+  border-bottom: 1px solid rgba(var(--ink-rgb), 0.12);
+  backdrop-filter: blur(30px);
+}
+
+.dp-head { display: flex; align-items: flex-start; gap: 10px; margin: 0 2px 14px; }
+.dp-titles { flex: 1; min-width: 0; }
+.dp-title { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: 0.01em; color: var(--text-0, var(--text-1)); }
+.dp-sub { margin-top: 2px; font-size: 11.5px; color: var(--text-3); }
+.dp-count {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-hi);
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.30);
+  white-space: nowrap;
+}
+
+.dp-grid { gap: 8px; max-height: min(420px, 52vh); overflow-y: auto; padding: 8px; margin: -8px; scrollbar-width: thin; }
+.dp-app {
+  gap: 7px;
+  padding: 12px 4px 9px;
+  border-radius: 15px;
+  border: 1px solid rgba(var(--brand-rgb), 0.14);
+  background: linear-gradient(160deg, rgba(var(--brand-rgb), 0.10), rgba(var(--ink-rgb), 0.02));
+  color: var(--text-2);
+  font-size: 11px;
+  transition: transform 0.22s cubic-bezier(0.22, 1.2, 0.36, 1), background 0.2s, border-color 0.2s, box-shadow 0.2s, color 0.2s;
+  animation: dpTileIn 0.4s cubic-bezier(0.22, 1.1, 0.36, 1) backwards;
+  animation-delay: calc(60ms + var(--i, 0) * 22ms);
+}
+@keyframes dpTileIn { from { opacity: 0; transform: translateY(8px) scale(0.9); } }
+.dp-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(var(--brand-rgb), 0.14);
+  border: 1px solid rgba(var(--brand-rgb), 0.22);
+  transition: transform 0.25s cubic-bezier(0.22, 1.2, 0.36, 1), box-shadow 0.2s;
+}
+.dp-app .dp-icon img { width: 24px; height: 24px; border-radius: 6px; }
+.dp-app .dp-icon .dock-letter { width: 24px; height: 24px; line-height: 24px; border-radius: 7px; background: rgb(var(--brand-rgb)); }
+.dp-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-app:hover {
+  transform: translateY(-2px);
+  color: var(--text-1);
+  background: linear-gradient(160deg, rgba(var(--brand-rgb), 0.20), rgba(var(--ink-rgb), 0.03));
+  border-color: rgba(var(--brand-rgb), 0.40);
+  box-shadow: 0 8px 22px -8px rgba(var(--brand-rgb), 0.55);
+}
+.dp-app:hover .dp-icon { transform: scale(1.08); box-shadow: 0 0 18px rgba(var(--brand-rgb), 0.45); }
+.dp-app:active { transform: scale(0.95); }
+
+.dp-app.added,
+.dp-app.added:hover {
+  color: var(--text-1);
+  background: linear-gradient(160deg, rgba(var(--brand-rgb), 0.30), rgba(var(--brand-rgb), 0.08));
+  border-color: rgba(var(--brand-rgb), 0.75);
+  box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.10), 0 0 20px rgba(var(--brand-rgb), 0.35);
+}
+.dp-app.added::after { content: none; }
+/* Check badge for apps already in the Dock */
+.dp-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(var(--brand-rgb));
+  box-shadow: 0 0 10px rgba(var(--brand-rgb), 0.8);
+  opacity: 0;
+  transform: scale(0.3);
+  transition: opacity 0.18s, transform 0.3s cubic-bezier(0.34, 1.6, 0.5, 1);
+}
+.dp-app.added .dp-check { opacity: 1; transform: none; }
+.dp-app.pop { animation: dpPop 0.35s cubic-bezier(0.34, 1.5, 0.5, 1); }
+@keyframes dpPop { 40% { transform: scale(0.92); } 100% { transform: none; } }
+
+.dp-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 2px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.dp-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(var(--ink-rgb), 0.16), transparent); }
+
+.dp-custom { margin-top: 0; gap: 8px; }
+.dp-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 6px 0 9px;
+  border: 1px solid rgba(var(--ink-rgb), 0.12);
+  border-radius: 12px;
+  background: rgba(var(--ink-rgb), 0.05);
+  cursor: text;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.dp-field:focus-within {
+  border-color: rgba(var(--accent-rgb), 0.7);
+  background: rgba(var(--ink-rgb), 0.07);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.14), 0 0 18px rgba(var(--accent-rgb), 0.2);
+}
+.dp-preview {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  color: var(--text-3);
+  transition: background 0.2s, color 0.2s;
+}
+.dp-field.valid .dp-preview { background: rgba(var(--ink-rgb), 0.08); color: var(--accent-hi); }
+.dp-preview img { width: 16px; height: 16px; border-radius: 4px; animation: dpTileIn 0.25s ease both; }
+.dp-custom .dp-field input {
+  flex: 1;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.dp-custom .dp-field input:focus { box-shadow: none; border: none; }
+.dp-custom button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 15px 0 12px;
+  border-radius: 12px;
+}
+.dp-custom button svg { transition: transform 0.3s cubic-bezier(0.22, 1.2, 0.36, 1); }
+.dp-custom button:hover svg { transform: rotate(90deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  #dock-picker, .dp-app, .dp-app.pop, .dp-preview img { animation: none; }
+}

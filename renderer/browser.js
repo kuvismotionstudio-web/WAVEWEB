@@ -1069,78 +1069,166 @@ function trackTopSite(url, title, favicon) {
   } catch(e) {}
 }
 
+// Popular sites offered as one-click suggestions in the "Add shortcut" window
+const ADD_SITE_SUGGESTIONS = [
+  { name: 'YouTube', url: 'https://www.youtube.com/' },
+  { name: 'GitHub', url: 'https://github.com/' },
+  { name: 'ChatGPT', url: 'https://chatgpt.com/' },
+  { name: 'Netflix', url: 'https://www.netflix.com/' },
+  { name: 'Reddit', url: 'https://www.reddit.com/' },
+  { name: 'Wikipedia', url: 'https://pl.wikipedia.org/' },
+  { name: 'Gmail', url: 'https://mail.google.com/' },
+  { name: 'Spotify', url: 'https://open.spotify.com/' },
+  { name: 'Allegro', url: 'https://allegro.pl/' },
+  { name: 'Instagram', url: 'https://www.instagram.com/' },
+  { name: 'Facebook', url: 'https://www.facebook.com/' },
+  { name: 'Twitch', url: 'https://www.twitch.tv/' },
+  { name: 'X', url: 'https://x.com/' },
+  { name: 'LinkedIn', url: 'https://www.linkedin.com/' },
+  { name: 'Discord', url: 'https://discord.com/app' },
+  { name: 'Claude', url: 'https://claude.ai/' },
+];
+
+// "github.com" -> "Github", "pl.wikipedia.org" -> "Wikipedia"
+function siteNameFromHost(host) {
+  const known = ADD_SITE_SUGGESTIONS.find(s => getHost(s.url) === host);
+  if (known) return known.name;
+  const parts = host.replace(/^www\./, '').split('.');
+  const label = parts.length > 2 && parts[0].length <= 3 ? parts[1] : parts[0];
+  return label ? label.charAt(0).toUpperCase() + label.slice(1) : host;
+}
+
 function showAddSiteModal() {
   let existing = $('add-site-modal-wrap');
   if (existing) existing.remove();
+
+  const pinnedHosts = new Set(getPinnedSites().map(site => getHost(site.url)));
+  const suggestions = ADD_SITE_SUGGESTIONS.filter(s => !pinnedHosts.has(getHost(s.url))).slice(0, 8);
+  const ic = {
+    link: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',
+    text: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    plusSm: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    close: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  };
 
   const overlay = document.createElement('div');
   overlay.id = 'add-site-modal-wrap';
   overlay.className = 'as-overlay';
   overlay.innerHTML = `
-    <div class="as-card" role="dialog" aria-modal="true">
+    <div class="as-card as-site" role="dialog" aria-modal="true" aria-labelledby="as-site-title">
       <div class="as-card-glow"></div>
-      <div class="as-icon">${wwSvg('plus')}</div>
-      <h3 class="as-title">${t('addSite.title')}</h3>
-      <p class="as-sub">${t('addSite.subtitle')}</p>
+      <button class="as-close" id="add-site-close" title="${esc(t('addSite.cancel'))}">${ic.close}</button>
+      <div class="as-preview" aria-hidden="true">
+        <div class="as-prev-tile">
+          <span class="as-prev-icon" id="as-prev-icon">${ic.plus}</span>
+          <span class="as-prev-name" id="as-prev-name">${esc(t('addSite.previewName'))}</span>
+        </div>
+      </div>
+      <h3 class="as-title" id="as-site-title">${esc(t('addSite.title'))}</h3>
+      <p class="as-sub">${esc(t('addSite.subtitle'))}</p>
       <div class="as-field">
-        <label class="as-label" for="add-site-url">${t('addSite.urlLabel')}</label>
+        <label class="as-label" for="add-site-url">${esc(t('addSite.urlLabel'))}</label>
         <div class="as-input-wrap">
-          <img id="as-favicon" class="as-favicon" src="" alt="" hidden />
-          <input id="add-site-url" type="text" placeholder="https://example.com" autocomplete="off" spellcheck="false" />
+          <span class="as-lead" id="as-lead-url">${ic.link}</span>
+          <input id="add-site-url" type="text" placeholder="example.com" autocomplete="off" spellcheck="false" />
         </div>
       </div>
       <div class="as-field">
-        <label class="as-label" for="add-site-title">${t('addSite.nameLabel')}</label>
+        <label class="as-label" for="add-site-title">${esc(t('addSite.nameLabel'))}</label>
         <div class="as-input-wrap">
-          <input id="add-site-title" type="text" placeholder="${t('addSite.namePlaceholder')}" autocomplete="off" spellcheck="false" />
+          <span class="as-lead">${ic.text}</span>
+          <input id="add-site-title" type="text" placeholder="${esc(t('addSite.namePlaceholder'))}" autocomplete="off" spellcheck="false" />
         </div>
       </div>
+      ${suggestions.length ? `
+      <div class="as-suggest-label">${esc(t('addSite.suggestions'))}</div>
+      <div class="as-suggest">
+        ${suggestions.map((s, i) => `<button class="as-chip" data-url="${esc(s.url)}" data-name="${esc(s.name)}" style="--i:${i}"><img src="${esc(siteFavicon(s.url))}" alt="" draggable="false" onerror="this.remove()" />${esc(s.name)}</button>`).join('')}
+      </div>` : ''}
       <div class="as-actions">
-        <button id="add-site-cancel" class="as-btn as-btn-ghost">${t('addSite.cancel')}</button>
-        <button id="add-site-confirm" class="as-btn as-btn-primary">${t('addSite.confirm')}</button>
+        <button id="add-site-cancel" class="as-btn as-btn-ghost">${esc(t('addSite.cancel'))}</button>
+        <button id="add-site-confirm" class="as-btn as-btn-primary">${ic.plusSm}<span>${esc(t('addSite.confirm'))}</span></button>
       </div>
     </div>
   `;
   document.body.appendChild(overlay);
 
-  const favicon = overlay.querySelector('#as-favicon');
   const urlInput = overlay.querySelector('#add-site-url');
   const titleInput = overlay.querySelector('#add-site-title');
+  const lead = overlay.querySelector('#as-lead-url');
+  const prevIcon = overlay.querySelector('#as-prev-icon');
+  const prevName = overlay.querySelector('#as-prev-name');
+  const tileEl = overlay.querySelector('.as-prev-tile');
 
-  function updateFavicon() {
-    let raw = urlInput.value.trim();
-    let domain = '';
-    try {
-      domain = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw).hostname;
-    } catch (_) {}
-    if (!domain) { favicon.hidden = true; return; }
-    favicon.src = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(domain) + '&sz=64';
-    favicon.hidden = false;
+  const hostOf = raw => {
+    try { const h = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw).hostname; return h.includes('.') && !h.endsWith('.') ? h : ''; }
+    catch (_) { return ''; }
+  };
+
+  // The tile at the top shows the shortcut as it will look on the start page
+  let lastHost = null;
+  function updatePreview() {
+    const host = hostOf(urlInput.value.trim());
+    const suggested = host ? siteNameFromHost(host) : '';
+    titleInput.placeholder = suggested || t('addSite.namePlaceholder');
+    prevName.textContent = titleInput.value.trim() || suggested || t('addSite.previewName');
+    tileEl.classList.toggle('ready', !!host);
+    if (host === lastHost) return;
+    lastHost = host;
+    if (!host) {
+      prevIcon.innerHTML = ic.plus;
+      lead.innerHTML = ic.link;
+      return;
+    }
+    const src = siteFavicon('https://' + host);
+    const big = new Image();
+    big.alt = '';
+    big.onerror = () => { prevIcon.textContent = suggested.charAt(0).toUpperCase(); };
+    big.src = src;
+    prevIcon.replaceChildren(big);
+    const small = big.cloneNode();
+    small.onerror = () => { lead.innerHTML = ic.link; };
+    lead.replaceChildren(small);
+    tileEl.classList.remove('pop'); void tileEl.offsetWidth; tileEl.classList.add('pop');
   }
   let favTimer = null;
   urlInput.addEventListener('input', () => {
-    if (favTimer) clearTimeout(favTimer);
-    favTimer = setTimeout(updateFavicon, 250);
+    clearTimeout(favTimer);
+    favTimer = setTimeout(updatePreview, 220);
   });
+  titleInput.addEventListener('input', updatePreview);
 
-  function close() { overlay.remove(); }
+  overlay.querySelectorAll('.as-chip').forEach(chip => chip.addEventListener('click', () => {
+    urlInput.value = chip.dataset.url;
+    titleInput.value = chip.dataset.name;
+    overlay.querySelectorAll('.as-chip.on').forEach(other => other.classList.remove('on'));
+    chip.classList.add('on');
+    updatePreview();
+    overlay.querySelector('#add-site-confirm').focus();
+  }));
+
+  function close() {
+    overlay.classList.add('closing');
+    setTimeout(() => overlay.remove(), 180);
+  }
   overlay.querySelector('#add-site-cancel').addEventListener('click', close);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  overlay.querySelector('#add-site-close').addEventListener('click', close);
+  overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
   overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   overlay.querySelector('#add-site-confirm').addEventListener('click', () => {
     let url = urlInput.value.trim();
-    let title = titleInput.value.trim();
-    if (!url) {
-      urlInput.parentElement.classList.remove('as-error');
-      void urlInput.parentElement.offsetWidth;
-      urlInput.parentElement.classList.add('as-error');
+    const host = hostOf(url);
+    if (!host) {
+      const wrap = urlInput.parentElement;
+      wrap.classList.remove('as-error');
+      void wrap.offsetWidth;
+      wrap.classList.add('as-error');
       urlInput.focus();
       return;
     }
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    let host = url;
-    try { host = new URL(url).hostname; } catch (_) {}
-    addPinnedSite(url, title || host);
+    addPinnedSite(url, titleInput.value.trim() || siteNameFromHost(host));
     close();
   });
   urlInput.addEventListener('keydown', (e) => {

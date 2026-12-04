@@ -118,12 +118,14 @@
     "searchPlaceholder": "Search settings..."
   },
   "addSite": {
-    "title": "Add site",
-    "subtitle": "Pin a shortcut to your start page",
+    "suggestions": "Popular sites",
+    "previewName": "New shortcut",
+    "title": "Add shortcut",
+    "subtitle": "It will appear in Shortcuts on your start page",
     "urlLabel": "URL",
     "nameLabel": "Name",
-    "namePlaceholder": "My Site",
-    "confirm": "Add site",
+    "namePlaceholder": "Name under the icon",
+    "confirm": "Add shortcut",
     "cancel": "Cancel"
   },
   "reader": {
@@ -829,6 +831,9 @@
   "dock": {
     "add": "Add app",
     "addTitle": "Apps in Wave Dock",
+    "addSub": "Click to add or remove",
+    "inDock": "{n} in the Dock",
+    "customTitle": "Your own site",
     "customPh": "Address of your own site…",
     "addBtn": "Add",
     "back": "Back",

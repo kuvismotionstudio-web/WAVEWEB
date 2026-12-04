@@ -489,3 +489,177 @@ body.vertical-tabs #url-suggestions { top: calc(var(--tb-h) + var(--nav-h) + 4px
 
 /* Tab search rows: icon tile at the same size as the switcher's */
 #tab-search-results .ts-item img { width: 30px; height: 30px; padding: 6px; flex: none; }
+
+/* ============================================================
+   "Add shortcut" window — redesign
+   A live preview of the tile at the top, inputs with icons,
+   one-click suggestions of popular sites.
+   ============================================================ */
+.as-card.as-site {
+  width: 430px;
+  padding: 24px 26px 22px;
+  border-radius: 26px;
+  text-align: left;
+  background:
+    radial-gradient(90% 55% at 50% 0%, rgba(var(--accent-rgb), 0.16), transparent 70%),
+    var(--bg-1);
+  animation: asSiteIn 0.42s cubic-bezier(0.22, 1.1, 0.36, 1) both;
+}
+@keyframes asSiteIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.94); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+#add-site-modal-wrap.closing { animation: asFadeOut 0.18s ease forwards; }
+#add-site-modal-wrap.closing .as-card { animation: asSiteOut 0.18s ease forwards; }
+@keyframes asFadeOut { to { opacity: 0; } }
+@keyframes asSiteOut { to { opacity: 0; transform: translateY(8px) scale(0.97); } }
+
+.as-site .as-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.25s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+.as-site .as-close:hover { background: rgba(var(--ink-rgb), 0.08); border-color: rgba(var(--ink-rgb), 0.12); color: var(--text-1); transform: rotate(90deg); }
+
+/* Live preview of the tile */
+.as-preview { display: flex; justify-content: center; margin: 4px 0 16px; }
+.as-prev-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 104px;
+  padding: 14px 8px 11px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(var(--ink-rgb), 0.08), rgba(var(--ink-rgb), 0.02));
+  border: 1px dashed rgba(var(--accent-rgb), 0.45);
+  box-shadow: 0 0 34px rgba(var(--accent-rgb), 0.18);
+  transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+}
+.as-prev-tile.ready {
+  border-style: solid;
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: linear-gradient(160deg, rgba(var(--accent-rgb), 0.16), rgba(var(--ink-rgb), 0.03));
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.08), 0 0 40px rgba(var(--accent-rgb), 0.30);
+}
+.as-prev-tile.pop { animation: asPop 0.45s cubic-bezier(0.34, 1.5, 0.5, 1); }
+@keyframes asPop { 0% { transform: scale(0.88); } 100% { transform: none; } }
+.as-prev-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  color: var(--accent-hi);
+  font-size: 20px;
+  font-weight: 700;
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+}
+.as-prev-tile.ready .as-prev-icon { background: rgba(var(--ink-rgb), 0.07); border-color: rgba(var(--ink-rgb), 0.16); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.6); }
+.as-prev-icon img { width: 30px; height: 30px; border-radius: 7px; }
+.as-prev-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.as-site .as-title { text-align: center; font-size: 18px; margin: 0 0 4px; }
+.as-site .as-sub { text-align: center; margin: 0 0 20px; }
+.as-site .as-label { font-size: 10.5px; letter-spacing: 0.12em; }
+
+.as-site .as-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: rgba(var(--ink-rgb), 0.05);
+}
+.as-site .as-input-wrap input { flex: 1; min-width: 0; padding: 0; height: 100%; }
+.as-lead {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  color: var(--text-3);
+  background: rgba(var(--ink-rgb), 0.06);
+  transition: color 0.2s, background 0.2s;
+}
+.as-input-wrap:focus-within .as-lead { color: var(--accent-hi); background: rgba(var(--accent-rgb), 0.14); }
+.as-lead img { width: 16px; height: 16px; border-radius: 4px; }
+
+/* Suggestions */
+.as-suggest-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 2px 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.as-suggest-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(var(--ink-rgb), 0.16), transparent); }
+.as-suggest { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 20px; }
+.as-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px 0 8px;
+  border: 1px solid rgba(var(--ink-rgb), 0.12);
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1.2, 0.36, 1), background 0.18s, border-color 0.18s, color 0.18s, box-shadow 0.18s;
+  animation: asChipIn 0.35s cubic-bezier(0.22, 1.1, 0.36, 1) backwards;
+  animation-delay: calc(120ms + var(--i, 0) * 28ms);
+}
+@keyframes asChipIn { from { opacity: 0; transform: translateY(6px) scale(0.92); } }
+.as-chip img { width: 16px; height: 16px; border-radius: 4px; }
+.as-chip:hover {
+  transform: translateY(-1px);
+  color: var(--text-1);
+  background: rgba(var(--ink-rgb), 0.09);
+  border-color: rgba(var(--ink-rgb), 0.22);
+}
+.as-chip.on {
+  color: var(--text-1);
+  background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.6);
+  box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.3);
+}
+
+.as-site .as-actions { gap: 10px; }
+.as-site .as-btn { height: 42px; border-radius: 14px; }
+.as-site .as-btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 0 20px 0 16px; }
+.as-site .as-btn-primary svg { transition: transform 0.3s cubic-bezier(0.22, 1.2, 0.36, 1); }
+.as-site .as-btn-primary:hover svg { transform: rotate(90deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .as-card.as-site, .as-chip, .as-prev-tile.pop, #add-site-modal-wrap.closing, #add-site-modal-wrap.closing .as-card { animation: none; }
+}

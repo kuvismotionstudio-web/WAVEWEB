@@ -576,36 +576,82 @@ function dockTogglePicker(show) {
 
   const picker = document.createElement('div');
   picker.id = 'dock-picker';
-  const title = document.createElement('div');
-  title.className = 'dp-title';
-  title.textContent = t('dock.addTitle');
-  const grid = document.createElement('div');
-  grid.className = 'dp-grid';
-  DOCK_CATALOG.forEach(app => {
-    const btn = document.createElement('button');
-    btn.className = 'dp-app';
-    btn.classList.toggle('added', dock.apps.some(existing => existing.id === app.id));
-    btn.appendChild(dockIconEl(app));
-    const name = document.createElement('span');
-    name.textContent = app.name;
-    btn.appendChild(name);
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  const inDock = id => dock.apps.some(existing => existing.id === id);
+
+  // Header: title, a hint and how many apps are in the Dock
+  const head = el('div', 'dp-head');
+  const titles = el('div', 'dp-titles');
+  titles.append(el('div', 'dp-title', t('dock.addTitle')), el('div', 'dp-sub', t('dock.addSub')));
+  const count = el('span', 'dp-count');
+  const updateCount = () => { count.textContent = t('dock.inDock', { n: dock.apps.length }); };
+  updateCount();
+  head.append(titles, count);
+
+  // Ready-made apps, then the user's own sites, each tinted with its colour
+  const grid = el('div', 'dp-grid');
+  const tile = (app, index) => {
+    const btn = el('button', 'dp-app');
+    btn.style.setProperty('--brand-rgb', dockBrand(app));
+    btn.style.setProperty('--i', index);
+    btn.classList.toggle('added', inDock(app.id));
+    btn.title = app.url;
+    const icon = el('span', 'dp-icon');
+    icon.appendChild(dockIconEl(app));
+    const check = el('span', 'dp-check');
+    check.innerHTML = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+    btn.append(icon, el('span', 'dp-name', app.name), check);
     btn.addEventListener('click', () => {
-      if (dock.apps.some(existing => existing.id === app.id)) dockRemove(app.id);
+      if (inDock(app.id)) dockRemove(app.id);
       else dockAdd(app);
-      btn.classList.toggle('added', dock.apps.some(existing => existing.id === app.id));
+      btn.classList.toggle('added', inDock(app.id));
+      btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
+      updateCount();
     });
-    grid.appendChild(btn);
-  });
-  const custom = document.createElement('form');
-  custom.className = 'dp-custom';
-  const input = document.createElement('input');
+    return btn;
+  };
+  DOCK_CATALOG.forEach((app, i) => grid.appendChild(tile(app, i)));
+  dock.apps.filter(app => !DOCK_CATALOG.some(known => known.id === app.id))
+    .forEach((app, i) => grid.appendChild(tile(app, DOCK_CATALOG.length + i)));
+
+  // Own site: the address field shows the site's icon as soon as it looks valid
+  const customLabel = el('div', 'dp-label', t('dock.customTitle'));
+  const custom = el('form', 'dp-custom');
+  const field = el('label', 'dp-field');
+  const preview = el('span', 'dp-preview');
+  const globe = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
+  preview.innerHTML = globe;
+  const input = el('input');
   input.type = 'text';
   input.spellcheck = false;
   input.placeholder = t('dock.customPh');
-  const add = document.createElement('button');
+  field.append(preview, input);
+  let previewTimer = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+      const value = input.value.trim();
+      let host = '';
+      try { host = value ? new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value).hostname : ''; } catch (_) {}
+      field.classList.toggle('valid', host.includes('.') && !host.endsWith('.'));
+      if (!field.classList.contains('valid')) { preview.innerHTML = globe; return; }
+      const img = el('img');
+      img.alt = '';
+      img.src = siteFavicon('https://' + host);
+      img.onerror = () => { preview.innerHTML = globe; };
+      preview.replaceChildren(img);
+    }, 250);
+  });
+  const add = el('button');
   add.type = 'submit';
-  add.textContent = t('dock.addBtn');
-  custom.append(input, add);
+  add.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  add.appendChild(document.createTextNode(t('dock.addBtn')));
+  custom.append(field, add);
   custom.addEventListener('submit', e => {
     e.preventDefault();
     let value = input.value.trim();
@@ -618,13 +664,17 @@ function dockTogglePicker(show) {
     dockAdd({ id: 'c' + Date.now().toString(36), name: url.hostname.replace(/^www\./, ''), url: url.href });
     dockTogglePicker(false);
   });
-  picker.append(title, grid, custom);
+  picker.append(head, grid, customLabel, custom);
   document.body.appendChild(picker);
 
   const anchor = $('dock-add').getBoundingClientRect();
   const height = picker.getBoundingClientRect().height;
-  picker.style.left = Math.round(anchor.right + 12) + 'px';
-  picker.style.top = Math.round(Math.max(8, Math.min(anchor.top - 40, window.innerHeight - height - 8))) + 'px';
+  const top = Math.round(Math.max(8, Math.min(anchor.top - 40, window.innerHeight - height - 8)));
+  picker.style.left = Math.round(anchor.right + 14) + 'px';
+  picker.style.top = top + 'px';
+  // The little arrow points at the + button wherever the picker ends up
+  picker.style.setProperty('--arrow-y', Math.round(anchor.top + anchor.height / 2 - top) + 'px');
+  setTimeout(() => input.focus({ preventScroll: true }), 60);
   document.addEventListener('mousedown', dockPickerOutside, true);
 }
 

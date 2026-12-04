@@ -118,12 +118,14 @@
     "searchPlaceholder": "Szukaj w ustawieniach..."
   },
   "addSite": {
-    "title": "Dodaj stronę",
-    "subtitle": "Przypnij skrót do strony startowej",
+    "suggestions": "Popularne strony",
+    "previewName": "Nowy skrót",
+    "title": "Dodaj skrót",
+    "subtitle": "Pojawi się w Skrótach na stronie startowej",
     "urlLabel": "Adres URL",
     "nameLabel": "Nazwa",
-    "namePlaceholder": "Moja strona",
-    "confirm": "Dodaj stronę",
+    "namePlaceholder": "Nazwa pod ikoną",
+    "confirm": "Dodaj skrót",
     "cancel": "Anuluj"
   },
   "reader": {
@@ -836,6 +838,9 @@
   "dock": {
     "add": "Dodaj aplikację",
     "addTitle": "Aplikacje w Wave Dock",
+    "addSub": "Kliknij, aby dodać lub usunąć",
+    "inDock": "{n} w docku",
+    "customTitle": "Własna strona",
     "customPh": "Adres własnej strony…",
     "addBtn": "Dodaj",
     "back": "Wstecz",
