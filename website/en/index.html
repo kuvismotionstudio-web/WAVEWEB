@@ -14,7 +14,7 @@
   <link rel="icon" href="../assets/icon-64.png" sizes="64x64" />
   <link rel="alternate" hreflang="pl" href="https://kuvismotionstudio-web.github.io/WAVEWEB/" />
   <link rel="alternate" hreflang="en" href="https://kuvismotionstudio-web.github.io/WAVEWEB/en/" />
-  <link rel="stylesheet" href="../style.css?v=1.7.7" />
+  <link rel="stylesheet" href="../style.css?v=1.8.3" />
   <script>
     // Intro plays once per visit (and never with reduced motion).
     try {
@@ -61,6 +61,7 @@
         <a href="#prywatnosc">Privacy</a>
         <a href="#bezpieczenstwo">Security</a>
         <a href="#porownanie">Compare</a>
+        <a href="#galeria">Gallery</a>
         <a href="#nowosci">What's new</a>
         <a href="#faq">FAQ</a>
       </nav>
@@ -103,7 +104,7 @@
           </a>
         </div>
         <p class="hero-meta reveal" data-delay="4">
-          <span data-version>Version 1.8.2</span><span class="sep">·</span>Windows 10 / 11, 64-bit<span class="sep">·</span><span data-size>about 190 MB</span><span class="sep">·</span>Free<span class="dl-count" hidden><span class="sep">·</span><span data-downloads></span></span>
+          <span data-version>Version 1.8.3</span><span class="sep">·</span>Windows 10 / 11, 64-bit<span class="sep">·</span><span data-size>about 190 MB</span><span class="sep">·</span>Free<span class="dl-count" hidden><span class="sep">·</span><span data-downloads></span></span>
         </p>
       </div>
 
@@ -215,6 +216,23 @@
             <h3>Send to phone</h3>
             <p>One click shows a QR code with the tab's address. Scan it and keep reading on your phone.</p>
           </article>
+        </div>
+
+        <div class="dock-show split">
+          <div class="split-text">
+            <span class="eyebrow reveal">Wave Dock in action</span>
+            <h3 class="dock-show-h reveal" data-delay="1">Your apps, always<br /><span class="grad">one click away.</span></h3>
+            <p class="lead reveal" data-delay="2">Hover over the dock and the icons grow under the cursor. The app you click opens in a panel next to the page and keeps running in the background when you close it.</p>
+            <ul class="checks reveal" data-delay="3">
+            <li><b>Each app in its own colour.</b> The panel and highlight take on the colour of Spotify, Discord or WhatsApp.</li>
+            <li><b>Any website as an app.</b> Add it in the picker, with an icon preview.</li>
+            </ul>
+          </div>
+          <div class="split-media reveal" data-delay="2">
+            <div class="media-frame dock-video">
+              <video id="dock-video" src="../assets/dock-demo.mp4" poster="../assets/dock-demo.jpg" width="1280" height="800" muted loop playsinline preload="none" aria-label="Recording: the cursor moves over the Wave Dock, opens Spotify in a panel, then the app picker"></video>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -391,6 +409,40 @@
       </div>
     </section>
 
+    <!-- ========== GALLERY ========== -->
+    <section class="section" id="galeria">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">Gallery</span>
+          <h2>See what it looks like.<br /><span class="grad">No install needed.</span></h2>
+          <p>Real screenshots from the latest version (Polish interface). Click an image to enlarge it.</p>
+        </header>
+        <div class="gal reveal">
+          <div class="gal-tabs" role="tablist" aria-label="Screenshots">
+            <button class="gal-tab active" role="tab" id="gal-tab-home" aria-controls="gal-stage" aria-selected="true" tabindex="0" data-img="../assets/gallery-home.jpg" data-alt="WAVEWEB new tab page with a clock, weather, shortcuts and a quote of the day" data-cap="Clock, weather, shortcuts and a daily quote on every new tab.">Start page</button>
+            <button class="gal-tab" role="tab" id="gal-tab-dock" aria-controls="gal-stage" aria-selected="false" tabindex="-1" data-img="../assets/gallery-dock.jpg" data-alt="Spotify open in the Wave Dock panel next to the new tab page" data-cap="Open Spotify, Messenger or WhatsApp in a panel next to the page, without a new tab.">Wave Dock</button>
+            <button class="gal-tab" role="tab" id="gal-tab-picker" aria-controls="gal-stage" aria-selected="false" tabindex="-1" data-img="../assets/gallery-picker.jpg" data-alt="Wave Dock app picker with apps selected" data-cap="Tick the apps you want close at hand, or add any website.">Dock apps</button>
+            <button class="gal-tab" role="tab" id="gal-tab-shortcut" aria-controls="gal-stage" aria-selected="false" tabindex="-1" data-img="../assets/gallery-shortcut.jpg" data-alt="Add shortcut window with a tile preview for notion.so" data-cap="Type an address and the shortcut name and icon fill in by themselves.">Add shortcut</button>
+            <button class="gal-tab" role="tab" id="gal-tab-privacy" aria-controls="gal-stage" aria-selected="false" tabindex="-1" data-img="../assets/gallery-privacy.jpg" data-alt="Privacy report panel with the number of blocked ads and trackers" data-cap="See live how many ads and trackers were blocked on the page.">Privacy report</button>
+            <button class="gal-tab" role="tab" id="gal-tab-settings" aria-controls="gal-stage" aria-selected="false" tabindex="-1" data-img="../assets/gallery-settings.jpg" data-alt="WAVEWEB settings panel on the General tab" data-cap="Default browser, language and search engine in one clear panel.">Settings</button>
+            <button class="gal-tab" role="tab" id="gal-tab-import" aria-controls="gal-stage" aria-selected="false" tabindex="-1" data-img="../assets/gallery-import.jpg" data-alt="Import from another browser window listing Chrome, Edge and Brave" data-cap="Bookmarks and history from Chrome, Edge or Brave, passwords from a CSV file.">Import from Chrome</button>
+          </div>
+          <div class="gal-stage" id="gal-stage" role="tabpanel" aria-labelledby="gal-tab-home">
+            <button class="gal-zoom" type="button" aria-label="Enlarge">
+              <img class="gal-img" src="../assets/gallery-home.jpg" alt="WAVEWEB new tab page with a clock, weather, shortcuts and a quote of the day" width="1600" height="1000" loading="lazy" />
+            </button>
+            <button class="gal-nav gal-prev" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button class="gal-nav gal-next" type="button" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+          </div>
+          <p class="gal-cap" aria-live="polite"><b>Start page</b><span>Clock, weather, shortcuts and a daily quote on every new tab.</span></p>
+        </div>
+      </div>
+      <dialog class="lightbox" aria-label="Enlarge">
+        <img alt="" width="1600" height="1000" />
+        <button class="lb-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </dialog>
+    </section>
+
     <!-- ========== CHANGELOG (filled from GitHub releases) ========== -->
     <section class="section" id="nowosci" hidden>
       <div class="wrap">
@@ -412,9 +464,10 @@
           <img class="cta-logo" src="../assets/icon-256.png" alt="" width="112" height="112" />
           <h2>Ready for a new wave?</h2>
           <p>Installing takes a moment. Bring over bookmarks and history from Chrome, Edge or Brave in one click, and updates arrive on their own.</p>
+          <a class="cta-guide" href="switch-from-chrome/">Coming from Chrome? See how to switch in 5 minutes →</a>
           <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases/latest" class="btn btn-xl btn-primary btn-glow" data-download>
             <svg class="win" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.1 10.4 4v7.1H3zM11.3 3.9 21 2.5v8.6h-9.7zM3 12h7.4v7.1L3 18zM11.3 12H21v8.5l-9.7-1.4z"/></svg>
-            <span>Download WAVEWEB <small data-version-short>1.8.2</small></span>
+            <span>Download WAVEWEB <small data-version-short>1.8.3</small></span>
             <span class="btn-shine"></span>
           </a>
           <ul class="reqs">
@@ -435,6 +488,10 @@
           <span class="eyebrow">FAQ</span>
           <h2>Common questions</h2>
         </header>
+        <div class="faq-search reveal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="search" id="faq-q" placeholder="Search the questions…" aria-label="Search the questions" autocomplete="off" />
+        </div>
         <div class="faq">
           <details class="reveal">
             <summary>Is WAVEWEB free?</summary>
@@ -458,13 +515,22 @@
           </details>
           <details class="reveal">
             <summary>How do I bring bookmarks over from another browser?</summary>
-            <p>Choose import in settings. WAVEWEB reads bookmarks and history directly from Chrome, Edge or Brave. From any other browser, move bookmarks over with an HTML file.</p>
+            <p>Choose import in settings. WAVEWEB reads bookmarks and history directly from Chrome, Edge or Brave, and passwords from a CSV file. From any other browser, move bookmarks over with an HTML file. The guide <a href="switch-from-chrome/">How to switch from Chrome</a> walks through it step by step.</p>
+          </details>
+          <details class="reveal">
+            <summary>Can I make WAVEWEB my default browser?</summary>
+            <p>Yes. In Settings → General, click "Make default". Windows opens its own Settings, where you confirm the choice with one click. From then on, links from other apps open in WAVEWEB.</p>
+          </details>
+          <details class="reveal">
+            <summary>Can I turn off the start-up intro?</summary>
+            <p>Yes. In Settings → Appearance, turn on "Skip intro" and the browser opens straight away.</p>
           </details>
           <details class="reveal">
             <summary>How do updates work?</summary>
             <p>WAVEWEB checks for new versions itself, downloads them in the background and installs them when you close it. Extensions update once a day.</p>
           </details>
         </div>
+        <p class="faq-empty" hidden>Nothing found. <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/issues" target="_blank" rel="noopener">Ask on GitHub →</a></p>
       </div>
     </section>
   </main>
@@ -480,6 +546,7 @@
         <a href="https://github.com/kuvismotionstudio-web/WAVEWEB" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases" target="_blank" rel="noopener">Changelog</a>
         <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/PRIVACY.md" target="_blank" rel="noopener">Privacy policy</a>
+        <a href="switch-from-chrome/">Switch from Chrome</a>
         <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/issues" target="_blank" rel="noopener">Report a problem</a>
         <a href="../" hreflang="pl" lang="pl">Polski</a>
       </nav>
@@ -487,6 +554,6 @@
     </div>
   </footer>
 
-  <script src="../script.js?v=1.7.7"></script>
+  <script src="../script.js?v=1.8.3"></script>
 </body>
 </html>

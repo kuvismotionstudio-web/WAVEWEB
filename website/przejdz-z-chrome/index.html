@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jak przejść z Chrome do WAVEWEB — poradnik krok po kroku</title>
+  <meta name="description" content="Przenieś zakładki, historię, hasła i rozszerzenia z Google Chrome do WAVEWEB w około 5 minut. Poradnik krok po kroku." />
+  <meta name="theme-color" content="#07070d" />
+  <meta property="og:title" content="Jak przejść z Chrome do WAVEWEB" />
+  <meta property="og:description" content="Przenieś zakładki, historię, hasła i rozszerzenia z Google Chrome do WAVEWEB w około 5 minut. Poradnik krok po kroku." />
+  <meta property="og:image" content="https://kuvismotionstudio-web.github.io/WAVEWEB/assets/gallery-import.jpg" />
+  <meta property="og:url" content="https://kuvismotionstudio-web.github.io/WAVEWEB/przejdz-z-chrome/" />
+  <link rel="canonical" href="https://kuvismotionstudio-web.github.io/WAVEWEB/przejdz-z-chrome/" />
+  <link rel="icon" href="../assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="../assets/icon-64.png" sizes="64x64" />
+  <link rel="alternate" hreflang="pl" href="https://kuvismotionstudio-web.github.io/WAVEWEB/przejdz-z-chrome/" />
+  <link rel="alternate" hreflang="en" href="https://kuvismotionstudio-web.github.io/WAVEWEB/en/switch-from-chrome/" />
+  <link rel="stylesheet" href="../style.css?v=1.8.3" />
+</head>
+<body class="guide-page">
+  <div class="scroll-progress" aria-hidden="true"></div>
+  <div class="bg" aria-hidden="true">
+    <div class="aurora a1"></div>
+    <div class="aurora a2"></div>
+    <div class="aurora a3"></div>
+    <canvas id="stars"></canvas>
+    <div class="grain"></div>
+  </div>
+  <div class="cursor-light" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav-inner">
+      <a href="../" class="brand" aria-label="WAVEWEB, strona główna">
+        <img src="../assets/icon.svg" alt="" width="30" height="30" />
+        <span>WAVEWEB</span>
+      </a>
+      <nav class="nav-links" aria-label="Sekcje">
+        <a href="../#funkcje">Funkcje</a>
+        <a href="../#galeria">Galeria</a>
+        <a href="../#faq">FAQ</a>
+      </nav>
+      <a href="../en/switch-from-chrome/" class="lang-switch" hreflang="en" lang="en" title="English version">EN</a>
+      <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases/latest" class="btn btn-sm btn-primary nav-cta" data-download>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></svg>
+        Pobierz
+      </a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="guide-hero">
+      <div class="wrap">
+        <span class="eyebrow reveal">Poradnik</span>
+        <h1 class="guide-title reveal" data-delay="1">Przejdź z Chrome<br /><span class="grad">w 5 minut.</span></h1>
+        <p class="lead reveal" data-delay="2">Zabierzesz ze sobą wszystko, co ważne: zakładki, historię, hasła i rozszerzenia. Pod spodem jest ten sam silnik Chromium, więc strony działają tak samo jak w Chrome.</p>
+        <div class="guide-meta reveal" data-delay="3"><span>5 kroków</span><span>ok. 5 minut</span><span>Nic nie tracisz</span></div>
+      </div>
+    </section>
+
+    <section class="section guide-steps-sec">
+      <div class="wrap">
+        <ol class="steps">
+          <li class="step reveal">
+            <div class="step-num" aria-hidden="true">1</div>
+            <div class="step-body">
+              <span class="step-lbl">Krok 1</span>
+              <h2>Pobierz i zainstaluj WAVEWEB</h2>
+              <p>Pobierz instalator i uruchom go. Instalacja trwa chwilę. Przy pierwszym starcie WAVEWEB przeprowadzi Cię przez krótką konfigurację, w której od razu możesz zaimportować dane z Chrome.</p>
+              <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases/latest" class="btn btn-lg btn-primary step-btn" data-download><svg class="win" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.1 10.4 4v7.1H3zM11.3 3.9 21 2.5v8.6h-9.7zM3 12h7.4v7.1L3 18zM11.3 12H21v8.5l-9.7-1.4z"/></svg><span>Pobierz WAVEWEB <small data-version-short>1.8.3</small></span></a><p class="step-note">Windows 10 lub 11 (64-bit). Za darmo, bez konta.</p>
+            </div>
+          </li>
+          <li class="step reveal has-shot">
+            <div class="step-num" aria-hidden="true">2</div>
+            <div class="step-body">
+              <span class="step-lbl">Krok 2</span>
+              <h2>Przenieś zakładki i historię</h2>
+              <p>Otwórz <b>Ustawienia → Ogólne → Import z innej przeglądarki</b>. WAVEWEB sam znajdzie Chrome, Edge i Brave, razem z ich profilami. Wybierz przeglądarkę, zaznacz <b>Zakładki</b> i <b>Historia</b>, a potem kliknij <b>Importuj</b>. Trwa to kilka sekund.</p>
+              <div class="step-tip"><div class="tip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></div><span>Używasz innej przeglądarki? Wyeksportuj z niej zakładki do pliku HTML i wczytaj go przyciskiem <b>Importuj</b> w panelu zakładek.</span></div>
+            </div>
+            <button class="step-shot media-frame" type="button" aria-label="Powiększ: Okno importu z innej przeglądarki z listą Chrome, Edge i Brave"><img src="../assets/gallery-import.jpg" alt="Okno importu z innej przeglądarki z listą Chrome, Edge i Brave" width="1600" height="1000" loading="lazy" /></button>
+          </li>
+          <li class="step reveal">
+            <div class="step-num" aria-hidden="true">3</div>
+            <div class="step-body">
+              <span class="step-lbl">Krok 3</span>
+              <h2>Zabierz hasła</h2>
+              <p>W Chrome otwórz <b>Ustawienia → Hasła</b> i wybierz <b>Eksportuj hasła</b>. Chrome zapisze je w pliku CSV. W WAVEWEB odblokuj menedżer haseł WavePass, a potem w tym samym oknie importu kliknij <b>Importuj hasła z pliku CSV</b> i wskaż zapisany plik.</p>
+              <div class="step-tip warn"><div class="tip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 10v4M12 17.5v.01"/></svg></div><span><b>Po imporcie usuń plik CSV.</b> Hasła są w nim zapisane jawnie, więc nie zostawiaj go na dysku ani w chmurze.</span></div>
+            </div>
+          </li>
+          <li class="step reveal">
+            <div class="step-num" aria-hidden="true">4</div>
+            <div class="step-body">
+              <span class="step-lbl">Krok 4</span>
+              <h2>Zainstaluj swoje rozszerzenia</h2>
+              <p>Otwórz w WAVEWEB stronę rozszerzenia w Chrome Web Store i kliknij <b>Dodaj do WAVEWEB</b>. Większość rozszerzeń, które zmieniają wygląd i zawartość stron, działa od razu. Aktualizują się same raz dziennie.</p>
+              <div class="step-tip"><div class="tip-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></div><span>Blokera reklam nie musisz instalować. WAVEWEB ma własny, włączony od pierwszego uruchomienia.</span></div>
+            </div>
+          </li>
+          <li class="step reveal has-shot">
+            <div class="step-num" aria-hidden="true">5</div>
+            <div class="step-body">
+              <span class="step-lbl">Krok 5</span>
+              <h2>Ustaw WAVEWEB jako domyślną przeglądarkę</h2>
+              <p>W <b>Ustawieniach → Ogólne</b> kliknij <b>Ustaw jako domyślną</b>. Windows otworzy swoje Ustawienia na stronie WAVEWEB, gdzie zatwierdzasz wybór jednym kliknięciem. Od teraz linki z poczty, komunikatorów i innych programów otwierają się w WAVEWEB.</p>
+              
+            </div>
+            <button class="step-shot media-frame" type="button" aria-label="Powiększ: Panel ustawień WAVEWEB z przyciskiem Ustaw jako domyślną"><img src="../assets/gallery-settings.jpg" alt="Panel ustawień WAVEWEB z przyciskiem Ustaw jako domyślną" width="1600" height="1000" loading="lazy" /></button>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">Co zyskujesz</span>
+          <h2>Wszystko, co miałeś w Chrome.<br /><span class="dim">I trochę więcej.</span></h2>
+        </header>
+        <div class="bento gain-grid">
+          <article class="card spot reveal" data-delay="0">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+            <h3>Mniej reklam, od razu</h3>
+            <p>Wbudowane blokowanie reklam i trackerów działa bez instalowania czegokolwiek. Raport prywatności pokazuje, co zablokowano.</p>
+          </article>
+          <article class="card spot reveal" data-delay="1">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></div>
+            <h3>Wave AI na Twoim komputerze</h3>
+            <p>Asystent streści, przetłumaczy i wyjaśni stronę. Domyślnie działa lokalnie, bez wysyłania treści do internetu.</p>
+          </article>
+          <article class="card spot reveal" data-delay="2">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></div>
+            <h3>Wave Dock i przestrzenie</h3>
+            <p>Spotify, Messenger czy WhatsApp w panelu z boku, a karty pogrupowane w przestrzenie robocze.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section cta" id="pobierz">
+      <div class="wrap">
+        <div class="cta-card reveal">
+          <div class="cta-orbit" aria-hidden="true"><i></i><i></i><i></i></div>
+          <img class="cta-logo" src="../assets/icon-256.png" alt="" width="112" height="112" />
+          <h2>Gotowy na przeprowadzkę?</h2>
+          <p>Zakładki, historia i hasła przejdą z Tobą. Aktualizacje przychodzą same.</p>
+          <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases/latest" class="btn btn-xl btn-primary btn-glow" data-download>
+            <svg class="win" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.1 10.4 4v7.1H3zM11.3 3.9 21 2.5v8.6h-9.7zM3 12h7.4v7.1L3 18zM11.3 12H21v8.5l-9.7-1.4z"/></svg>
+            <span>Pobierz WAVEWEB <small data-version-short>1.8.3</small></span>
+            <span class="btn-shine"></span>
+          </a>
+          <a class="all-releases" href="../">← Wróć na stronę główną</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="lightbox" aria-label="Powiększ">
+    <img alt="" width="1600" height="1000" />
+    <button class="lb-close" type="button" aria-label="Zamknij"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </dialog>
+
+  <footer class="footer">
+    <div class="wrap foot-inner">
+      <div class="foot-brand">
+        <a href="../" class="brand"><img src="../assets/icon.svg" alt="" width="26" height="26" /><span>WAVEWEB</span></a>
+        <p>Zasilany przez <b class="astro">ASTROWORLD</b></p>
+      </div>
+      <nav class="foot-links" aria-label="Stopka">
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases" target="_blank" rel="noopener">Lista zmian</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/PRIVACY.md" target="_blank" rel="noopener">Polityka prywatności</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/issues" target="_blank" rel="noopener">Zgłoś problem</a>
+      </nav>
+      <p class="copy">© <span id="year">2026</span> WAVEWEB · Licencja MIT</p>
+    </div>
+  </footer>
+
+  <script src="../script.js?v=1.8.3"></script>
+</body>
+</html>

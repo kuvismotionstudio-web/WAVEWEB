@@ -23,7 +23,8 @@
     latest: 'Najnowsza',
   };
 
-  document.getElementById('year').textContent = new Date().getFullYear();
+  const yearEl = document.getElementById('year');
+  if (yearEl) yearEl.textContent = new Date().getFullYear();
 
   // ---------- Releases: installer link, version, size, changelog, downloads ----------
   // One request feeds everything. Without it the page keeps the links to the
@@ -73,7 +74,7 @@
   }
 
   function renderChangelog(list, latest) {
-    if (!list.length) return;
+    if (!list.length || !$('#releases')) return;
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\x60(.+?)\x60/g, '<code>$1</code>');
     const MAX = 4;
@@ -100,9 +101,12 @@
   }
 
   // Nav "Pobierz" scrolls to the download section; the big buttons download.
+  // (Subpages have no download section: there the button downloads directly.)
   $('.nav-cta')?.addEventListener('click', e => {
+    const target = $('#pobierz');
+    if (!target) return;
     e.preventDefault();
-    $('#pobierz').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
   });
 
   // ---------- Nav state ----------
@@ -117,7 +121,7 @@
   addEventListener('scroll', onScroll, { passive: true });
 
   const links = $$('.nav-links a');
-  const sections = links.map(a => $(a.getAttribute('href'))).filter(Boolean);
+  const sections = links.map(a => a.getAttribute('href')).filter(h => /^#[\w-]+$/.test(h)).map(h => $(h)).filter(Boolean);
   const navObs = new IntersectionObserver(entries => {
     entries.forEach(en => {
       if (!en.isIntersecting) return;
@@ -162,6 +166,11 @@
     });
   });
   $$('[data-count]').forEach(el => countObs.observe(el));
+
+  setupGallery();
+  setupStepShots();
+  setupFaqSearch();
+  setupDockVideo();
 
   if (reduced) {
     // no autoplaying video: show its poster frame
@@ -213,6 +222,7 @@
   const shot = $('#hero-shot');
   const stage = $('.shot-stage');
   let tiltX = 0, tiltY = 0, curY = 0, curX = 0;
+  if (shot && stage) {
   stage.addEventListener('pointermove', e => {
     const r = stage.getBoundingClientRect();
     tiltY = ((e.clientX - r.left) / r.width - 0.5) * 6;
@@ -233,6 +243,7 @@
     requestAnimationFrame(shotLoop);
   };
   requestAnimationFrame(shotLoop);
+  }
 
   // ---------- Tilted screenshot frames ----------
   $$('.tilt').forEach(frame => {
@@ -250,6 +261,7 @@
 
   // ---------- Star field (like the browser's new tab) ----------
   const canvas = $('#stars');
+  if (!canvas) { setupThemes(); return; }
   const ctx = canvas.getContext('2d');
   let stars = [], w = 0, h = 0, dpr = 1;
   const resize = () => {
@@ -283,6 +295,153 @@
   requestAnimationFrame(drawStars);
 
   setupThemes();
+
+  // ---------- Gallery: tabs swap the big screenshot, a click opens it full size ----------
+  function setupGallery() {
+    const tabs = $$('.gal-tab');
+    if (!tabs.length) return;
+    const img = $('.gal-img'), cap = $('.gal-cap'), stageEl = $('#gal-stage');
+    const box = $('.lightbox'), boxImg = box && $('img', box);
+    let cur = 0, swapTimer = 0;
+    const show = (i, focus) => {
+      i = (i + tabs.length) % tabs.length;
+      const tab = tabs[i];
+      tabs.forEach((b, k) => {
+        b.classList.toggle('active', k === i);
+        b.setAttribute('aria-selected', k === i);
+        b.tabIndex = k === i ? 0 : -1;
+      });
+      if (focus) tab.focus();
+      stageEl.setAttribute('aria-labelledby', tab.id);
+      cap.innerHTML = '';
+      const b = document.createElement('b'); b.textContent = tab.textContent;
+      const s = document.createElement('span'); s.textContent = tab.dataset.cap;
+      cap.append(b, s);
+      if (i === cur && img.getAttribute('src') === tab.dataset.img) return;
+      cur = i;
+      clearTimeout(swapTimer);
+      img.classList.add('swap');
+      swapTimer = setTimeout(() => {
+        img.onload = () => img.classList.remove('swap');
+        img.src = tab.dataset.img;
+        img.alt = tab.dataset.alt;
+        if (img.complete) img.classList.remove('swap');
+      }, reduced ? 0 : 200);
+    };
+    tabs.forEach((b, i) => b.addEventListener('click', () => show(i)));
+    // arrow keys move between tabs (ARIA tabs pattern)
+    $('.gal-tabs').addEventListener('keydown', e => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); show(e.key === 'Home' ? 0 : tabs.length - 1, true); }
+      else if (d) { e.preventDefault(); show(cur + d, true); }
+    });
+    $('.gal-prev').addEventListener('click', () => show(cur - 1));
+    $('.gal-next').addEventListener('click', () => show(cur + 1));
+    // swipe on touch screens
+    let sx = null;
+    stageEl.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    stageEl.addEventListener('touchend', e => {
+      if (sx === null) return;
+      const dx = e.changedTouches[0].clientX - sx; sx = null;
+      if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1));
+    });
+    // preload the rest once the gallery is near
+    const pre = new IntersectionObserver(en => {
+      if (!en[0].isIntersecting) return;
+      pre.disconnect();
+      tabs.forEach(b => { new Image().src = b.dataset.img; });
+    }, { rootMargin: '400px' });
+    pre.observe(stageEl);
+    if (!box || !box.showModal) return;
+    $('.gal-zoom').addEventListener('click', () => {
+      boxImg.src = img.src; boxImg.alt = img.alt;
+      box.showModal();
+    });
+    $('.lb-close', box).addEventListener('click', () => box.close());
+    box.addEventListener('click', e => { if (e.target === box) box.close(); });
+    box.addEventListener('keydown', e => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!d) return;
+      show(cur + d);
+      boxImg.src = tabs[cur].dataset.img; boxImg.alt = tabs[cur].dataset.alt;
+    });
+  }
+
+  // ---------- Guide screenshots open full size ----------
+  function setupStepShots() {
+    const box = $('.lightbox'), shots = $$('.step-shot');
+    if (!box || !box.showModal || !shots.length) return;
+    const boxImg = $('img', box);
+    shots.forEach(b => b.addEventListener('click', () => {
+      const im = $('img', b);
+      boxImg.src = im.currentSrc || im.src; boxImg.alt = im.alt;
+      box.showModal();
+    }));
+    $('.lb-close', box).addEventListener('click', () => box.close());
+    box.addEventListener('click', e => { if (e.target === box) box.close(); });
+  }
+
+  // ---------- FAQ search: filters questions as you type, marks the matches ----------
+  function setupFaqSearch() {
+    const input = $('#faq-q');
+    if (!input) return;
+    const items = $$('.faq details');
+    const empty = $('.faq-empty');
+    // same length as the input, so indexes in the folded text match the original
+    const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').toLowerCase();
+    const originals = items.map(d => d.innerHTML);
+    const mark = (root, q) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach(node => {
+        const text = node.nodeValue.normalize('NFC');
+        const f = fold(text);
+        if (f.length !== text.length || !f.includes(q)) return;
+        const frag = document.createDocumentFragment();
+        let at = 0, i;
+        while ((i = f.indexOf(q, at)) !== -1) {
+          frag.append(text.slice(at, i));
+          const m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length);
+          frag.append(m);
+          at = i + q.length;
+        }
+        frag.append(text.slice(at));
+        node.replaceWith(frag);
+      });
+    };
+    let timer = 0;
+    const run = () => {
+      const q = fold(input.value.trim());
+      let shown = 0;
+      items.forEach((d, k) => {
+        d.innerHTML = originals[k];
+        if (!q) { d.hidden = false; return; }
+        const hit = fold(d.textContent).includes(q);
+        d.hidden = !hit;
+        if (!hit) return;
+        shown++;
+        d.classList.add('in'); // never leave a match waiting for its scroll reveal
+        d.open = q.length >= 3 && fold(d.querySelector('p')?.textContent || '').includes(q);
+        mark(d, q);
+      });
+      if (empty) empty.hidden = !q || shown > 0;
+    };
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 80); });
+    input.addEventListener('keydown', e => { if (e.key === 'Escape' && input.value) { input.value = ''; run(); } });
+  }
+
+  // ---------- Wave Dock video: plays only while on screen ----------
+  function setupDockVideo() {
+    const v = document.getElementById('dock-video');
+    if (!v) return;
+    if (reduced) { v.controls = true; return; }
+    const obs = new IntersectionObserver(en => {
+      if (en[0].isIntersecting) v.play().catch(() => { v.controls = true; });
+      else v.pause();
+    }, { threshold: 0.35 });
+    obs.observe(v);
+  }
 
   // ---------- Theme picker: recolours the page and swaps the screenshot ----------
   function setupThemes() {

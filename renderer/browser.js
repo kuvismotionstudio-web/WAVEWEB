@@ -1281,84 +1281,106 @@ function renderTopSites() {
 
 // ===== NEWTAB QUOTE =====
 const MOTIVATIONAL_QUOTES = [
-  "Jedynym sposobem na wykonanie wielkiej pracy jest pokochanie tego, co robisz.",
-  "Bądź głodny, bądź szalony.",
-  "Nieważne, jak wolno idziesz, ważne żebyś nie przestawał.",
-  "Przyszłość należy do tych, którzy wierzą w piękno swoich marzeń.",
-  "W trudnościach kryje się szansa.",
-  "Uwierz, że możesz, a będziesz w połowie drogi.",
-  "Sukces to nie koniec, porażka to nie koniec — liczy się odwaga, by kontynuować.",
-  "To co za nami i to co przed nami to drobnostki wobec tego, co w nas.",
-  "Najlepszy czas na zasadzenie drzewa był 20 lat temu. Drugi najlepszy jest teraz.",
-  "Wszystko, czego pragniesz, jest po drugiej stronie strachu.",
-  "Rób to, co możesz, z tym co masz, tam gdzie jesteś.",
-  "Zachowuj się tak, jakby to co robisz miało znaczenie. Bo ma.",
-  "To, co osiągamy wewnętrznie, zmieni zewnętrzną rzeczywistość.",
-  "Jedyna niemożliwa podróż to ta, której nigdy nie rozpoczniesz.",
-  "Umysł to wszystko. Czym myślisz, tym się stajesz.",
-  "Twój czas jest ograniczony, nie marnuj go żyjąc cudzym życiem.",
-  "Najlepsza zemsta to spektakularny sukces.",
-  "Czasem później oznacza nigdy. Zrób to teraz.",
-  "Wielkie umysły dyskutują o ideach, przeciętne o wydarzeniach, małe o ludziach.",
-  "Bądź zmianą, którą chcesz widzieć w świecie.",
-  "Jeśli spojrzysz na to, co masz w życiu, zawsze będziesz miał więcej.",
-  "Życie dzieje się, gdy jesteś zajęty snuciem innych planów.",
-  "Zabieraj się do życia albo zabieraj się do umierania.",
-  "Nie trafiasz w 100% strzałów, których nie oddajesz.",
-  "Czy myślisz, że możesz, czy myślisz, że nie możesz — i tak masz rację.",
-  "Jedyną osobą, którą masz się stać, jest ta, którą zdecydujesz się być.",
-  "Idź śmiało w kierunku swoich marzeń. Żyj życiem, które sobie wyobraziłeś.",
-  "Sekretem sukcesu jest zacząć.",
-  "Nie poniosłem porażki. Odkryłem 10 000 sposobów, które nie działają.",
-  "Nie to, czy upadniesz, ale czy podniesiesz się, ma znaczenie.",
-  "Podróż tysiąca mil zaczyna się od pierwszego kroku.",
-  "Wiedzieć to za mało, trzeba stosować. Chcieć to za mało, trzeba działać.",
-  "Wyobraźnia jest ważniejsza niż wiedza.",
-  "Jeśli potrafisz to wyśnić, potrafisz tego dokonać.",
-  "Nie dąż do bycia sukcesem, ale do bycia wartością.",
-  "Kreatywność to inteligencja, która się bawi.",
-  "Jedyną granicą naszego jutra będą nasze dzisiejsze wątpliwości.",
-  "Nie czekaj, aż żelazo będzie gorące — rozgrzej je uderzając.",
-  "To, co zyskujesz osiągając cele, jest mniej ważne niż to, kim się stajesz.",
-  "Sposób na rozpoczęcie to przestać gadać i zacząć działać.",
-  "Przyszłość zależy od tego, co robisz dzisiaj.",
-  "Nie pozwól, by wczoraj zajęło zbyt wiele z dzisiaj.",
-  "Możemy napotkać wiele porażek, ale nie możemy dać się pokonać.",
-  "Jedyny sposób odkrycia granic możliwego to przekroczyć je w kierunku niemożliwego.",
-  "Skoncentruj się na byciu produktywnym, nie tylko zajętym.",
-  "Jeśli chcesz się podnieść, podnieś kogoś innego.",
-  "Ograniczenia istnieją tylko w naszych umysłach. Gdy używamy wyobraźni, możliwości stają się nieograniczone.",
-  "Największa chwała w życiu nie leży w tym, że nigdy nie upadamy, ale w tym, że podnosimy się za każdym razem.",
-  "Zacznij tam, gdzie jesteś. Użyj tego, co masz. Zrób, co możesz.",
-  "Wytrwałość to nie jeden długi wyścig — to wiele krótkich wyścigów jeden po drugim.",
-  "Nie da się wypić oceanu jednym łykiem. Pij po trochu, krok po kroku.",
-  "97% myśli to powtórki. Działanie kończy spirale, bo rusza rzeczy naprzód.",
-  "Overthinking wie co jest złe, a nie co jest dobre. Przestań szukać problemów — zacznij szukać rozwiązań.",
-  "Nie myśl o tym, co mogłoby pójść źle. Pomyśl o tym, co możesz zrobić dobrze.",
-  "Umysł to wspaniały sługa, ale okropny pan. Nie pozwól mu przejąć sterów.",
-  "Twoje myśli to nie fakty. To tylko odgłosy mózgu.",
-  "Cisza w głowie nie jest celem. Celem jest spokój, że robisz wszystko, co możesz.",
-  "Kiedy zamartwiać się zaczyna, zacznij działać. Działanie rozprasza ciemność.",
-  "Idealny plan to ten, który zaczynasz dziś — nie ten, który dogrywasz we własnej głowie.",
-  "Analiza paraliżuje. Podjęcie decyzji uwalnia.",
-  "Możesz rozważyć gałąź po gałęzi, albo wejść na drzewo. Wybierz wejście.",
-  "Troska o szczegóły jest dobra, dopóki nie zabija całości. Zrób pierwszy krok.",
-  "Świat nie ustawi się po Twojej myśli, ale Ty możesz ustawić swoją myśl na działaniu.",
-  "Cokolwiek byś nie przemyślał po raz setny, prawdopodobne, że masz już odpowiedź.",
+  "Nikt nie przyjdzie zrobić tego za ciebie. Wstawaj.",
+  "Motywacja przychodzi po pierwszym kroku, nie przed nim.",
+  "Za rok podziękujesz sobie za to, co zrobisz dziś.",
+  "Zmęczenie mija. Duma zostaje.",
+  "Nie musisz mieć ochoty. Musisz zacząć.",
+  "Wymówki nic nie ważą, a i tak cię przygniatają.",
+  "Dyscyplina robi to, czego motywacji się nie chce.",
+  "Mały krok dziś bije wielki plan na kiedyś.",
+  "Twoja konkurencja właśnie pracuje. A ty?",
+  "Strach to znak, że idziesz w dobrą stronę.",
+  "Gotowość to mit. Zacznij, zanim poczujesz pewność.",
+  "Twoje „kiedyś” właśnie się skończyło.",
+  "Odpuść perfekcję. Dowieź.",
+  "Nie czekaj na idealny moment. Zrób go.",
+  "Każde powtórzenie się liczy. Nawet to brzydkie.",
+  "Trudno teraz, łatwiej potem. Łatwo teraz, trudniej potem.",
+  "Przestań planować. Zrób pierwszą rzecz z listy.",
+  "Porażka to nie wyrok. To dane.",
+  "Ktoś z mniejszym talentem właśnie robi to, o czym ty tylko myślisz.",
+  "Pięć minut. Tylko tyle. Reszta przyjdzie sama.",
+  "Komfort jest miły. Ale nic w nim nie rośnie.",
+  "Nie negocjuj ze sobą. Działaj.",
+  "Twoje przyszłe ja patrzy. Daj mu powód do dumy.",
+  "Wolno to wciąż szybciej niż wcale.",
+  "Nie konkuruj z innymi. Bądź lepszą wersją siebie z wczoraj.",
+  "Zrób dziś coś, za co jutro przybijesz sobie piątkę.",
+  "Głowa mówi „nie dam rady”. Ciało jeszcze nie skończyło.",
+  "Ambicja bez działania to tylko marzenie z lepszym PR-em.",
+  "Nikt nie liczy twoich upadków. Liczy się, że wstajesz.",
+  "Ciężka praca nie gwarantuje sukcesu. Brak pracy gwarantuje porażkę.",
+  "Odłóż telefon. Weź się za swoje.",
+  "Każdy mistrz zaczynał od zera.",
+  "Nie pytaj, czy dasz radę. Zapytaj, kiedy zaczynasz.",
+  "Wątpliwości giną w ruchu.",
+  "Dziś nie musi być idealnie. Musi być zrobione.",
+  "Twoja granica jest dalej, niż myślisz. Sprawdź.",
+  "Znajdziesz sposób albo wymówkę. Wybierz.",
+  "Mimo zmęczenia. Mimo stresu. Ale zrób to.",
+  "Sukces to nudne rzeczy robione codziennie.",
+  "Najtrudniejsze jest pierwsze kliknięcie. Kliknij.",
+  "Zamknij kartę z memami. Otwórz tę z celem.",
+  "Każda godzina zainwestowana dziś kiedyś zapracuje na ciebie.",
+  "Lepiej spróbować i przegrać, niż całe życie się zastanawiać.",
+  "Wiek, czas, pieniądze. Wymówki mają wiele imion.",
+  "Najgorsze zadanie zrób jako pierwsze. Reszta dnia pójdzie z górki.",
+  "Twoim celom jest obojętne, jak się dziś czujesz.",
+  "Postęp jest, nawet gdy go nie widać. Nie przestawaj.",
+  "Pracuj tak, żeby nie dało się cię zignorować.",
+  "Ludzie zobaczą efekt. Ty znasz cenę. Warto.",
+  "Do sukcesu nie ma windy. Są schody. Wchodź.",
+  "Odwaga to nie brak strachu. To ruch mimo niego.",
+  "Jeszcze jeden krok. Zawsze jeszcze jeden.",
+  "Za tydzień ten problem będzie wspomnieniem. Rozwiąż go dziś.",
+  "Brak energii? Ruch ją produkuje. Wstań i zacznij.",
+  "Talent otwiera drzwi. Upór przez nie przechodzi.",
+  "Dziś siejesz. Jutro zbierasz.",
+  "Marzenie bez terminu to tylko życzenie. Ustal datę.",
+  "To, kim chcesz być, zaczyna się od tego, co zrobisz w ciągu najbliższej godziny.",
+  "Przestań przewijać. Zacznij tworzyć.",
+  "Nie masz czasu? Masz priorytety.",
 ];
+
+const QUOTE_INTERVAL_MS = 15000;
+let _quoteIdx = -1;
 
 function renderNewtabQuote() {
   const el = $('newtab-quote');
-  if (!el) return;
+  const textEl = $('newtab-quote-text');
+  if (!el || !textEl) return;
   const quotes = (DICT?.quotes && DICT.quotes.length) ? DICT.quotes : MOTIVATIONAL_QUOTES;
-  const idx = Math.floor(Math.random() * quotes.length);
-  el.textContent = quotes[idx];
+  // Never show the same quote twice in a row
+  let idx = Math.floor(Math.random() * quotes.length);
+  if (quotes.length > 1 && idx === _quoteIdx) idx = (idx + 1) % quotes.length;
+  _quoteIdx = idx;
+  textEl.textContent = quotes[idx];
+  el.style.setProperty('--quote-interval', QUOTE_INTERVAL_MS + 'ms');
   el.classList.remove('quote-fade');
   void el.offsetWidth;
   el.classList.add('quote-fade');
   if (_quoteTimer) clearTimeout(_quoteTimer);
-  _quoteTimer = setTimeout(renderNewtabQuote, 15000);
+  _quoteTimer = null;
+  // The progress bar's animation drives the rotation, so hovering the card
+  // (which pauses the bar) also pauses the quote. With reduced motion the bar
+  // is static, so fall back to a plain timer.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    _quoteTimer = setTimeout(renderNewtabQuote, QUOTE_INTERVAL_MS);
+  }
 }
+
+(() => {
+  const el = $('newtab-quote');
+  if (!el) return;
+  el.querySelector('.nt-quote-progress')?.addEventListener('animationend', (e) => {
+    if (e.animationName === 'quoteProgress') renderNewtabQuote();
+  });
+  el.addEventListener('click', renderNewtabQuote);
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); renderNewtabQuote(); }
+  });
+})();
 
 // ===== NEW TAB WAVE CANVAS =====
 function initNewtabWaves() {
