@@ -653,6 +653,9 @@ function createWindow() {
     frame: false,
     titleBarStyle: 'hidden',
     backgroundColor: '#07070d',
+    // Shown once the first frame is painted, already maximized, so the window
+    // does not appear small and then jump to full size.
+    show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -662,6 +665,10 @@ function createWindow() {
     },
   });
 
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.maximize();
+    mainWindow.show();
+  });
   mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
   mainWindow.webContents.on('did-attach-webview', (_event, contents) => configureWebview(contents));
   mainWindow.webContents.on('will-attach-webview', (event, _preferences, params) => {
