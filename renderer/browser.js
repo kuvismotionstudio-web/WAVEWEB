@@ -4844,16 +4844,22 @@ function showUpdateToast(html, duration) {
 
 // The update window and the first-run onboarding live in intro.js.
 
-// The intro plays for at least a moment even when start-up is instant, so
-// it reads as an intro and not as a flicker.
+// The intro plays to the end (wave drawn, name in) even when start-up is
+// instant, then zooms away while the browser rises in behind it.
 function dismissSplash() {
   const splash = $('splash');
-  if (!splash) return;
-  const wait = Math.max(0, 2100 - performance.now());
-  setTimeout(() => {
+  if (!splash || splash.dataset.leaving) return;
+  splash.dataset.leaving = '1';
+  const word = splash.querySelector('.intro-word');
+  const playing = word ? word.getAnimations().map(a => a.finished.catch(() => {})) : [];
+  // A hidden window may not advance animations; never hold the browser back for long.
+  Promise.race([Promise.all(playing), new Promise(r => setTimeout(r, 2500))]).then(() => {
+    const root = document.documentElement;
+    root.classList.add('ww-entering');
     splash.classList.add('fade-out');
     setTimeout(() => splash.remove(), 750);
-  }, wait);
+    setTimeout(() => root.classList.remove('ww-entering'), 1300);
+  });
 }
 
 // ===== ESCAPE HELPER =====

@@ -325,12 +325,6 @@
     "lookalikeTitle": "This address imitates another site",
     "lookalikeReason": "The address looks almost like {brand}, but it is a different site. This is how pages that steal passwords and card details look. If you meant to visit {brand}, type the address yourself."
   },
-  "splash": {
-    "init": "Initializing engine…",
-    "core": "Loading AI core…",
-    "almost": "Almost ready…",
-    "tag": "Fast · Private · Yours"
-  },
   "search": {
     "urlPlaceholder": "Search or enter URL...",
     "history": "Search history...",

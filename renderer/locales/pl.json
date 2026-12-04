@@ -329,12 +329,6 @@
     "lookalikeTitle": "Ten adres udaje inną stronę",
     "lookalikeReason": "Adres wygląda prawie jak {brand}, ale to inna witryna. Tak wyglądają strony wyłudzające hasła i dane kart. Jeśli chcesz wejść na {brand}, wpisz adres samodzielnie."
   },
-  "splash": {
-    "init": "Inicjalizacja silnika…",
-    "core": "Ładowanie rdzenia AI…",
-    "almost": "Prawie gotowe…",
-    "tag": "Szybka · Prywatna · Twoja"
-  },
   "search": {
     "urlPlaceholder": "Szukaj lub wpisz adres URL...",
     "history": "Szukaj w historii...",

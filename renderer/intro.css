@@ -3,7 +3,8 @@
    ============================================================ */
 
 /* ============================================================
-   SPLASH
+   INTRO (same as the website): the wave draws itself, the name
+   sharpens in, then the intro zooms away into the browser.
    ============================================================ */
 #splash {
   position: fixed;
@@ -11,186 +12,71 @@
   z-index: 100000;
   display: grid;
   place-items: center;
-  overflow: hidden;
-  background: var(--bg-0);
-  color: var(--text-1);
-  opacity: 1;
-  transform: none;
-  filter: none;
-  transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.75, 0.25, 1), filter 0.6s ease;
+  background: radial-gradient(600px 400px at 50% 50%, rgba(var(--accent-rgb), 0.12), transparent 70%), var(--bg-0);
   -webkit-app-region: drag;
 }
-#splash.fade-out {
-  opacity: 0;
-  transform: scale(1.06);
-  filter: blur(10px);
-  pointer-events: none;
+.intro-inner { display: grid; justify-items: center; gap: 18px; }
+.intro-mark {
+  width: 132px; height: 132px; overflow: visible;
+  filter: drop-shadow(0 0 18px rgba(var(--accent-rgb), 0.75)) drop-shadow(0 0 46px rgba(var(--accent-rgb), 0.45));
 }
-/* Slow drifting colour behind everything */
-.sp-aurora, .ob2-aurora, .wu-aurora { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.sp-aurora i, .ob2-aurora i, .wu-aurora i {
+.intro-stop-a { stop-color: var(--accent-hi); }
+.intro-stop-b { stop-color: var(--accent); }
+.intro-mark path {
+  fill: none; stroke: url(#intro-g); stroke-width: 46; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1; animation: introDraw 1s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards;
+}
+.intro-word {
+  font-weight: 700; font-size: 20px; letter-spacing: 0.9em; margin-right: -0.9em; color: var(--text-0);
+  opacity: 0; filter: blur(8px); animation: introWord 0.7s cubic-bezier(0.2, 0.75, 0.25, 1) 0.65s forwards;
+}
+#splash.fade-out { animation: introOut 0.7s cubic-bezier(0.2, 0.75, 0.25, 1) forwards; pointer-events: none; }
+#splash.fade-out .intro-inner { animation: introZoom 0.7s cubic-bezier(0.2, 0.75, 0.25, 1) forwards; }
+@keyframes introDraw { to { stroke-dashoffset: 0; } }
+@keyframes introWord { to { opacity: 1; filter: blur(0); letter-spacing: 0.42em; margin-right: -0.42em; } }
+@keyframes introZoom { to { transform: scale(1.18); filter: blur(6px); } }
+@keyframes introOut { to { opacity: 0; visibility: hidden; } }
+
+/* As the intro zooms away the browser rises in behind it, top to bottom. */
+html.ww-entering #titlebar,
+html.ww-entering #tabsbar,
+html.ww-entering #navbar,
+html.ww-entering #bookmarks-bar,
+html.ww-entering #browser-body,
+html.ww-entering #status-bar {
+  animation: wwEnter 0.75s cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
+}
+html.ww-entering #titlebar { animation-delay: 0.12s; }
+html.ww-entering #tabsbar { animation-delay: 0.17s; }
+html.ww-entering #navbar,
+html.ww-entering #bookmarks-bar { animation-delay: 0.22s; }
+html.ww-entering #browser-body { animation-name: wwEnterBody; animation-duration: 0.9s; animation-delay: 0.2s; }
+html.ww-entering #status-bar { animation-delay: 0.3s; }
+@keyframes wwEnter { from { opacity: 0; transform: translateY(-10px); filter: blur(4px); } }
+@keyframes wwEnterBody { from { opacity: 0; transform: scale(0.97); filter: blur(8px); } }
+
+/* Animations shared with the onboarding, update window and toolbar */
+.ob2-aurora, .wu-aurora { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ob2-aurora i, .wu-aurora i {
   position: absolute;
   border-radius: 50%;
   filter: blur(80px);
   opacity: 0.55;
   animation: spDrift 14s ease-in-out infinite alternate;
 }
-.sp-aurora i:nth-child(1) { width: 52vmax; height: 52vmax; left: -14vmax; top: -18vmax; background: color-mix(in srgb, var(--accent) 60%, transparent); }
-.sp-aurora i:nth-child(2) { width: 44vmax; height: 44vmax; right: -12vmax; bottom: -16vmax; background: color-mix(in srgb, var(--accent) 34%, #4a2bff 30%); animation-delay: -5s; opacity: 0.4; }
-.sp-aurora i:nth-child(3) { width: 30vmax; height: 30vmax; left: 38%; top: 46%; background: color-mix(in srgb, var(--accent) 40%, transparent); animation-delay: -9s; opacity: 0.25; }
 @keyframes spDrift {
   from { transform: translate(0, 0) scale(1); }
   to { transform: translate(4vmax, 3vmax) scale(1.12); }
 }
-/* Fine grid fading out from the centre */
-.sp-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(var(--ink-rgb), 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(var(--ink-rgb), 0.045) 1px, transparent 1px);
-  background-size: 44px 44px;
-  -webkit-mask: radial-gradient(circle at 50% 46%, black, transparent 62%);
-  mask: radial-gradient(circle at 50% 46%, black, transparent 62%);
-}
-/* Two waves travelling across the lower part of the screen */
-.sp-waves {
-  position: absolute;
-  left: 0;
-  bottom: 14%;
-  width: 200%;
-  height: 22vh;
-  color: var(--accent);
-  opacity: 0.55;
-  filter: drop-shadow(0 0 12px rgba(var(--accent-rgb), 0.8));
-  animation: spWave 9s linear infinite;
-}
-.sp-waves path { vector-effect: non-scaling-stroke; }
 @keyframes spWave {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
 }
-.sp-center {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transform: translateY(-4vh);
-}
-.sp-mark {
-  position: relative;
-  width: 132px;
-  height: 132px;
-  display: grid;
-  place-items: center;
-  animation: spMarkIn 0.9s cubic-bezier(0.22, 1.14, 0.45, 1) both;
-}
-@keyframes spMarkIn {
-  from { opacity: 0; transform: scale(0.6) rotate(-12deg); }
-  to { opacity: 1; transform: none; }
-}
-/* Rotating light running around the logo tile */
-.sp-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 38px;
-  background: conic-gradient(from 0deg, transparent 0 62%, var(--accent) 82%, #fff 90%, transparent 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  padding: 2px;
-  animation: spin 2.4s linear infinite;
-  filter: drop-shadow(0 0 10px rgba(var(--accent-rgb), 0.9));
-}
-.sp-ring-2 {
-  inset: -16px;
-  border-radius: 52px;
-  opacity: 0.35;
-  animation-duration: 5s;
-  animation-direction: reverse;
-}
-.sp-tile {
-  width: 104px;
-  height: 104px;
-  display: grid;
-  place-items: center;
-  border-radius: 30px;
-  background: linear-gradient(150deg, rgba(var(--ink-rgb), 0.10), rgba(var(--ink-rgb), 0.02));
-  border: 1px solid rgba(var(--ink-rgb), 0.12);
-  box-shadow: 0 0 60px rgba(var(--accent-rgb), 0.45), inset 0 0 26px rgba(var(--accent-rgb), 0.16);
-  animation: spBreath 2.8s ease-in-out infinite;
-}
-.sp-tile img { width: 62px; height: 62px; object-fit: contain; filter: drop-shadow(0 0 14px rgba(var(--accent-rgb), 0.7)); }
 @keyframes spBreath {
   0%, 100% { box-shadow: 0 0 46px rgba(var(--accent-rgb), 0.35), inset 0 0 26px rgba(var(--accent-rgb), 0.14); }
   50% { box-shadow: 0 0 84px rgba(var(--accent-rgb), 0.62), inset 0 0 30px rgba(var(--accent-rgb), 0.22); }
 }
-.sp-word {
-  display: flex;
-  gap: 0.34em;
-  margin-top: 34px;
-  padding-left: 0.34em;
-  font-size: 34px;
-  font-weight: 250;
-  letter-spacing: 0;
-}
-.sp-word span {
-  opacity: 0;
-  animation: spLetter 0.7s cubic-bezier(0.2, 0.75, 0.25, 1) forwards;
-  animation-delay: calc(0.25s + var(--i) * 0.07s);
-}
-.sp-word span:nth-child(n+5) { color: var(--accent); text-shadow: 0 0 22px rgba(var(--accent-rgb), 0.8); }
-@keyframes spLetter {
-  from { opacity: 0; transform: translateY(16px); filter: blur(10px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
-.sp-tag {
-  margin-top: 12px;
-  font-size: 12px;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  color: var(--text-3);
-  opacity: 0;
-  animation: spFade 0.8s ease 0.9s forwards;
-}
 @keyframes spFade { to { opacity: 1; } }
-.sp-line {
-  position: relative;
-  width: 190px;
-  height: 2px;
-  margin-top: 30px;
-  border-radius: 2px;
-  background: rgba(var(--ink-rgb), 0.10);
-  overflow: hidden;
-  opacity: 0;
-  animation: spFade 0.6s ease 0.7s forwards;
-}
-.sp-line i {
-  position: absolute;
-  inset: 0;
-  width: 45%;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, var(--accent), #fff, transparent);
-  box-shadow: 0 0 12px var(--accent);
-  animation: spScan 1.3s ease-in-out infinite;
-}
-@keyframes spScan {
-  from { transform: translateX(-110%); }
-  to { transform: translateX(330%); }
-}
-.sp-foot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 26px;
-  text-align: center;
-  font-size: 10.5px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--text-3);
-  opacity: 0;
-  animation: spFade 0.8s ease 1.1s forwards;
-}
-.sp-foot b { color: var(--text-2); font-weight: 600; }
 
 /* ============================================================
    ONBOARDING
@@ -731,11 +617,16 @@
 .wu-pill-text { white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sp-aurora i, .ob2-aurora i, .wu-aurora i, .sp-waves, .ob2-waves, .sp-ring, .ob2-hero-ring, .sp-tile, .sp-line i,
+  .ob2-aurora i, .wu-aurora i, .ob2-waves, .ob2-hero-ring,
   .wu-overlay[data-state="available"] .wu-hero::before { animation: none; }
-  .sp-word span, .sp-tag, .sp-line, .sp-foot { animation: none; opacity: 1; }
+  /* No drawing or zooming: the intro just fades into the browser */
+  .intro-mark path { animation: none; stroke-dashoffset: 0; }
+  .intro-word { animation: none; opacity: 1; filter: none; letter-spacing: 0.42em; margin-right: -0.42em; }
+  #splash.fade-out .intro-inner { animation: none; }
+  #splash.fade-out { animation-duration: 0.3s; }
+  html.ww-entering * { animation: none !important; }
 }
 
-/* On large or maximised windows the intro mark grows with the screen */
-@media (min-height: 900px) and (min-width: 1400px) { .sp-center { zoom: 1.35; } }
-@media (min-height: 1250px) and (min-width: 2000px) { .sp-center { zoom: 1.7; } }
+/* On large or maximised windows the intro grows with the screen */
+@media (min-height: 900px) and (min-width: 1400px) { .intro-inner { zoom: 1.35; } }
+@media (min-height: 1250px) and (min-width: 2000px) { .intro-inner { zoom: 1.7; } }

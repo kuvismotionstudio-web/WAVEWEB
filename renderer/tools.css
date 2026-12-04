@@ -517,10 +517,6 @@
   from { background-position: 110% 0; }
   to { background-position: -110% 0; }
 }
-/* On the splash the same wordmark, kept quiet */
-.sp-foot { letter-spacing: 0.2em; }
-.sp-foot .pb-word { font-weight: 700; margin-left: 6px; }
-
 @media (prefers-reduced-motion: reduce) {
   .powered-by::after, .pb-orbit .pb-moon, .pb-orbit .pb-star, .pb-text b, .pb-word { animation: none; }
 }
@@ -535,8 +531,7 @@
    ============================================================ */
 #logo img,
 #newtab-page #newtab-logo img,
-#newtab-logo img,
-.sp-tile img {
+#newtab-logo img {
   object-fit: none;
   object-position: -9999px -9999px;
   border: none;

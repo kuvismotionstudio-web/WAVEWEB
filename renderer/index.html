@@ -1546,27 +1546,15 @@
   <!-- ===== ZOOM INDICATOR ===== -->
   <div id="zoom-indicator" class="hidden"></div>
 
-  <!-- ===== SPLASH SCREEN ===== -->
-  <div id="splash">
-    <div class="sp-aurora"><i></i><i></i><i></i></div>
-    <div class="sp-grid"></div>
-    <svg class="sp-waves" viewBox="0 0 1200 120" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-linecap="round">
-      <path d="M0 60 Q75 10 150 60 T300 60 T450 60 T600 60 T750 60 T900 60 T1050 60 T1200 60" stroke-width="2"/>
-      <path d="M0 84 Q75 44 150 84 T300 84 T450 84 T600 84 T750 84 T900 84 T1050 84 T1200 84" stroke-width="1.4" opacity="0.5"/>
-    </svg>
-    <div class="sp-center">
-      <div class="sp-mark">
-        <span class="sp-ring sp-ring-2"></span>
-        <span class="sp-ring"></span>
-        <div class="sp-tile"><img src="../assets/logowaveweb.png" alt="" draggable="false" /></div>
-      </div>
-      <div class="sp-word" aria-label="WAVEWEB">
-        <span style="--i:0">W</span><span style="--i:1">A</span><span style="--i:2">V</span><span style="--i:3">E</span><span style="--i:4">W</span><span style="--i:5">E</span><span style="--i:6">B</span>
-      </div>
-      <div class="sp-tag" data-i18n="splash.tag" data-i18n-mode="text">Szybka · Prywatna · Twoja</div>
-      <div class="sp-line"><i></i></div>
+  <!-- ===== INTRO: the logo's wave draws itself, then the browser opens ===== -->
+  <div id="splash" aria-hidden="true">
+    <div class="intro-inner">
+      <svg class="intro-mark" viewBox="0 0 512 512">
+        <defs><linearGradient id="intro-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="intro-stop-a"/><stop offset="1" class="intro-stop-b"/></linearGradient></defs>
+        <path pathLength="1" d="M94 176 C118 322 172 372 204 298 C226 246 238 204 256 204 C274 204 286 246 308 298 C340 372 394 322 418 176"/>
+      </svg>
+      <div class="intro-word">WAVEWEB</div>
     </div>
-    <div class="sp-foot"><span data-i18n="about.poweredBy" data-i18n-mode="text">Zasilany przez</span> <b class="pb-word">ASTROWORLD</b></div>
   </div>
 
   <!-- QR SHARE POPUP -->
