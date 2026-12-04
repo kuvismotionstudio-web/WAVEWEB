@@ -4862,6 +4862,52 @@ function dismissSplash() {
   });
 }
 
+// ===== DEFAULT BROWSER =====
+// Windows does not let a program make itself the default browser: the button
+// opens Settings on WAVEWEB's page, and the row updates when the user comes back.
+async function refreshDefaultBrowserRow() {
+  const sub = $('default-browser-sub'), btn = $('btn-default-browser');
+  if (!sub || !btn || !window.electronAPI.defaultBrowserStatus) return null;
+  const st = await window.electronAPI.defaultBrowserStatus().catch(() => null);
+  if (!st) return null;
+  const key = st.isDefault ? 'subIs' : st.registered ? 'subNot' : 'subUnreg';
+  sub.textContent = t('defaultBrowser.' + key);
+  btn.textContent = t(st.isDefault ? 'defaultBrowser.btnDone' : 'defaultBrowser.btn');
+  btn.disabled = !!st.isDefault || !st.registered;
+  $('default-browser-row')?.classList.toggle('is-default', !!st.isDefault);
+  return st;
+}
+
+async function openDefaultBrowserSettings() {
+  const res = await window.electronAPI.defaultBrowserOpen().catch(() => null);
+  if (res?.ok) showToast(t('defaultBrowser.toastOpened'), 6000);
+  else showToast(t('defaultBrowser.subUnreg'), 5000);
+}
+
+function initDefaultBrowserSetting() {
+  $('btn-default-browser')?.addEventListener('click', openDefaultBrowserSettings);
+  refreshDefaultBrowserRow();
+  window.addEventListener('focus', () => refreshDefaultBrowserRow());
+}
+
+// Asked once, on a later start (not during the first-run onboarding).
+async function maybeAskDefaultBrowser() {
+  if (localStorage.getItem('ww_default_asked')) return;
+  const st = await refreshDefaultBrowserRow();
+  if (!st || st.isDefault || !st.registered) return;
+  localStorage.setItem('ww_default_asked', '1');
+  const toast = showUpdateToast(`
+    <div style="display:flex;align-items:center;gap:10px;width:100%;">
+      <div class="ww-toast-icon">${wwSvg('globe')}</div>
+      <span style="flex:1;font-weight:500;color:var(--text-1);font-size:13px;">${esc(t('defaultBrowser.promptText'))}</span>
+      <button class="db-prompt-yes" style="background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:var(--r-sm);padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;">${esc(t('defaultBrowser.promptBtn'))}</button>
+      <button class="db-prompt-no" style="background:transparent;color:var(--text-3);border:none;padding:6px 6px;font-size:12px;cursor:pointer;white-space:nowrap;">${esc(t('defaultBrowser.promptLater'))}</button>
+    </div>
+  `, 14000);
+  toast.querySelector('.db-prompt-yes')?.addEventListener('click', () => { closeToast(toast); openDefaultBrowserSettings(); });
+  toast.querySelector('.db-prompt-no')?.addEventListener('click', () => closeToast(toast));
+}
+
 // ===== ESCAPE HELPER =====
 function esc(str) {
   return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -6889,7 +6935,9 @@ document.addEventListener('keydown', e => {
     // Register notes panel
     PANELS['notes'] = $('panel-notes');
 
-    createTab();
+    // Started from a link in another app (WAVEWEB as the default browser)
+    const launchUrl = await window.electronAPI.takeLaunchUrl?.().catch(() => null);
+    createTab(launchUrl || null);
     initNewtabWaves();
     loadBookmarksBar();
     updateStats();
@@ -6923,7 +6971,10 @@ document.addEventListener('keydown', e => {
     // Onboarding
     if (!localStorage.getItem('ww_onboarded')) {
       setTimeout(startOnboarding, 400);
+    } else {
+      setTimeout(maybeAskDefaultBrowser, 4000);
     }
+    initDefaultBrowserSetting();
 
     // Check for last session
   checkLastSession();

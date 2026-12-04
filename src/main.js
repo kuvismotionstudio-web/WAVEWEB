@@ -56,7 +56,76 @@ autoUpdater.on('error', (err) => {
   if (mainWindow) mainWindow.webContents.send('update-error', err.message);
 });
 
-// Single instance lock — prevent multiple windows when clicking external links
+// ===== DEFAULT BROWSER =====
+// When WAVEWEB is the default browser, Windows starts it with the link or the
+// web file to open as an argument ("WAVEWEB.exe" "https://..." / "C:\...\page.html").
+const LAUNCH_FILE_EXT = new Set(['.htm', '.html', '.xhtml', '.shtml', '.svg', '.pdf', '.webp']);
+function launchArgToUrl(arg) {
+  const a = String(arg || '').trim();
+  if (!a || a.startsWith('-')) return null;
+  if (/^https?:\/\//i.test(a)) {
+    try { return new URL(a).href; } catch (_) { return null; }
+  }
+  if (/^file:\/\//i.test(a)) return a;
+  if (!path.isAbsolute(a) || !LAUNCH_FILE_EXT.has(path.extname(a).toLowerCase())) return null;
+  try { return fs.statSync(a).isFile() ? require('url').pathToFileURL(a).href : null; } catch (_) { return null; }
+}
+function launchUrlFromArgs(argv) {
+  for (const arg of argv.slice(1)) {
+    const url = launchArgToUrl(arg);
+    if (url) return url;
+  }
+  return null;
+}
+// A link the browser was started with; the window takes it once it is ready.
+let pendingLaunchUrl = launchUrlFromArgs(process.argv);
+ipcMain.handle('take-launch-url', () => {
+  const url = pendingLaunchUrl;
+  pendingLaunchUrl = null;
+  return url;
+});
+
+function regQuery(key, value) {
+  return new Promise(resolve => {
+    require('child_process').execFile('reg', ['query', key, '/v', value], { windowsHide: true }, (err, out) => {
+      if (err) return resolve(null);
+      const m = String(out).match(new RegExp('\\s' + value + '\\s+REG_\\w+\\s+(.*)'));
+      resolve(m ? m[1].trim() : null);
+    });
+  });
+}
+async function defaultBrowserStatus() {
+  if (process.platform !== 'win32') {
+    return { supported: true, registered: true, isDefault: app.isDefaultProtocolClient('https'), scope: null };
+  }
+  const [user, machine, https, http] = await Promise.all([
+    regQuery('HKCU\\Software\\RegisteredApplications', 'WAVEWEB'),
+    regQuery('HKLM\\Software\\RegisteredApplications', 'WAVEWEB'),
+    regQuery('HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice', 'ProgId'),
+    regQuery('HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice', 'ProgId'),
+  ]);
+  return {
+    supported: true,
+    registered: !!(user || machine),
+    scope: user ? 'user' : machine ? 'machine' : null,
+    isDefault: https === 'WAVEWEBURL' && (!http || http === 'WAVEWEBURL'),
+  };
+}
+ipcMain.handle('default-browser-status', () => defaultBrowserStatus());
+// Windows 10/11 do not let a program make itself the default browser, so this
+// opens Settings on WAVEWEB's page, where the user confirms with one click.
+ipcMain.handle('default-browser-open', async () => {
+  const st = await defaultBrowserStatus();
+  if (process.platform !== 'win32') return { ok: app.setAsDefaultProtocolClient('https') && app.setAsDefaultProtocolClient('http') };
+  if (!st.registered) return { ok: false, reason: 'not-registered' };
+  const q = st.scope === 'machine' ? 'registeredAppMachine' : 'registeredAppUser';
+  try { await shell.openExternal('ms-settings:defaultapps?' + q + '=WAVEWEB'); }
+  catch (_) { await shell.openExternal('ms-settings:defaultapps').catch(() => {}); }
+  return { ok: true };
+});
+
+// Single instance lock — a link clicked in another app opens in the window
+// that is already running instead of starting a second browser.
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
@@ -65,7 +134,7 @@ if (!gotTheLock) {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
-      const url = commandLine.find(a => a.startsWith('http://') || a.startsWith('https://') || a.startsWith('mailto:'));
+      const url = launchUrlFromArgs(commandLine);
       if (url) mainWindow.webContents.send('open-link-newtab', url);
     }
   });
@@ -1291,6 +1360,22 @@ function isBrowserShortcut(input, ctrl, key) {
 
 function configureWebview(wc) {
   const incognito = !wc.session.isPersistent();
+  // Tabs are see-through, so a local file or a plain-text document that sets
+  // no background would show the dark browser UI behind black text. Give
+  // those the page colour other browsers paint (white, or dark for pages that
+  // ask for a dark colour scheme). Web pages are left exactly as they are.
+  wc.on('did-finish-load', () => {
+    wc.executeJavaScript(`(() => {
+      const isFile = location.protocol === 'file:';
+      const ct = document.contentType || '';
+      const isText = !!ct && !ct.includes('html') && !ct.includes('xml') && !ct.startsWith('image/');
+      if (!isFile && !isText) return false;
+      const clear = el => !el || ['transparent', 'rgba(0, 0, 0, 0)'].includes(getComputedStyle(el).backgroundColor);
+      return clear(document.documentElement) && clear(document.body);
+    })()`, false).then(bare => {
+      if (bare && !wc.isDestroyed()) wc.insertCSS('html { background-color: Canvas; }');
+    }).catch(() => {});
+  });
   // Keys pressed while a page has focus never reach the browser UI's keydown
   // handlers. Reload is done here; the other browser shortcuts are handed to
   // the UI, which replays them through its normal handlers.

@@ -1,4 +1,16 @@
 {
+  "defaultBrowser": {
+    "label": "Default browser",
+    "subIs": "WAVEWEB is your default browser",
+    "subNot": "Links from other apps open in another browser",
+    "subUnreg": "Available once WAVEWEB is installed with the installer",
+    "btn": "Make default",
+    "btnDone": "Done ✓",
+    "toastOpened": "In Windows Settings, click “Set default” next to WAVEWEB",
+    "promptText": "Open links from other apps in WAVEWEB?",
+    "promptBtn": "Make default",
+    "promptLater": "Not now"
+  },
   "common": {
     "ok": "OK",
     "cancel": "Cancel",

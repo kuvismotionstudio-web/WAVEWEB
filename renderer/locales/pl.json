@@ -1,4 +1,16 @@
 {
+  "defaultBrowser": {
+    "label": "Domyślna przeglądarka",
+    "subIs": "WAVEWEB jest Twoją domyślną przeglądarką",
+    "subNot": "Linki z innych programów otwierają się w innej przeglądarce",
+    "subUnreg": "Dostępne po zainstalowaniu WAVEWEB instalatorem",
+    "btn": "Ustaw jako domyślną",
+    "btnDone": "Ustawiono ✓",
+    "toastOpened": "W oknie Ustawień Windows kliknij „Ustaw jako domyślną” przy WAVEWEB",
+    "promptText": "Otwierać linki z innych programów w WAVEWEB?",
+    "promptBtn": "Ustaw jako domyślną",
+    "promptLater": "Nie teraz"
+  },
   "common": {
     "ok": "OK",
     "cancel": "Anuluj",
