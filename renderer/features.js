@@ -250,6 +250,16 @@ const DOCK_CATALOG = [
   { id: 'claude',    name: 'Claude',        url: 'https://claude.ai/' },
 ];
 const DOCK_DEFAULT = ['whatsapp', 'messenger', 'discord', 'spotify', 'ytmusic'];
+// Each known app glows in its own colour; added sites use the accent.
+const DOCK_BRAND = {
+  whatsapp: '37, 211, 102', messenger: '10, 124, 255', telegram: '42, 171, 238',
+  discord: '88, 101, 242', instagram: '225, 48, 108', x: '160, 168, 184',
+  spotify: '30, 215, 96', ytmusic: '255, 0, 51', youtube: '255, 0, 51',
+  twitch: '145, 70, 255', gmail: '234, 67, 53', claude: '217, 119, 87',
+};
+function dockBrand(app) {
+  return (app && DOCK_BRAND[app.id]) || 'var(--accent-rgb)';
+}
 const DOCK_MIN_W = 320;
 const DOCK_MAX_W = 760;
 
@@ -312,12 +322,17 @@ function renderDock() {
     btn.addEventListener('mousedown', dockTipHide);
     btn.classList.toggle('active', dock.active === app.id);
     btn.classList.toggle('loaded', dockViews.has(app.id));
+    btn.style.setProperty('--brand-rgb', dockBrand(app));
     btn.appendChild(dockIconEl(app));
     btn.addEventListener('click', () => dockOpen(app.id));
     btn.addEventListener('contextmenu', e => { e.preventDefault(); dockAppMenu(app, e.clientX, e.clientY); });
     list.appendChild(btn);
   });
   dock.drawn = true;
+  const glider = document.createElement('i');
+  glider.id = 'dock-glider';
+  list.appendChild(glider);
+  dockMagnifyInit(list);
   // Icons may grow past the rail, so it only clips when it really has to scroll
   rail.classList.toggle('scrolls', list.scrollHeight > list.clientHeight + 4);
   dockRenderPanel();
@@ -329,6 +344,7 @@ function dockTip(btn, app) {
   dockTipHide();
   const tip = document.createElement('div');
   tip.id = 'dock-tip';
+  tip.style.setProperty('--brand-rgb', dockBrand(app));
   tip.appendChild(document.createTextNode(app.name));
   const media = mediaSources.get('dock:' + app.id);
   const state = media && media.playing && media.audible ? t('dock.playing') : dockViews.has(app.id) ? t('dock.running') : '';
@@ -346,6 +362,39 @@ function dockTip(btn, app) {
 
 function dockTipHide() {
   $('dock-tip')?.remove();
+}
+
+// The open app is marked by one light that glides from icon to icon.
+function dockMoveGlider(id) {
+  const glider = $('dock-glider');
+  if (!glider) return;
+  const btn = id && document.querySelector(`.dock-app[data-id="${CSS.escape(id)}"]`);
+  glider.classList.toggle('on', !!btn);
+  if (!btn) return;
+  glider.style.setProperty('--brand-rgb', btn.style.getPropertyValue('--brand-rgb') || 'var(--accent-rgb)');
+  glider.style.transform = `translateY(${btn.offsetTop + btn.offsetHeight / 2}px)`;
+}
+
+// Icons swell smoothly as the pointer passes, the nearest one the most,
+// like a dock on a desktop. Works out each icon's size from its distance.
+function dockMagnifyInit(list) {
+  if (list.dataset.mag || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  list.dataset.mag = '1';
+  let frame = 0, y = null;
+  const apply = () => {
+    frame = 0;
+    list.querySelectorAll('.dock-app').forEach(btn => {
+      let mag = 1;
+      if (y != null) {
+        const r = btn.getBoundingClientRect();
+        const d = Math.abs(y - (r.top + r.height / 2));
+        mag = 1 + 0.3 * Math.max(0, 1 - d / 95) ** 2;
+      }
+      btn.style.setProperty('--mag', mag.toFixed(3));
+    });
+  };
+  list.addEventListener('mousemove', e => { y = e.clientY; if (!frame) frame = requestAnimationFrame(apply); });
+  list.addEventListener('mouseleave', () => { y = null; if (!frame) frame = requestAnimationFrame(apply); });
 }
 
 function dockWebview(app) {
@@ -402,7 +451,10 @@ function dockRenderPanel() {
     btn.classList.toggle('active', open && btn.dataset.id === dock.active);
     btn.classList.toggle('loaded', dockViews.has(btn.dataset.id));
   });
+  dockMoveGlider(open ? dock.active : null);
+  $('wave-dock')?.style.setProperty('--dock-brand-rgb', open ? dockBrand(app) : 'var(--accent-rgb)');
   if (!open) return;
+  panel.style.setProperty('--brand-rgb', dockBrand(app));
   $('dock-head-title').textContent = app.name;
   const icon = $('dock-head-icon');
   icon.hidden = false;
