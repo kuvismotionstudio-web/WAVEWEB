@@ -662,6 +662,9 @@ async function initSettings() {
   $('setting-theme').value = theme;
   applyTheme(theme);
   $('setting-compact').checked = settings.compact === true;
+  $('setting-skip-intro').checked = settings.skipIntro === true;
+  // The intro is decided before settings load, so it reads this copy.
+  localStorage.setItem('ww_skip_intro', settings.skipIntro === true ? '1' : '0');
   applyDensity(settings.compact === true);
   try { setWallpaperBlob(await wallpaperStore('readonly', store => store.get('wallpaper')) || null); } catch (_) {}
   applyNewtabBackground();
@@ -709,6 +712,8 @@ function saveSettings() {
   settings.secureDns = $('setting-secure-dns').value;
   settings.theme = $('setting-theme').value;
   settings.compact = $('setting-compact').checked;
+  settings.skipIntro = $('setting-skip-intro').checked;
+  localStorage.setItem('ww_skip_intro', settings.skipIntro ? '1' : '0');
   settings.bgEffect = $('setting-bg-effect').value;
   settings.bgDim = parseInt($('setting-bg-dim').value, 10);
   settings.bgBlur = parseInt($('setting-bg-blur').value, 10);

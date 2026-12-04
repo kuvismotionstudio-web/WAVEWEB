@@ -30,6 +30,10 @@
   font-weight: 700; font-size: 20px; letter-spacing: 0.9em; margin-right: -0.9em; color: var(--text-0);
   opacity: 0; filter: blur(8px); animation: introWord 0.7s cubic-bezier(0.2, 0.75, 0.25, 1) 0.65s forwards;
 }
+/* Intro skipped in Settings: only the background shows until the browser is
+   ready, then it fades away quickly. */
+.ww-no-intro .intro-inner { display: none; }
+.ww-no-intro #splash.fade-out { animation-duration: 0.35s; }
 #splash.fade-out { animation: introOut 0.7s cubic-bezier(0.2, 0.75, 0.25, 1) forwards; pointer-events: none; }
 #splash.fade-out .intro-inner { animation: introZoom 0.7s cubic-bezier(0.2, 0.75, 0.25, 1) forwards; }
 @keyframes introDraw { to { stroke-dashoffset: 0; } }

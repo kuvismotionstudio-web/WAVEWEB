@@ -494,6 +494,8 @@
     "themeSystem": "Match system",
     "compact": "Compact mode",
     "compactSub": "Shorter tab and navigation bars",
+    "skipIntro": "Skip intro",
+    "skipIntroSub": "The browser opens straight away, without the logo animation",
     "bgGradient": "Animated gradient",
     "bgSolid": "Solid",
     "bgImage": "Custom image",

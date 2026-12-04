@@ -499,6 +499,8 @@
     "themeSystem": "Jak w systemie",
     "compact": "Tryb kompaktowy",
     "compactSub": "Niższe paski kart i nawigacji",
+    "skipIntro": "Pomiń intro",
+    "skipIntroSub": "Przeglądarka otwiera się od razu, bez animacji logo",
     "bgGradient": "Animowany gradient",
     "bgSolid": "Jednolite",
     "bgImage": "Własny obraz",
