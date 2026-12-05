@@ -1193,6 +1193,7 @@ ipcMain.on('show-context-menu', (e, params) => {
       { label: 'Otwórz link', icon: '↗', action: 'open-link', arg: linkURL, shortcut: '⏎' },
       { label: 'Otwórz link w nowej karcie', icon: '⧉', action: 'open-link-newtab', arg: linkURL, shortcut: 'Ctrl+⇧+⏎' },
       { label: 'Otwórz link w nowej karcie (w tle)', icon: '🡻', action: 'open-link-background', arg: linkURL },
+      ...(/^https?:/i.test(linkURL) ? [{ label: 'Podgląd linku', icon: '👁', action: 'link-peek', arg: linkURL, shortcut: '⇧+klik' }] : []),
       { label: 'Otwórz link w trybie incognito', icon: '🕵', action: 'open-link-incognito', arg: linkURL },
       { separator: true },
       { label: 'Kopiuj adres linku', icon: '📋', action: 'copy-text', arg: linkURL },
@@ -1331,6 +1332,7 @@ ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
     case 'open-link-newtab':
     case 'open-link-background':
     case 'search-selection':
+    case 'link-peek':
       e.sender.send(action, arg, incognito);
       return;
 
@@ -1356,7 +1358,7 @@ ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
 // which web editors use for bold and italic. Ctrl+Alt is AltGr on many
 // keyboard layouts (Polish letters), so it is never treated as a shortcut.
 const PAGE_SHORTCUTS_CTRL = new Set(['t', 'w', 'l', 'h', 'j', 'f', 'p', 'k', 'd', 'm', '+', '=', '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'tab']);
-const PAGE_SHORTCUTS_CTRL_SHIFT = new Set(['p', 't', 'd', 'a', 'r', 's', 'n', 'e', 'x', 'm', 'tab']);
+const PAGE_SHORTCUTS_CTRL_SHIFT = new Set(['p', 't', 'd', 'a', 'r', 's', 'n', 'e', 'x', 'm', 'o', 'tab']);
 function isBrowserShortcut(input, ctrl, key) {
   if (ctrl && input.alt) return false;
   if (!ctrl && !input.alt) return input.key === 'F11' || input.key === 'F12';
@@ -1467,6 +1469,73 @@ function configureWebview(wc) {
 }
 
 // Tab preview — capture webview thumbnail
+// Memory a sleeping tab gives back: the working set of its renderer process,
+// split evenly when several pages share that process (same-site tabs).
+ipcMain.handle('tab-memory', (e, webviewId) => {
+  try {
+    const wc = webContents.fromId(webviewId);
+    if (!wc || wc.isDestroyed()) return 0;
+    const pid = wc.getOSProcessId();
+    const m = app.getAppMetrics().find(x => x.pid === pid);
+    if (!m?.memory) return 0;
+    const sharing = webContents.getAllWebContents().filter(w => !w.isDestroyed() && w.getOSProcessId() === pid).length || 1;
+    // private memory: what really goes away with the process (shared DLL pages do not)
+    return Math.round((m.memory.privateBytes || m.memory.workingSetSize || 0) / sharing); // KB
+  } catch (_) { return 0; }
+});
+
+// Ambient mode: the colours of the page in view, read from a tiny copy of the
+// frame. For each third of the width (the glow above the page) and each third
+// of the height (the glow beside it) the colours are averaged with vivid
+// pixels counting more, so a video or a photo lights the glow and plain text
+// on white or black barely does.
+// capturePage waits for the next frame, and a page that is not being painted
+// (window covered or minimised) may never produce one: give up after a while
+const captureWithin = (wc, ms) => Promise.race([wc.capturePage(), new Promise(r => setTimeout(() => r(null), ms))]);
+
+ipcMain.handle('ambient-sample', async (e, webviewId, rect) => {
+  try {
+    const wc = webContents.fromId(webviewId);
+    if (!wc || wc.isDestroyed()) return null;
+    // a playing video: only its picture, not the page around it
+    const r = rect && rect.width >= 32 && rect.height >= 32
+      ? { x: Math.max(0, Math.round(rect.x)), y: Math.max(0, Math.round(rect.y)), width: Math.round(rect.width), height: Math.round(rect.height) }
+      : null;
+    const img = await (r ? Promise.race([wc.capturePage(r), new Promise(res => setTimeout(() => res(null), 1500))]) : captureWithin(wc, 1500));
+    if (!img) return null;
+    if (img.isEmpty()) return null;
+    const W = 24, H = 14;
+    const bmp = img.resize({ width: W, height: H, quality: 'good' }).toBitmap(); // BGRA
+    const acc = () => ({ r: 0, g: 0, b: 0, w: 0, s: 0, n: 0 });
+    const cols = [acc(), acc(), acc()], rows = [acc(), acc(), acc()];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      const b = bmp[i], g = bmp[i + 1], r = bmp[i + 2];
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      const sat = mx ? (mx - mn) / mx : 0;
+      const w = 0.04 + sat * sat * (mx / 255);
+      for (const a of [cols[Math.min(2, (x * 3 / W) | 0)], rows[Math.min(2, (y * 3 / H) | 0)]]) {
+        a.r += r * w; a.g += g * w; a.b += b * w; a.w += w; a.s += sat * (mx / 255); a.n++;
+      }
+    }
+    const out = a => [Math.round(a.r / a.w), Math.round(a.g / a.w), Math.round(a.b / a.w), +(a.s / a.n).toFixed(3)];
+    return { top: cols.map(out), side: rows.map(out) };
+  } catch (_) { return null; }
+});
+
+// Wave Canvas tile picture: small, so dozens of tabs cost only a few MB
+ipcMain.handle('capture-thumb', async (e, webviewId) => {
+  try {
+    const wc = webContents.fromId(webviewId);
+    if (!wc || wc.isDestroyed()) return null;
+    const img = await captureWithin(wc, 2000);
+    if (!img || img.isEmpty()) return null;
+    const { width, height } = img.getSize();
+    if (width < 40 || height < 40) return null;
+    return 'data:image/jpeg;base64,' + img.resize({ width: 560, quality: 'good' }).toJPEG(72).toString('base64');
+  } catch (_) { return null; }
+});
+
 ipcMain.handle('capture-page', async (e, webviewId) => {
   try {
     const wc = webContents.fromId(webviewId);

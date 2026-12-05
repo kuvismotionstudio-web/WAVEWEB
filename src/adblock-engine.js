@@ -12,20 +12,36 @@ const NET_TYPES = new Set([
 ]);
 
 const SEPARATOR_SRC = '(?:[^\\w\\-.%]|$)';
+// Shared start of every "||host…" regex; stored once, added when a rule is compiled.
+const ANCHOR_PREFIX = '^[a-z][a-z0-9+.\\-]*:\\/\\/(?:[^/?#]+\\.)?';
 const CHUNK_SIZE = 250;
 const MIN_KEYWORD_LEN = 4;
 
-/** Compact Aho-Corasick for fast generic-rule prefiltering */
+/** Compact Aho-Corasick for fast generic-rule prefiltering.
+ *  Most trie nodes have a single child: it is kept inline (k/v) and a Map
+ *  is only made for nodes that branch, which saves most of the trie's memory. */
+const kNode = () => ({ k: undefined, v: undefined, m: null, out: null, fail: null });
+const kGet = (n, ch) => (n.m ? n.m.get(ch) : n.k === ch ? n.v : undefined);
+function kSet(n, ch, child) {
+  if (n.m) n.m.set(ch, child);
+  else if (n.k === undefined) { n.k = ch; n.v = child; }
+  else { n.m = new Map([[n.k, n.v], [ch, child]]); n.k = undefined; n.v = undefined; }
+}
+function kEach(n, fn) {
+  if (n.m) for (const [ch, child] of n.m) fn(ch, child);
+  else if (n.k !== undefined) fn(n.k, n.v);
+}
+
 class KeywordIndex {
   constructor() {
-    this.root = { next: new Map(), out: null, fail: null };
+    this.root = kNode();
   }
   add(keyword, id) {
     const kw = keyword.toLowerCase();
     let node = this.root;
     for (const ch of kw) {
-      let next = node.next.get(ch);
-      if (!next) { next = { next: new Map(), out: null, fail: null }; node.next.set(ch, next); }
+      let next = kGet(node, ch);
+      if (!next) { next = kNode(); kSet(node, ch, next); }
       node = next;
     }
     if (!node.out) node.out = [];
@@ -34,19 +50,19 @@ class KeywordIndex {
   finalize() {
     const root = this.root;
     const q = [];
-    for (const child of root.next.values()) { child.fail = root; q.push(child); }
-    while (q.length) {
-      const n = q.shift();
-      for (const [ch, child] of n.next) {
+    kEach(root, (ch, child) => { child.fail = root; q.push(child); });
+    for (let qi = 0; qi < q.length; qi++) {
+      const n = q[qi];
+      kEach(n, (ch, child) => {
         let f = n.fail;
-        while (f && !f.next.has(ch)) f = f.fail;
-        child.fail = f ? f.next.get(ch) || root : root;
+        while (f && kGet(f, ch) === undefined) f = f.fail;
+        child.fail = f ? kGet(f, ch) || root : root;
         if (child.fail === child) child.fail = root;
         if (child.fail && child.fail.out) {
           child.out = child.out ? [...child.out, ...child.fail.out] : [...child.fail.out];
         }
         q.push(child);
-      }
+      });
     }
   }
   /** Returns Set of rule ids whose keyword appears in text */
@@ -55,8 +71,8 @@ class KeywordIndex {
     let node = this.root;
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
-      while (node && !node.next.has(ch)) node = node.fail;
-      node = node ? node.next.get(ch) : this.root;
+      while (node && kGet(node, ch) === undefined) node = node.fail;
+      node = node ? kGet(node, ch) : this.root;
       if (!node) node = this.root;
       else if (node.out) for (const id of node.out) out.add(id);
     }
@@ -196,8 +212,13 @@ function parseNetworkFilter(rawLine) {
       kind = 'anchored';
       key = hostPart.toLowerCase();
       const pathPart = rest.slice(hostPart.length);
-      src = '^[a-z][a-z0-9+.\\-]*:\\/\\/(?:[^/?#]+\\.)?' +
-        patternToSource(hostPart) + '(?::\\d+)?' +
+      // "||host" or "||host^" with no options: the host bucket lookup alone
+      // decides it (host or subdomain, then a port, "/", "?", "#" or the end
+      // always satisfies the rest of the pattern). Kept as a bare hostname.
+      if ((pathPart === '' || pathPart === '^') && !optsStr) {
+        return { exception, kind, key, simple: true };
+      }
+      src = patternToSource(hostPart) + '(?::\\d+)?' +
         (pathPart ? patternToSource(pathPart) : '');
     }
   } else {
@@ -213,14 +234,20 @@ function parseNetworkFilter(rawLine) {
     : kind === 'regex' ? extractRegexLiteral(s.slice(1, -1))
     : null;
 
-  let re;
-  try { re = new RegExp(src, 'i'); } catch (_) { return null; }
+  // validate now, compile later: most rules are never tested, and 100k+
+  // compiled RegExp objects were the bulk of the engine's memory
+  try { new RegExp((kind === 'anchored' ? ANCHOR_PREFIX : '') + src, 'i'); } catch (_) { return null; }
 
+  const arr = s => (s ? [...s] : null);
   return {
-    exception, kind, key, re, src, keyword,
-    types, negTypes, party, domains, negDomains,
+    exception, kind, key, re: null, src, keyword,
+    types: arr(types), negTypes: arr(negTypes), party, domains: arr(domains), negDomains: arr(negDomains),
     raw: line,
   };
+}
+
+function ruleRe(r) {
+  return r.re || (r.re = new RegExp((r.kind === 'anchored' ? ANCHOR_PREFIX : '') + r.src, 'i'));
 }
 
 // Cosmetic: "domain1,domain2##selector" / "#@#" exceptions / generic "##sel"
@@ -272,6 +299,8 @@ class AdblockEngine {
   clear() {
     this.blockAnchored = new Map();
     this.allowAnchored = new Map();
+    this.blockHosts = new Set(); // plain "||host^" rules
+    this.allowHosts = new Set(); // plain "@@||host^" rules
     this.blockKeywordIdx = new KeywordIndex();
     this.allowKeywordIdx = new KeywordIndex();
     this.blockGenericById = new Map();
@@ -292,6 +321,7 @@ class AdblockEngine {
     this.cosmeticCount = 0;
     this.exceptionCount = 0;
     this._cosmeticCache = new Map();
+    this._genericCss = null;
   }
 
   /** Load a whole filter-list text. Returns number of rules loaded. */
@@ -331,6 +361,10 @@ class AdblockEngine {
     const leftover = f.exception ? this.allowGenericLeftover : this.blockGenericLeftover;
     const regexList = f.exception ? this.allowRegexRules : this.blockRegexRules;
 
+    if (f.simple) {
+      (f.exception ? this.allowHosts : this.blockHosts).add(f.key);
+      return;
+    }
     if (f.kind === 'anchored' && f.key) {
       let arr = map.get(f.key);
       if (!arr) { arr = []; map.set(f.key, arr); }
@@ -378,7 +412,7 @@ class AdblockEngine {
         chunks.push(new RegExp(slice.map(r => `(?:${r.src})`).join('|'), 'i'));
       } catch (_) {
         // Fallback: test individually
-        for (const r of slice) chunks.push(r.re);
+        for (const r of slice) chunks.push(ruleRe(r));
       }
     }
     return chunks;
@@ -390,19 +424,24 @@ class AdblockEngine {
     this._blockChunks = this._finalizeGeneric(this.blockGenericLeftover);
     this._allowChunks = this._finalizeGeneric(this.allowGenericLeftover);
     this._cosmeticCache.clear();
+    this._genericCss = null;
   }
 
   _testRules(rules, u, type, isFirstParty, pageHost) {
     for (const r of rules) {
       if (!this._applies(r, type, isFirstParty, pageHost)) continue;
-      if (r.re.test(u)) return r;
+      if (ruleRe(r).test(u)) return r;
     }
     return null;
   }
 
   _matchList(isAllow, u, host, type, isFirstParty, pageHost) {
     const map = isAllow ? this.allowAnchored : this.blockAnchored;
+    const hosts = isAllow ? this.allowHosts : this.blockHosts;
+    // option-less rules never apply to documents and popups (see _applies)
+    const plainOk = type !== 'document' && type !== 'popup';
     for (const suf of suffixesOf(host)) {
+      if (plainOk && hosts.has(suf)) return { raw: (isAllow ? '@@||' : '||') + suf + '^' };
       const arr = map.get(suf);
       if (arr) {
         const r = this._testRules(arr, u, type, isFirstParty, pageHost);
@@ -417,7 +456,7 @@ class AdblockEngine {
       for (const id of kwIdx.search(u)) {
         const r = byId.get(id);
         if (!r || !this._applies(r, type, isFirstParty, pageHost)) continue;
-        if (r.re.test(u)) return r;
+        if (ruleRe(r).test(u)) return r;
       }
     }
 
@@ -458,15 +497,15 @@ class AdblockEngine {
 
   _applies(r, type, isFirstParty, pageHost) {
     if (type === 'document' || type === 'popup') {
-      if (!r.types || !r.types.has(type)) return false;
+      if (!r.types || !r.types.includes(type)) return false;
     } else {
-      if (r.types && !r.types.has(type)) return false;
-      if (r.negTypes && r.negTypes.has(type)) return false;
+      if (r.types && !r.types.includes(type)) return false;
+      if (r.negTypes && r.negTypes.includes(type)) return false;
     }
     if (r.party === 'third' && isFirstParty) return false;
     if (r.party === 'first' && !isFirstParty) return false;
-    if (r.domains && !(pageHost && [...r.domains].some(d => hostMatchesSuffix(pageHost, d)))) return false;
-    if (r.negDomains && pageHost && [...r.negDomains].some(d => hostMatchesSuffix(pageHost, d))) return false;
+    if (r.domains && !(pageHost && r.domains.some(d => hostMatchesSuffix(pageHost, d)))) return false;
+    if (r.negDomains && pageHost && r.negDomains.some(d => hostMatchesSuffix(pageHost, d))) return false;
     return true;
   }
 
@@ -478,7 +517,7 @@ class AdblockEngine {
   getCosmeticCSS(hostname) {
     if (!hostname) return '';
     const cached = this._cosmeticCache.get(hostname);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) return cached.css !== undefined ? cached.css : this._joinCss(cached.own);
 
     const host = hostname.toLowerCase();
     const sfx = suffixesOf(host);
@@ -509,22 +548,38 @@ class AdblockEngine {
       }
     }
 
-    // Generic rules
+    // Generic rules. Unless this site excepts one of them, they come from one
+    // shared string, and the cache keeps only the site's own part: caching the
+    // whole CSS for up to 300 sites could hold hundreds of MB.
+    const siteExcepts = exceptions.size > this.cosmeticExceptGeneric.size;
+    if (!siteExcepts) {
+      if (this._genericCss === null) {
+        let g = '';
+        for (const sel of this.cosmeticGeneric) if (!this.cosmeticExceptGeneric.has(sel)) g += `${sel}{display:none!important}`;
+        this._genericCss = g;
+      }
+      const own = selectors.filter(sel => !this.cosmeticGeneric.has(sel)).map(sel => `${sel}{display:none!important}`).join('');
+      if (this._cosmeticCache.size > 300) this._cosmeticCache.clear();
+      this._cosmeticCache.set(hostname, { own });
+      return this._joinCss(own);
+    }
+
     for (const sel of this.cosmeticGeneric) {
       if (!exceptions.has(sel)) push(sel);
     }
-
     let css = '';
     if (selectors.length) {
       const body = selectors.map(sel => `${sel}{display:none!important}`).join('');
-      css = selectors.length > 4000
-        ? body.slice(0, 1_400_000)
-        : body;
+      css = body.length > 1_400_000 ? body.slice(0, 1_400_000) : body;
     }
-
     if (this._cosmeticCache.size > 300) this._cosmeticCache.clear();
-    this._cosmeticCache.set(hostname, css);
+    this._cosmeticCache.set(hostname, { css });
     return css;
+  }
+
+  _joinCss(own) {
+    const css = own + this._genericCss;
+    return css.length > 1_400_000 ? css.slice(0, 1_400_000) : css;
   }
 }
 

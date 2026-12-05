@@ -1661,6 +1661,7 @@ function attachWebview(tab, url) {
   // Mouse back/forward buttons & zoom (via ipc-message from webview-preload)
   wv.addEventListener('ipc-message', e => {
     if (typeof selOnMessage === 'function') selOnMessage(tab, wv, e);
+    if (e.channel === 'link-peek' && typeof openPeek === 'function') openPeek(e.args[0], tab.incognito);
     if (e.channel === 'mouse-nav') {
       const btn = e.args[0];
       if (btn === 3 && tab.webview?.canGoBack()) tab.webview.goBack();
@@ -1750,10 +1751,12 @@ function attachWebview(tab, url) {
 }
 
 function switchTab(id) {
+  if (typeof closePeek === 'function') closePeek(true);
   if (splitContext?.enabled && splitContext.tabId !== id) exitSplit();
   // Tab sleeping measures idle time from the moment a tab was last on screen
   const prevTab = tabs.find(t => t.id === activeTabId);
   if (prevTab) prevTab.lastActive = Date.now();
+  if (prevTab && prevTab.id !== id && typeof canvasRememberTab === 'function') canvasRememberTab(prevTab);
   activeTabId = id;
 
   document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
@@ -1777,6 +1780,7 @@ function switchTab(id) {
   newtabPage.classList.toggle('incognito', tab.incognito);
   hideSuggestions();
 
+  if (typeof ambientRefresh === 'function') ambientRefresh();
   if (tab.webview) {
     tab.webview.style.display = 'flex';
     tab.webview.classList.add('active');
@@ -5292,8 +5296,18 @@ function showTabContextMenu(tabId, x, y) {
     { icon: '🔄', label: t('ctxMenu.reload'), action: () => tab?.webview?.reload() },
     { icon: '📋', label: t('ctxMenu.duplicateTab'), action: () => { if (tab?.url) createTab(tab.url, tab.incognito); } },
     { icon: '🔇', label: t('ctxMenu.muteTab'), action: () => muteTab(tabId) },
-    { icon: '🌙', label: t('ctxMenu.sleepTab'), disabled: !tab?.webview, action: () => {
-      showToast(sleepTab(tabId) ? t('toast.tabSlept') : t('toast.tabCantSleep'));
+    { icon: '🌙', label: t('ctxMenu.sleepTab'), disabled: !tab?.webview || tabId === activeTabId, action: async () => {
+      const memKB = await sleepTab(tabId, { force: true }) ? (tabs.find(x => x.id === tabId)?.sleepMemKB || 0) : -1;
+      showToast(memKB < 0 ? t('toast.tabCantSleep') : memKB > 0 ? t('toast.tabSleptMem', { mem: fmtMem(memKB) }) : t('toast.tabSlept'));
+    } },
+    { icon: '💤', label: t('ctxMenu.sleepOthers'), disabled: !tabs.some(x => x.id !== tabId && x.webview && !x.pinned), action: async () => {
+      const others = tabs.filter(x => x.id !== tabId && x.id !== activeTabId && !x.pinned && x.webview);
+      const before = sleepStats.freedKB;
+      const results = await Promise.all(others.map(x => sleepTab(x.id)));
+      const n = results.filter(Boolean).length;
+      const skipped = others.length - n;
+      if (!n) { showToast(t('toast.sleepNone')); return; }
+      showToast(t('toast.sleptMany', { n, mem: fmtMem(sleepStats.freedKB - before) }) + (skipped ? ' ' + t('toast.sleepSkipped', { n: skipped }) : ''), 5000);
     } },
     { icon: '📋', label: t('ctxMenu.copyUrl'), action: () => { if (tab?.url) { navigator.clipboard.writeText(tab.url); showToast(t('toast.urlCopied')); } } },
     { icon: '🔍', label: t('ctxMenu.inspect'), action: () => { const t = tabs.find(t2 => t2.id === tabId); if (t?.webview) t.webview.openDevTools(); } },
@@ -7096,7 +7110,8 @@ document.addEventListener('keydown', e => {
   const last = await window.electronAPI.sessionGetLast();
   if (last?.tabs?.length > 0) {
     setTimeout(() => {
-      const t = showUpdateToast(`
+      // named so it doesn't hide t(), the translation helper used below
+      const restoreToast = showUpdateToast(`
         <div style="display:flex;align-items:center;gap:10px;width:100%;">
           <div class="ww-toast-icon">${wwSvg('layers')}</div>
           <div style="display:flex;flex-direction:column;flex:1;">
@@ -7108,9 +7123,9 @@ document.addEventListener('keydown', e => {
           ">Przywróć</button>
         </div>
       `, 8000);
-      t.querySelector('#session-restore-toast-btn')?.addEventListener('click', () => {
+      restoreToast.querySelector('#session-restore-toast-btn')?.addEventListener('click', () => {
         last.tabs.forEach(tab => (typeof wsRestoreTab === 'function' ? wsRestoreTab(tab) : createTab(tab.url)));
-        t.remove();
+        restoreToast.remove();
         showToast(t('toast.sessionRestored'));
       });
     }, 1500);
@@ -7407,7 +7422,8 @@ window.renderScriptsPanel = renderScriptsPanel;
 
   function showTabPreview(id, tabEl) {
     const tab = tabs.find(t => t.id === id);
-    if (!tab || !tab.webview || id === activeTabId) return;
+    if (!tab || id === activeTabId) return;
+    if (!tab.webview && !tab.sleeping) return;
     activePreviewTab = id;
 
     // Position below the tab
@@ -7420,6 +7436,18 @@ window.renderScriptsPanel = renderScriptsPanel;
     // Set info
     tabPreviewTitle.textContent = tab.title || t('common.untitled');
     tabPreviewUrl.textContent = tab.url || 'about:blank';
+
+    // A sleeping tab has no page to capture: say so, and what it saved
+    tabPreviewEl.classList.toggle('is-sleeping', !!tab.sleeping);
+    if (tab.sleeping) {
+      tabPreviewImg.style.opacity = '0';
+      tabPreviewEl.querySelector('.tp-loading').style.display = 'none';
+      tabPreviewEl.querySelector('.tp-sleep-sub').textContent = tab.sleepMemKB > 0
+        ? t('tabSleep.previewMem', { mem: fmtMem(tab.sleepMemKB) })
+        : t('tabSleep.previewWake');
+      tabPreviewEl.classList.remove('hidden');
+      return;
+    }
 
     // Show loading dots, hide image
     tabPreviewImg.style.opacity = '0';
@@ -7450,4 +7478,5 @@ window.renderScriptsPanel = renderScriptsPanel;
   window.renderScriptsPanel = renderScriptsPanel;
   window.formatTimeAgo = formatTimeAgo;
   window.hideTabPreview = hideTabPreview;
+  window.showTabPreview = showTabPreview;
 })();

@@ -12,6 +12,7 @@
     'btn-dark':       { key: 'nav.dark' },
     'btn-qr':         { key: 'nav.qr' },
     'btn-split':      { key: 'nav.split',      short: 'Ctrl+Shift+2' },
+    'btn-canvas-menu': { key: 'canvas.menu',   short: 'Ctrl+Shift+O', fallback: 'Wave Canvas' },
     'btn-screenshot': { key: 'nav.screenshot', short: 'Ctrl+Shift+S' },
     'btn-pip':        { key: 'nav.pip' },
     'btn-dock':       { key: 'nav.dock',       fallback: 'Wave Dock' },

@@ -176,8 +176,21 @@ setInterval(() => {
    again. switchTab() wakes it.
    ============================================================ */
 function wwTabWebviewAttached(tab, wv) {
+  const woke = tab.sleeping;
   tab.sleeping = false;
   document.querySelector(`.tab[data-tab-id="${CSS.escape(tab.id)}"]`)?.classList.remove('sleeping');
+  // Back where the reader left off: scroll position from before the tab slept
+  const scroll = woke ? tab.sleepScroll : null;
+  const sleptUrl = tab.url;
+  tab.sleepScroll = null;
+  tab.sleepMemKB = 0;
+  if (scroll) {
+    wv.addEventListener('did-finish-load', function restore() {
+      wv.removeEventListener('did-finish-load', restore);
+      if (wv.getURL() !== sleptUrl) return;
+      setTimeout(() => wv.executeJavaScript(`window.scrollY < 10 && window.scrollTo(${scroll.x | 0}, ${scroll.y | 0})`).catch(() => {}), 350);
+    });
+  }
   mediaTrack('tab:' + tab.id, wv, {
     kind: 'tab',
     id: tab.id,
@@ -200,9 +213,62 @@ function canSleepTab(tab) {
   return true;
 }
 
-function sleepTab(id) {
+// What a tab would lose by sleeping: unsent text in a form, scroll position,
+// and how much memory its page holds.
+const SLEEP_PROBE = `(() => {
+  const skip = ['hidden','submit','button','checkbox','radio','file','image','reset','range','color'];
+  const fields = [...document.querySelectorAll('input, textarea')];
+  const typed = fields.some(f => !skip.includes((f.type || '').toLowerCase()) && f.value.trim() !== '' && f.value !== f.defaultValue);
+  const ed = document.activeElement;
+  const editing = !!(ed && ed.isContentEditable && (ed.textContent || '').trim());
+  return { dirty: typed || editing, x: window.scrollX, y: window.scrollY };
+})()`;
+
+async function tabSleepSnapshot(tab) {
+  const wv = tab.webview;
+  const snap = { dirty: false, x: 0, y: 0, memKB: 0 };
+  const timeout = new Promise(res => setTimeout(() => res(null), 1500));
+  try {
+    const id = wv.getWebContentsId();
+    snap.memKB = (await Promise.race([window.electronAPI.tabMemory?.(id), timeout])) || 0;
+  } catch (_) {}
+  try {
+    const r = await Promise.race([wv.executeJavaScript(SLEEP_PROBE), timeout]);
+    if (r) Object.assign(snap, { dirty: !!r.dirty, x: +r.x || 0, y: +r.y || 0 });
+  } catch (_) {}
+  return snap;
+}
+
+const sleepStats = { tabs: 0, freedKB: 0 };
+
+function fmtMem(kb) {
+  const mb = kb / 1024;
+  return mb >= 1024 ? (mb / 1024).toLocaleString(LANG === 'en' ? 'en-US' : 'pl-PL', { maximumFractionDigits: 1 }) + ' GB' : Math.max(1, Math.round(mb)) + ' MB';
+}
+
+function refreshSleepStats() {
+  const sub = $('tab-sleep-sub');
+  if (!sub) return;
+  sub.textContent = sleepStats.tabs
+    ? t('settingsLbl.tabSleepSub') + ' · ' + t('tabSleep.freed', { mem: fmtMem(sleepStats.freedKB), n: sleepStats.tabs })
+    : t('settingsLbl.tabSleepSub');
+}
+
+// Auto-sleep never takes a tab with unsent text; the explicit menu item (force) does.
+async function sleepTab(id, { force = false } = {}) {
   const tab = tabs.find(candidate => candidate.id === id);
+  if (!canSleepTab(tab) || tab.sleepPending) return false;
+  tab.sleepPending = true;
+  const snap = await tabSleepSnapshot(tab);
+  tab.sleepPending = false;
+  // the tab may have been opened, started playing or begun loading meanwhile
   if (!canSleepTab(tab)) return false;
+  if (snap.dirty && !force) return false;
+  tab.sleepScroll = snap.y > 0 || snap.x > 0 ? { x: snap.x, y: snap.y } : null;
+  tab.sleepMemKB = snap.memKB;
+  sleepStats.tabs++;
+  sleepStats.freedKB += snap.memKB;
+  refreshSleepStats();
   try { tab.webview.remove(); } catch (_) {}
   tab.webview = null;
   tab.sleeping = true;
@@ -223,7 +289,10 @@ setInterval(() => {
     if (!tab.lastActive) tab.lastActive = now;
     // Pinned tabs are the ones people expect to stay live
     if (tab.pinned || now - tab.lastActive < limit) return;
-    sleepTab(tab.id);
+    sleepTab(tab.id).then(ok => {
+      // unsent text: look again after another full interval, not every 30 s
+      if (!ok && tab.webview && canSleepTab(tab)) tab.lastActive = Date.now();
+    });
   });
 }, 30000);
 
@@ -706,4 +775,110 @@ window.addEventListener('blur', () => { if ($('dock-picker')) dockTogglePicker(f
   // Tabs opened before this file loaded
   tabs.forEach(tab => { if (tab.webview && !mediaSources.has('tab:' + tab.id)) wwTabWebviewAttached(tab, tab.webview); });
   renderDock();
+})();
+
+/* ============================================================
+   LINK PREVIEW
+   Shift+click (or "Podgląd linku" in the link menu) opens the page in a
+   floating window over the current tab. Esc or a click outside closes it;
+   "Otwórz w karcie" keeps it as a normal tab.
+   ============================================================ */
+let peekState = null;
+
+function openPeek(url, incognito = false) {
+  if (!url || !/^https?:/i.test(url)) return;
+  if (settings.linkPeek === false) { createTab(url, incognito); return; }
+  if (peekState) { peekState.wv.loadURL(url).catch(() => {}); return; }
+
+  const host = $('browser-body');
+  if (!host) { createTab(url, incognito); return; }
+  const el = document.createElement('div');
+  el.id = 'peek';
+  el.innerHTML = `
+    <div class="peek-backdrop"></div>
+    <div class="peek-card" role="dialog" aria-modal="true" aria-label="${esc(t('peek.title'))}">
+      <div class="peek-head">
+        <div class="peek-nav">
+          <button class="peek-hbtn peek-back" title="${esc(t('nav.back'))}" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button class="peek-hbtn peek-reload" title="${esc(t('nav.reload'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+        </div>
+        <img class="peek-fav" alt="" />
+        <div class="peek-titles"><b class="peek-title"></b><span class="peek-url"></span></div>
+        <button class="peek-open" title="${esc(t('peek.openTabTip'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span>${esc(t('peek.openTab'))}</span></button>
+        <button class="peek-hbtn peek-x" title="${esc(t('peek.close'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="peek-bar"><i></i></div>
+      <div class="peek-body"></div>
+    </div>`;
+
+  const wv = document.createElement('webview');
+  setWebviewPartition(wv, { incognito });
+  if (_webviewPreloadPath) wv.setAttribute('preload', _webviewPreloadPath);
+  wv.setAttribute('allowpopups', '');
+  wv.setAttribute('webpreferences', 'contextIsolation=yes');
+  wv.setAttribute('src', url);
+  el.querySelector('.peek-body').appendChild(wv);
+
+  const titleEl = el.querySelector('.peek-title'), urlEl = el.querySelector('.peek-url');
+  const favEl = el.querySelector('.peek-fav'), backBtn = el.querySelector('.peek-back');
+  const setUrl = u => {
+    try { const p = new URL(u); urlEl.textContent = p.hostname.replace(/^www\./, '') + (p.pathname.length > 1 ? p.pathname : ''); }
+    catch (_) { urlEl.textContent = u; }
+    peekState && (peekState.url = u);
+  };
+  titleEl.textContent = t('common.loading');
+  setUrl(url);
+  favEl.src = defaultFavicon(); // the page's own icon replaces it once known
+  favEl.onerror = () => { favEl.onerror = null; favEl.src = defaultFavicon(); };
+
+  wv.addEventListener('page-title-updated', e => { titleEl.textContent = e.title || ''; });
+  wv.addEventListener('page-favicon-updated', e => { if (e.favicons?.[0]) { favEl.style.visibility = ''; favEl.src = e.favicons[0]; } });
+  const navState = () => { try { backBtn.disabled = !wv.canGoBack(); } catch (_) {} };
+  wv.addEventListener('did-navigate', e => { setUrl(e.url); navState(); });
+  wv.addEventListener('did-navigate-in-page', e => { if (e.isMainFrame) { setUrl(e.url); navState(); } });
+  wv.addEventListener('did-start-loading', () => el.classList.add('loading'));
+  wv.addEventListener('did-stop-loading', () => { el.classList.remove('loading'); navState(); });
+  wv.addEventListener('ipc-message', e => {
+    if (e.channel === 'link-peek') wv.loadURL(e.args[0]).catch(() => {});
+    else if (e.channel === 'key-escape') closePeek();
+    else if (e.channel === 'mouse-nav' && e.args[0] === 3 && wv.canGoBack()) wv.goBack();
+  });
+
+  backBtn.addEventListener('click', () => { if (wv.canGoBack()) wv.goBack(); });
+  el.querySelector('.peek-reload').addEventListener('click', () => wv.reload());
+  el.querySelector('.peek-x').addEventListener('click', () => closePeek());
+  el.querySelector('.peek-backdrop').addEventListener('click', () => closePeek());
+  el.querySelector('.peek-open').addEventListener('click', () => {
+    const u = peekState?.url || url, inc = peekState?.incognito;
+    closePeek(true);
+    createTab(u, inc);
+  });
+
+  peekState = { el, wv, url, incognito };
+  host.appendChild(el);
+  if (typeof selHide === 'function') selHide();
+  setTimeout(() => wv.focus(), 60);
+}
+
+function closePeek(instant = false) {
+  const p = peekState;
+  if (!p) return;
+  peekState = null;
+  const done = () => p.el.remove();
+  if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+  p.el.classList.add('closing');
+  setTimeout(done, 200);
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && peekState) { e.preventDefault(); closePeek(); } });
+window.electronAPI.on('link-peek', (url, incognito) => openPeek(url, incognito));
+
+$('setting-link-peek')?.addEventListener('change', e => {
+  settings.linkPeek = e.target.checked;
+  window.electronAPI.settingsSet(settings);
+});
+(async () => {
+  let saved = {};
+  try { saved = (await window.electronAPI.settingsGet()) || {}; } catch (_) {}
+  if ($('setting-link-peek')) $('setting-link-peek').checked = saved.linkPeek !== false;
 })();

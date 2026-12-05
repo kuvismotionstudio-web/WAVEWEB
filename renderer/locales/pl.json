@@ -252,7 +252,11 @@
     "readTime": "📖 ok. {m} min czytania · {w} słów",
     "restorePrompt": "Przywrócić {n} kart z ostatniej sesji?",
     "tabSlept": "Karta uśpiona",
-    "tabCantSleep": "Tej karty nie można teraz uśpić"
+    "tabCantSleep": "Tej karty nie można teraz uśpić",
+    "tabSleptMem": "Karta uśpiona · zwolniono ok. {mem}",
+    "sleptMany": "Uśpiono karty: {n} · zwolniono ok. {mem}",
+    "sleepSkipped": "Pominięto {n} z wpisanym tekstem.",
+    "sleepNone": "Żadnej karty nie trzeba było usypiać"
   },
   "startpage": {
     "subtitle": "Twoja przeglądarka z AI",
@@ -590,7 +594,11 @@
     "webrtcSub": "Strony nie odczytają adresu IP komputera, także za VPN. Rozmowy wideo działają dalej",
     "secureDns": "Szyfrowany DNS",
     "secureDnsSub": "Dostawca internetu nie widzi, jakie strony odwiedzasz. Gdy nie zadziała, używany jest zwykły DNS",
-    "secureDnsOff": "Wyłączony"
+    "secureDnsOff": "Wyłączony",
+    "linkPeek": "Podgląd linku",
+    "linkPeekSub": "Shift+klik otwiera link w pływającym oknie zamiast nowej karty",
+    "ambient": "Poświata (Ambient)",
+    "ambientSub": "Kolory filmu lub strony delikatnie podświetlają ramkę przeglądarki"
   },
   "ai": {
     "local": "Lokalne AI",
@@ -761,7 +769,8 @@
     "delete": "Usuń",
     "clearAll": "Wyczyść wszystko",
     "openFile": "Otwórz plik",
-    "sleepTab": "Uśpij kartę"
+    "sleepTab": "Uśpij kartę",
+    "sleepOthers": "Uśpij pozostałe karty"
   },
   "scripts": {
     "empty": "Brak skryptów użytkownika.<br>Kliknij „+ Nowy”, aby utworzyć.",
@@ -1033,5 +1042,42 @@
     "httpsContinue": "Otwórz mimo to",
     "httpsTitle": "Ta strona nie ma bezpiecznego połączenia",
     "httpsSub": "Tryb „tylko HTTPS” nie znalazł szyfrowanej wersji. Ktoś w tej samej sieci mógłby podejrzeć lub podmienić to, co tu zobaczysz i wpiszesz."
+  },
+  "tabSleep": {
+    "freed": "w tej sesji zwolniono ok. {mem} ({n})",
+    "previewTitle": "Karta uśpiona",
+    "previewMem": "Zwolniono ok. {mem} · kliknij, by wybudzić",
+    "previewWake": "Kliknij, by wybudzić"
+  },
+  "peek": {
+    "title": "Podgląd linku",
+    "openTab": "Otwórz w karcie",
+    "openTabTip": "Zachowaj tę stronę jako zwykłą kartę",
+    "close": "Zamknij (Esc)"
+  },
+  "canvas": {
+    "btnTip": "Wave Canvas: wszystkie karty na tablicy (Ctrl+Shift+O)",
+    "menu": "Wave Canvas",
+    "count": [
+      "{n} karta",
+      "{n} karty",
+      "{n} kart"
+    ],
+    "newTab": "Nowa karta",
+    "asleep": "Uśpiona",
+    "closeTab": "Zamknij kartę",
+    "groupTip": "Przeciągnij, by przesunąć grupę · dwuklik: zmień nazwę",
+    "newGroup": "Nowa grupa",
+    "search": "Szukaj kart…",
+    "tidy": "Uporządkuj",
+    "tidyTip": "Ułóż kafelki równo, grupami",
+    "bySite": "Grupuj wg stron",
+    "zoomOut": "Oddal",
+    "zoomIn": "Przybliż",
+    "fit": "Pokaż wszystko",
+    "close": "Zamknij (Esc)",
+    "empty": "Brak kart w tej przestrzeni",
+    "hint": "Upuść kartę na inną, by zrobić grupę · kółko myszy przybliża · przeciągnij tło, by przesuwać · Esc zamyka",
+    "cmdDesc": "Wszystkie karty na tablicy"
   }
 }

@@ -248,7 +248,11 @@
     "readTime": "📖 ~{m} min read · {w} words",
     "restorePrompt": "Restore {n} tabs from last session?",
     "tabSlept": "Tab put to sleep",
-    "tabCantSleep": "This tab can't sleep right now"
+    "tabCantSleep": "This tab can't sleep right now",
+    "tabSleptMem": "Tab put to sleep · about {mem} freed",
+    "sleptMany": "Tabs put to sleep: {n} · about {mem} freed",
+    "sleepSkipped": "Skipped {n} with typed text.",
+    "sleepNone": "No tabs needed to sleep"
   },
   "startpage": {
     "subtitle": "Your AI-powered browser",
@@ -584,7 +588,11 @@
     "webrtcSub": "Sites cannot read this computer's IP address, even behind a VPN. Video calls keep working",
     "secureDns": "Secure DNS",
     "secureDnsSub": "Your internet provider cannot see which sites you visit. Falls back to normal DNS if it fails",
-    "secureDnsOff": "Off"
+    "secureDnsOff": "Off",
+    "linkPeek": "Link preview",
+    "linkPeekSub": "Shift+click opens a link in a floating window instead of a new tab",
+    "ambient": "Ambient glow",
+    "ambientSub": "The colours of a video or page softly light up the browser frame"
   },
   "ai": {
     "local": "Local AI",
@@ -754,7 +762,8 @@
     "delete": "Delete",
     "clearAll": "Clear all",
     "openFile": "Open file",
-    "sleepTab": "Put tab to sleep"
+    "sleepTab": "Put tab to sleep",
+    "sleepOthers": "Put other tabs to sleep"
   },
   "scripts": {
     "empty": "No user scripts yet.<br>Click “+ New” to create one.",
@@ -1023,5 +1032,41 @@
     "httpsContinue": "Open anyway",
     "httpsTitle": "This site has no secure connection",
     "httpsSub": "HTTPS-only mode found no encrypted version. Someone on the same network could see or change what you view and type here."
+  },
+  "tabSleep": {
+    "freed": "about {mem} freed this session ({n})",
+    "previewTitle": "Tab is asleep",
+    "previewMem": "About {mem} freed · click to wake",
+    "previewWake": "Click to wake"
+  },
+  "peek": {
+    "title": "Link preview",
+    "openTab": "Open in tab",
+    "openTabTip": "Keep this page as a normal tab",
+    "close": "Close (Esc)"
+  },
+  "canvas": {
+    "btnTip": "Wave Canvas: all your tabs on a board (Ctrl+Shift+O)",
+    "menu": "Wave Canvas",
+    "count": [
+      "{n} tab",
+      "{n} tabs"
+    ],
+    "newTab": "New tab",
+    "asleep": "Asleep",
+    "closeTab": "Close tab",
+    "groupTip": "Drag to move the group · double-click to rename",
+    "newGroup": "New group",
+    "search": "Search tabs…",
+    "tidy": "Tidy up",
+    "tidyTip": "Line the tiles up neatly, by group",
+    "bySite": "Group by site",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "fit": "Show everything",
+    "close": "Close (Esc)",
+    "empty": "No tabs in this space",
+    "hint": "Drop a tab on another to make a group · scroll to zoom · drag the background to move around · Esc closes",
+    "cmdDesc": "All your tabs on a board"
   }
 }

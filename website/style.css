@@ -851,3 +851,36 @@ kbd {
   .step-body { padding: 20px 18px; }
   .gain-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Sleeping tabs: memory chart ---------- */
+.mem-card {
+  margin: 0; padding: 30px 30px 26px; border-radius: var(--r); background: var(--glass); border: 1px solid var(--line-2);
+  backdrop-filter: blur(14px); box-shadow: 0 40px 100px -40px rgba(0, 0, 0, 0.9);
+}
+.mem-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.mem-head b { display: block; font-size: 16px; color: var(--text-0); }
+.mem-head small { display: block; margin-top: 3px; font-size: 13px; color: var(--text-3); }
+.mem-delta { text-align: right; }
+.mem-delta b { font-size: 30px; line-height: 1; letter-spacing: -0.03em; color: var(--accent-hi); }
+.mem-bars { list-style: none; margin-top: 28px; display: grid; gap: 20px; }
+.mem-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'name val' 'track track'; gap: 8px 12px; align-items: baseline; }
+.mem-name { grid-area: name; font-size: 14px; color: var(--text-2); }
+.mem-name b { color: var(--text-0); font-weight: 600; margin-right: 4px; }
+.mem-val { grid-area: val; font-size: 14px; font-weight: 600; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.mem-track { grid-area: track; display: block; height: 14px; padding: 2px 0; }
+.mem-track i {
+  display: block; height: 100%; width: 0; border-radius: 0 4px 4px 0;
+  background: rgba(255, 255, 255, 0.22); transition: width 1.3s var(--ease), filter 0.2s;
+}
+.mem-row:nth-child(2) .mem-track i { transition-delay: 0.12s; }
+.mem-row:nth-child(3) .mem-track i { transition-delay: 0.24s; }
+.mem-card.in .mem-track i { width: var(--w); }
+.mem-row.hi .mem-track i { background: linear-gradient(90deg, var(--accent), var(--accent2)); box-shadow: 0 0 18px -2px rgba(var(--accent-rgb), 0.7); }
+.mem-row.hi .mem-val { color: var(--accent-hi); }
+.mem-row:hover .mem-track i { filter: brightness(1.25); }
+.mem-note { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.55; color: var(--text-3); }
+@media (max-width: 760px) {
+  .mem-card { padding: 22px 18px 20px; }
+  .mem-delta b { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .mem-track i { transition: none; } }

@@ -14,7 +14,7 @@
   <link rel="icon" href="assets/icon-64.png" sizes="64x64" />
   <link rel="alternate" hreflang="pl" href="https://kuvismotionstudio-web.github.io/WAVEWEB/" />
   <link rel="alternate" hreflang="en" href="https://kuvismotionstudio-web.github.io/WAVEWEB/en/" />
-  <link rel="stylesheet" href="style.css?v=1.8.3" />
+  <link rel="stylesheet" href="style.css?v=1.8.4" />
   <script>
     // Intro plays once per visit (and never with reduced motion).
     try {
@@ -104,7 +104,7 @@
           </a>
         </div>
         <p class="hero-meta reveal" data-delay="4">
-          <span data-version>Wersja 1.8.3</span><span class="sep">·</span>Windows 10 / 11, 64-bit<span class="sep">·</span><span data-size>ok. 190 MB</span><span class="sep">·</span>Za darmo<span class="dl-count" hidden><span class="sep">·</span><span data-downloads></span></span>
+          <span data-version>Wersja 1.8.4</span><span class="sep">·</span>Windows 10 / 11, 64-bit<span class="sep">·</span><span data-size>ok. 190 MB</span><span class="sep">·</span>Za darmo<span class="dl-count" hidden><span class="sep">·</span><span data-downloads></span></span>
         </p>
       </div>
 
@@ -357,6 +357,46 @@
       </div>
     </section>
 
+    <!-- ========== SLEEPING TABS / MEMORY ========== -->
+    <section class="section" id="pamiec">
+      <div class="wrap split">
+        <div class="split-text">
+          <span class="eyebrow reveal">Usypianie kart</span>
+          <h2 class="reveal" data-delay="1">Dziesięć kart.<br /><span class="grad">Połowa pamięci.</span></h2>
+          <p class="lead reveal" data-delay="2">Karty, których dawno nie oglądasz, same oddają pamięć, a po kliknięciu wracają dokładnie tam, gdzie skończyłeś czytać.</p>
+          <ul class="checks reveal" data-delay="3">
+            <li><b>Nic nie ginie.</b> Karty z wpisanym tekstem albo grającą muzyką nie są usypiane.</li>
+            <li><b>Wracasz w to samo miejsce.</b> Po wybudzeniu strona przewija się do miejsca sprzed uśpienia.</li>
+            <li><b>Ty decydujesz.</b> Po 5 minutach, 2 godzinach albo wcale. Uśpisz też kartę ręcznie z jej menu.</li>
+          </ul>
+        </div>
+        <figure class="mem-card reveal" data-delay="2" aria-label="Wykres słupkowy: pamięć przy 10 otwartych stronach">
+          <figcaption class="mem-head">
+            <span><b>Pamięć przy 10 otwartych stronach</b><small>mniej znaczy lepiej</small></span>
+            <span class="mem-delta"><b>−58%</b><small>po uśpieniu 9 kart</small></span>
+          </figcaption>
+          <ul class="mem-bars">
+            <li class="mem-row" style="--w:89.0%">
+              <span class="mem-name"><b>Chrome</b> 10 otwartych kart</span>
+              <span class="mem-track" title="Chrome · 10 otwartych kart: 1,45 GB"><i></i></span>
+              <span class="mem-val">1,45 GB</span>
+            </li>
+            <li class="mem-row" style="--w:100.0%">
+              <span class="mem-name"><b>WAVEWEB</b> 10 otwartych kart</span>
+              <span class="mem-track" title="WAVEWEB · 10 otwartych kart: 1,63 GB"><i></i></span>
+              <span class="mem-val">1,63 GB</span>
+            </li>
+            <li class="mem-row hi" style="--w:41.7%">
+              <span class="mem-name"><b>WAVEWEB</b> 9 kart uśpionych</span>
+              <span class="mem-track" title="WAVEWEB · 9 kart uśpionych: 0,68 GB"><i></i></span>
+              <span class="mem-val">0,68 GB</span>
+            </li>
+          </ul>
+          <p class="mem-note">Jak mierzyliśmy: te same 10 popularnych stron (m.in. Wikipedia, YouTube, GitHub, Reddit, Onet, BBC), czyste profile, Windows 11, suma pamięci prywatnej wszystkich procesów przeglądarki, jak w kolumnie „Pamięć” Menedżera zadań. Średnia z 3 pomiarów Chrome i 4 pomiarów WAVEWEB, grudzień 2026. Wyniki zależą od stron i komputera. Chrome też potrafi usypiać karty (Oszczędzanie pamięci), więc przy wszystkich otwartych kartach obie przeglądarki zużywają podobnie.</p>
+        </figure>
+      </div>
+    </section>
+
     <!-- ========== COMPARISON ========== -->
     <section class="section" id="porownanie">
       <div class="wrap">
@@ -468,7 +508,7 @@
           <a class="cta-guide" href="przejdz-z-chrome/">Przechodzisz z Chrome? Zobacz, jak to zrobić w 5 minut →</a>
           <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases/latest" class="btn btn-xl btn-primary btn-glow" data-download>
             <svg class="win" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.1 10.4 4v7.1H3zM11.3 3.9 21 2.5v8.6h-9.7zM3 12h7.4v7.1L3 18zM11.3 12H21v8.5l-9.7-1.4z"/></svg>
-            <span>Pobierz WAVEWEB <small data-version-short>1.8.3</small></span>
+            <span>Pobierz WAVEWEB <small data-version-short>1.8.4</small></span>
             <span class="btn-shine"></span>
           </a>
           <ul class="reqs">
@@ -550,6 +590,6 @@
     </div>
   </footer>
 
-  <script src="script.js?v=1.8.3"></script>
+  <script src="script.js?v=1.8.4"></script>
 </body>
 </html>

@@ -1094,3 +1094,113 @@ body.vertical-tabs.dock-on #wave-dock { margin-left: 230px; }
 @media (prefers-reduced-motion: reduce) {
   #dock-picker, .dp-app, .dp-app.pop, .dp-preview img { animation: none; }
 }
+
+/* Sleeping tabs: moon on the tab, a card in the hover preview */
+.tab.sleeping { position: relative; }
+.tab.sleeping .tab-favicon { filter: grayscale(1) brightness(0.9); opacity: 0.4; }
+.tab.sleeping:not(.drop-left):not(.drop-right)::after {
+  content: ''; position: absolute; left: 20px; top: 17px; width: 11px; height: 11px; z-index: 1; pointer-events: none; border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c9c9e8' d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z'/%3E%3C/svg%3E") center / 8px no-repeat,
+    var(--bg-1, #11111a);
+  box-shadow: 0 0 0 1.5px var(--bg-1, #11111a);
+  animation: wwSleepIn 0.5s var(--ease, ease) both;
+}
+@keyframes wwSleepIn { from { opacity: 0; transform: translate(-3px, 3px) scale(0.6); } }
+.tab-preview .tp-image-wrap { position: relative; }
+.tab-preview .tp-sleep { display: none; }
+.tab-preview.is-sleeping .tp-image { display: none; }
+.tab-preview.is-sleeping .tp-sleep {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 100%; padding: 12px; text-align: center;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(var(--accent-rgb), 0.16), transparent 70%), rgba(var(--ink-rgb), 0.04);
+}
+.tab-preview .tp-sleep svg { width: 26px; height: 26px; color: var(--accent); margin-bottom: 4px; filter: drop-shadow(0 0 10px rgba(var(--accent-rgb), 0.5)); }
+.tab-preview .tp-sleep b { font-size: 12.5px; color: var(--text-1); }
+.tab-preview .tp-sleep-sub { font-size: 11px; color: var(--text-3); }
+@media (prefers-reduced-motion: reduce) { .tab.sleeping::after { animation: none; } }
+
+/* ============================================================
+   LINK PREVIEW
+   ============================================================ */
+#peek { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; }
+.peek-backdrop {
+  position: absolute; inset: 0; background: rgba(4, 4, 10, 0.55); /* no backdrop-filter: it cannot sample webview content */
+  animation: peekFade 0.22s ease both;
+}
+.peek-card {
+  position: relative; display: flex; flex-direction: column; overflow: hidden;
+  width: min(1180px, calc(100% - 72px)); height: calc(100% - 56px);
+  border-radius: 16px; background: var(--bg-1, #0b0b13);
+  border: 1px solid rgba(var(--ink-rgb), 0.12);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.14), 0 0 60px rgba(var(--accent-rgb), 0.16), 0 30px 80px rgba(0, 0, 0, 0.6);
+  animation: peekIn 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.08) both;
+}
+.peek-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-bottom: 1px solid rgba(var(--ink-rgb), 0.08); }
+.peek-nav { display: flex; gap: 2px; }
+.peek-hbtn {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; border: 0; background: transparent;
+  color: var(--text-2); cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.peek-hbtn svg { width: 16px; height: 16px; }
+.peek-hbtn:hover:not(:disabled) { background: rgba(var(--ink-rgb), 0.08); color: var(--text-1); }
+.peek-hbtn:disabled { opacity: 0.35; cursor: default; }
+.peek-x:hover { background: rgba(255, 70, 90, 0.16) !important; color: #ff6b7d !important; }
+.peek-fav { width: 18px; height: 18px; border-radius: 4px; flex: none; }
+.peek-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.peek-title { font-size: 13px; font-weight: 600; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peek-url { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peek-open {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 10px; border: 0; cursor: pointer;
+  font: inherit; font-size: 12.5px; font-weight: 600; color: #fff; white-space: nowrap;
+  background: linear-gradient(135deg, var(--accent), var(--accent2, var(--accent)));
+  box-shadow: 0 6px 18px -6px rgba(var(--accent-rgb), 0.8); transition: transform 0.15s, box-shadow 0.2s;
+}
+.peek-open svg { width: 15px; height: 15px; }
+.peek-open:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -6px rgba(var(--accent-rgb), 0.9); }
+.peek-bar { position: relative; height: 2px; overflow: hidden; }
+.peek-bar i { position: absolute; inset: 0 auto 0 0; width: 30%; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0; }
+#peek.loading .peek-bar i { opacity: 1; animation: peekLoad 1.1s ease-in-out infinite; }
+.peek-body { position: relative; flex: 1; background: #fff; }
+.peek-body webview { display: flex; position: absolute; inset: 0; width: 100%; height: 100%; }
+#peek.closing .peek-card { animation: peekOut 0.2s ease both; }
+#peek.closing .peek-backdrop { animation: peekFade 0.2s ease reverse both; }
+@keyframes peekIn { from { opacity: 0; transform: translateY(18px) scale(0.965); } }
+@keyframes peekOut { to { opacity: 0; transform: translateY(10px) scale(0.975); } }
+@keyframes peekFade { from { opacity: 0; } }
+@keyframes peekLoad { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) {
+  .peek-card, .peek-backdrop, #peek.loading .peek-bar i { animation: none; }
+}
+
+/* ---------- Ambient mode: page colours glow onto the frame ---------- */
+@property --amb-t0 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --amb-t1 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --amb-t2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --amb-s0 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --amb-s1 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --amb-s2 { syntax: '<color>'; inherits: true; initial-value: transparent; }
+:root { transition: --amb-t0 1.1s ease, --amb-t1 1.1s ease, --amb-t2 1.1s ease, --amb-s0 1.1s ease, --amb-s1 1.1s ease, --amb-s2 1.1s ease; }
+#amb-top, #amb-side {
+  position: fixed; z-index: 40; pointer-events: none;
+  mix-blend-mode: screen; opacity: 0; transition: opacity 0.9s ease;
+}
+#amb-top {
+  background:
+    radial-gradient(60% 115% at 22% 100%, var(--amb-t0), transparent 72%),
+    radial-gradient(60% 115% at 50% 100%, var(--amb-t1), transparent 72%),
+    radial-gradient(60% 115% at 78% 100%, var(--amb-t2), transparent 72%);
+}
+#amb-side {
+  background:
+    radial-gradient(130% 55% at 100% 15%, var(--amb-s0), transparent 72%),
+    radial-gradient(130% 55% at 100% 50%, var(--amb-s1), transparent 72%),
+    radial-gradient(130% 55% at 100% 85%, var(--amb-s2), transparent 72%);
+}
+body.amb-on #amb-top, body.amb-on #amb-side { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  :root { transition: none; }
+  #amb-top, #amb-side { transition: none; }
+}
+/* on the light theme light can't be added to white, so the glow tints instead */
+html[data-theme="light"] #amb-top, html[data-theme="light"] #amb-side { mix-blend-mode: multiply; }
+html[data-theme="light"] body.amb-on #amb-top, html[data-theme="light"] body.amb-on #amb-side { opacity: 0.55; }

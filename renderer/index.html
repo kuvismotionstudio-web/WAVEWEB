@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="tools.css" />
   <link rel="stylesheet" href="look.css" />
   <link rel="stylesheet" href="motion.css" />
+  <link rel="stylesheet" href="canvas.css" />
   <script>
     // Paint the saved theme and accent before the first frame, so the intro
     // does not flash the default colours.
@@ -69,6 +70,9 @@
       </div>
       <button id="new-tab-btn" title="Nowa karta (Ctrl+T)" data-i18n="nav.newTabTip" data-i18n-mode="title" data-i18n-args='{"k":"Ctrl+T"}'>
         <svg width="12" height="12" viewBox="0 0 12 12"><line x1="6" y1="1" x2="6" y2="11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <button id="btn-canvas" title="Wave Canvas: wszystkie karty na tablicy (Ctrl+Shift+O)" data-i18n="canvas.btnTip" data-i18n-mode="title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="8" height="6" rx="1.6"/><rect x="13" y="4" width="8" height="9" rx="1.6"/><rect x="3" y="12" width="8" height="8" rx="1.6"/><rect x="13" y="15" width="8" height="5" rx="1.6"/></svg>
       </button>
     </div>
     <div id="tabsbar-right">
@@ -202,6 +206,9 @@
             </button>
             <button class="nav-btn" id="btn-split" title="Podziel ekran (Ctrl+Shift+2)" data-i18n="nav.splitTip" data-i18n-mode="title" data-i18n-args='{"k":"Ctrl+Shift+2"}'>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="3" width="9" height="18" rx="2" stroke="currentColor" stroke-width="1.7"/><line x1="12.5" y1="3" x2="12.5" y2="21" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/><rect x="13" y="3" width="9" height="18" rx="2" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button class="nav-btn" id="btn-canvas-menu" title="Wave Canvas (Ctrl+Shift+O)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="8" height="6" rx="1.6"/><rect x="13" y="4" width="8" height="9" rx="1.6"/><rect x="3" y="12" width="8" height="8" rx="1.6"/><rect x="13" y="15" width="8" height="5" rx="1.6"/></svg>
             </button>
             <button class="nav-btn" id="btn-screenshot" title="Zrzut ekranu (Ctrl+Shift+S)" data-i18n="nav.screenshotTip" data-i18n-mode="title" data-i18n-args='{"k":"Ctrl+Shift+S"}'>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M8 5l1.5-2h5L16 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -840,6 +847,16 @@
           </div>
           <div class="settings-row">
             <div class="settings-label">
+              <span data-i18n="settingsLbl.linkPeek" data-i18n-mode="text">Podgląd linku</span>
+              <small data-i18n="settingsLbl.linkPeekSub" data-i18n-mode="text">Shift+klik otwiera link w pływającym oknie zamiast nowej karty</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-link-peek" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
               <span data-i18n="settingsLbl.selectionBar" data-i18n-mode="text">Akcje na zaznaczonym tekście</span>
               <small data-i18n="settingsLbl.selectionBarSub" data-i18n-mode="text">Pasek nad zaznaczeniem: szukaj, tłumacz, zapytaj AI, notatka</small>
             </div>
@@ -868,7 +885,7 @@
           <div class="settings-row">
             <div class="settings-label">
               <span data-i18n="settingsLbl.tabSleep" data-i18n-mode="text">Usypianie kart</span>
-              <small data-i18n="settingsLbl.tabSleepSub" data-i18n-mode="text">Zwalnia pamięć kart nieużywanych przez wybrany czas</small>
+              <small id="tab-sleep-sub" data-i18n="settingsLbl.tabSleepSub" data-i18n-mode="text">Zwalnia pamięć kart nieużywanych przez wybrany czas</small>
             </div>
             <select id="setting-tab-sleep" class="settings-select">
               <option value="0" data-i18n="settingsLbl.tabSleepOff" data-i18n-mode="text">Wyłączone</option>
@@ -1104,6 +1121,16 @@
               <option value="light" data-i18n="settingsLbl.themeLight" data-i18n-mode="text">Jasny</option>
               <option value="system" data-i18n="settingsLbl.themeSystem" data-i18n-mode="text">Jak w systemie</option>
             </select>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="settingsLbl.ambient" data-i18n-mode="text">Poświata (Ambient)</span>
+              <small data-i18n="settingsLbl.ambientSub" data-i18n-mode="text">Kolory filmu lub strony delikatnie podświetlają ramkę przeglądarki</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-ambient" checked />
+              <span class="toggle-slider"></span>
+            </label>
           </div>
           <div class="settings-row">
             <div class="settings-label">
@@ -1548,6 +1575,11 @@
         <div class="tp-loading-dot"></div>
         <div class="tp-loading-dot"></div>
       </div>
+      <div class="tp-sleep" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        <b data-i18n="tabSleep.previewTitle" data-i18n-mode="text">Karta uśpiona</b>
+        <span class="tp-sleep-sub"></span>
+      </div>
     </div>
     <div class="tp-info">
       <span id="tab-preview-title" class="tp-title"></span>
@@ -1607,6 +1639,8 @@
   <script src="extras.js"></script>
   <script src="tools.js"></script>
   <script src="ai.js"></script>
+  <script src="ambient.js"></script>
+  <script src="canvas.js"></script>
   <script src="motion.js"></script>
   <script src="app-menu.js"></script>
 </body>

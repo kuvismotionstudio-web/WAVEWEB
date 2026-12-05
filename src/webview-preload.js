@@ -141,6 +141,27 @@ document.addEventListener('mouseup', (e) => {
   }
 });
 
+// === LINK PREVIEW ===
+// Shift+click on an ordinary link asks the browser to show it in a floating
+// preview instead of a new window. Links that only act on this page
+// (#anchors, javascript:, downloads) keep their normal behaviour.
+document.addEventListener('click', (e) => {
+  if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.button !== 0 || e.defaultPrevented) return;
+  const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if (!a || a.hasAttribute('download')) return;
+  let url;
+  try { url = new URL(a.href, location.href); } catch (_) { return; }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  const here = new URL(location.href);
+  if (url.origin === here.origin && url.pathname === here.pathname && url.search === here.search) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  ipcRenderer.sendToHost('link-peek', url.href);
+}, true);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') ipcRenderer.sendToHost('key-escape');
+}, true);
+
 // === CTRL+SCROLL ZOOM ===
 document.addEventListener('wheel', (e) => {
   if (!e.ctrlKey) return;

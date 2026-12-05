@@ -4,7 +4,9 @@
 const { ipcMain, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const Anthropic = require('@anthropic-ai/sdk');
+// Loaded on first use: most people never pick Claude, and the SDK costs memory at start-up
+let anthropicSdk = null;
+const loadAnthropic = () => anthropicSdk || (anthropicSdk = require('@anthropic-ai/sdk'));
 
 // Claude goes through Anthropic's SDK. Every other provider speaks the
 // OpenAI-style chat completions protocol at its own address.
@@ -127,6 +129,7 @@ module.exports = function initAiCloud({ userDataPath, getMainWindow }) {
 
   async function chatClaude(req, key, messages, send) {
     const model = CLAUDE_MODELS.includes(req.model) ? req.model : CLAUDE_MODELS[0];
+    const Anthropic = loadAnthropic();
     const client = new Anthropic({ apiKey: key });
     const params = {
       model,

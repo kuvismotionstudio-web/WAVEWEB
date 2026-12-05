@@ -122,6 +122,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   takeLaunchUrl: () => ipcRenderer.invoke('take-launch-url'),
   defaultBrowserStatus: () => ipcRenderer.invoke('default-browser-status'),
   defaultBrowserOpen: () => ipcRenderer.invoke('default-browser-open'),
+  tabMemory: (webviewId) => ipcRenderer.invoke('tab-memory', webviewId),
+  ambientSample: (webviewId, rect) => ipcRenderer.invoke('ambient-sample', webviewId, rect),
+  captureThumb: (webviewId) => ipcRenderer.invoke('capture-thumb', webviewId),
 
   // Site permissions
   sitePermissionsGet: (url) => ipcRenderer.invoke('site-permissions-get', url),
@@ -170,7 +173,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   on: (channel, cb) => {
     const allowed = [
       'download-started', 'download-progress', 'download-completed', 'download-failed',
-      'open-link', 'open-link-newtab', 'open-link-background', 'open-link-incognito', 'search-selection', 'nav-back', 'nav-forward', 'nav-reload',
+      'open-link', 'open-link-newtab', 'open-link-background', 'open-link-incognito', 'search-selection', 'link-peek', 'nav-back', 'nav-forward', 'nav-reload',
       'save-page', 'print-page', 'view-source', 'inspect-element', 'save-image',
       'before-quit-save', 'ad-blocked', 'extensions-reloaded', 'save-to-reading-list', 'show-context-menu-renderer', 'fullscreen-changed',
       'clipboard-new-entry',
