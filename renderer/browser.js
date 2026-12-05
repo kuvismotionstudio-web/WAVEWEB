@@ -2044,6 +2044,7 @@ function onStartLoading(id) {
   _loadProgress = 5;
   loadingBar.style.width = '5%';
   loadingBar.style.opacity = '1';
+  loadingBar.style.animationPlayState = 'running';
   _loadTimer = setInterval(() => {
     if (_loadProgress < 75) {
       _loadProgress += Math.random() * 8 + 2;
@@ -2061,7 +2062,8 @@ function onStopLoading(id) {
   loadingBar.style.width = '100%';
   setTimeout(() => {
     loadingBar.style.opacity = '0';
-    setTimeout(() => { loadingBar.style.width = '0'; }, 300);
+    // its shimmer only runs while a page loads (it repaints on every frame)
+    setTimeout(() => { loadingBar.style.width = '0'; loadingBar.style.animationPlayState = 'paused'; }, 300);
   }, 300);
 
   const tab = tabs.find(t => t.id === id);

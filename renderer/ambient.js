@@ -13,12 +13,33 @@
   side.id = 'amb-side';
   top.setAttribute('aria-hidden', 'true');
   side.setAttribute('aria-hidden', 'true');
+  // two layers per band: the new colour goes into the hidden one, then they
+  // cross-fade (opacity only: nothing else in the browser is restyled)
+  for (const band of [top, side]) band.append(document.createElement('i'), document.createElement('i'));
   document.body.append(top, side);
+  let front = 0;
+  function paint(topCols, sideCols) {
+    const next = 1 - front;
+    top.children[next].style.background =
+      `radial-gradient(60% 115% at 22% 100%, ${topCols[0]}, transparent 72%),` +
+      `radial-gradient(60% 115% at 50% 100%, ${topCols[1]}, transparent 72%),` +
+      `radial-gradient(60% 115% at 78% 100%, ${topCols[2]}, transparent 72%)`;
+    side.children[next].style.background =
+      `radial-gradient(130% 55% at 100% 15%, ${sideCols[0]}, transparent 72%),` +
+      `radial-gradient(130% 55% at 100% 50%, ${sideCols[1]}, transparent 72%),` +
+      `radial-gradient(130% 55% at 100% 85%, ${sideCols[2]}, transparent 72%)`;
+    for (const band of [top, side]) {
+      band.children[next].classList.add('on');
+      band.children[front].classList.remove('on');
+    }
+    front = next;
+  }
 
   const area = $('content-area');
   let timer = 0;
   let busy = false;
   let lit = false;
+  let lastKey = '';
 
   const enabled = () => settings.ambient !== false;
 
@@ -37,14 +58,15 @@
     const m = Math.max(r, g, b, 1);
     const k = 1 + (225 / m - 1) * 0.6;
     // a film's colours are often muted, so it glows even when not very vivid
-    const a = Math.min(1, video ? 0.22 + vivid * 3 : vivid * 2.4) * 0.5;
+    const a = Math.min(1, video ? 0.4 + vivid * 3.5 : 0.04 + vivid * 3.2) * (video ? 0.8 : 0.65);
     return `rgba(${Math.min(255, Math.round(r * k))},${Math.min(255, Math.round(g * k))},${Math.min(255, Math.round(b * k))},${a.toFixed(3)})`;
   }
 
   function setLit(on) {
     if (lit === on) return;
     lit = on;
-    document.body.classList.toggle('amb-on', on);
+    top.classList.toggle('lit', on);
+    side.classList.toggle('lit', on);
   }
 
   function activeWebview() {
@@ -94,12 +116,14 @@
         // never wait forever: a stuck call would stop the glow for good
         const s = await Promise.race([window.electronAPI.ambientSample(id, rect), new Promise(r => setTimeout(() => r(null), 2500))]);
         if (s && activeWebview() === wv) {
-          const st = document.documentElement.style;
-          s.top.forEach((c, i) => st.setProperty(`--amb-t${i}`, glow(c, !!rect)));
-          s.side.forEach((c, i) => st.setProperty(`--amb-s${i}`, glow(c, !!rect)));
+          const key = JSON.stringify(s);
+          if (key !== lastKey) {
+            lastKey = key;
+            paint(s.top.map(c => glow(c, !!rect)), s.side.map(c => glow(c, !!rect)));
+          }
           setLit(true);
         }
-        wait = rect || audible ? 400 : 1100;
+        wait = rect || audible ? 600 : 1500;
       } catch (_) {
         setLit(false);
       }
