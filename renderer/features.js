@@ -332,7 +332,7 @@ function dockBrand(app) {
 const DOCK_MIN_W = 320;
 const DOCK_MAX_W = 760;
 
-const dock = { enabled: true, apps: [], width: 420, active: null };
+const dock = { enabled: true, autoHide: false, apps: [], width: 420, active: null };
 const dockViews = new Map(); // app id -> webview
 
 // Sites that sniff the browser treat the Electron tokens as "unsupported";
@@ -343,6 +343,7 @@ const DOCK_UA = navigator.userAgent
 
 function dockSave() {
   settings.dockEnabled = dock.enabled;
+  settings.dockAutoHide = dock.autoHide;
   settings.dockApps = dock.apps;
   settings.dockWidth = dock.width;
   window.electronAPI.settingsSet(settings);
@@ -374,6 +375,8 @@ function renderDock() {
   if (!rail || !list) return;
   rail.hidden = !dock.enabled;
   document.body.classList.toggle('dock-on', dock.enabled);
+  document.body.classList.toggle('dock-auto', dock.enabled && dock.autoHide);
+  if ($('setting-dock-autohide')) $('setting-dock-autohide').checked = dock.autoHide;
   $('btn-dock')?.classList.toggle('active', dock.enabled);
   if ($('setting-dock')) $('setting-dock').checked = dock.enabled;
   list.textContent = '';
@@ -522,6 +525,9 @@ function dockRenderPanel() {
   });
   dockMoveGlider(open ? dock.active : null);
   $('wave-dock')?.style.setProperty('--dock-brand-rgb', open ? dockBrand(app) : 'var(--accent-rgb)');
+  // a slide-out dock stays out while one of its apps is open beside it
+  document.body.classList.toggle('dock-panel-open', open);
+  if (typeof dockPeekSync === 'function') dockPeekSync();
   if (!open) return;
   panel.style.setProperty('--brand-rgb', dockBrand(app));
   $('dock-head-title').textContent = app.name;
@@ -573,6 +579,56 @@ function dockSetEnabled(enabled) {
   renderDock();
 }
 
+/* ----- Slide-out mode -----
+   The rail hides behind the left edge (a thin glowing mark stays) and slides
+   out over the page when the pointer reaches the edge, so the page keeps its
+   full width and nothing is drawn over it while you read. It moves with a
+   transform only, which the compositor animates without relaying the page. */
+function dockSetAutoHide(on) {
+  dock.autoHide = on;
+  dockSave();
+  renderDock();
+  dockPeek(false, true);
+}
+let _dockPeekTimer = 0;
+function dockPeek(show, now) {
+  const rail = $('wave-dock');
+  if (!rail) return;
+  clearTimeout(_dockPeekTimer);
+  const apply = () => rail.classList.toggle('peek', show);
+  if (now) apply();
+  else _dockPeekTimer = setTimeout(apply, show ? 90 : 420);
+}
+// keep it out while something of the dock is in use
+function dockBusy() {
+  return document.body.classList.contains('dock-panel-open') || !!$('dock-picker') ||
+    !!document.querySelector('.ctx-menu') || !!document.querySelector('.dock-app.dragging');
+}
+function dockPeekSync() {
+  if (!document.body.classList.contains('dock-auto')) return;
+  const rail = $('wave-dock');
+  if (dockBusy()) dockPeek(true, true);
+  else if (rail && !rail.matches(':hover')) dockPeek(false);
+}
+(() => {
+  const rail = $('wave-dock');
+  if (!rail) return;
+  const edge = document.createElement('div');
+  edge.id = 'dock-edge';
+  edge.setAttribute('aria-hidden', 'true');
+  rail.after(edge);
+  edge.addEventListener('mouseenter', () => dockPeek(true));
+  edge.addEventListener('mouseleave', () => { if (!rail.matches(':hover') && !dockBusy()) dockPeek(false); });
+  rail.addEventListener('mouseenter', () => dockPeek(true, true));
+  rail.addEventListener('mouseleave', () => { if (!dockBusy()) dockPeek(false); });
+  // a context menu or the picker closing may leave the pointer elsewhere
+  document.addEventListener('mousedown', () => setTimeout(dockPeekSync, 60), true);
+  // keyboard users: focus inside the rail brings it out
+  rail.addEventListener('focusin', () => dockPeek(true, true));
+  rail.addEventListener('focusout', () => setTimeout(dockPeekSync, 0));
+})();
+$('setting-dock-autohide')?.addEventListener('change', e => dockSetAutoHide(e.target.checked));
+
 function dockAppMenu(app, x, y) {
   const wv = dockViews.get(app.id);
   createContextMenu([
@@ -602,6 +658,7 @@ $('wave-dock')?.addEventListener('contextmenu', e => {
   e.preventDefault();
   createContextMenu([
     { icon: '➕', label: t('dock.add'), action: () => dockTogglePicker(true) },
+    { icon: dock.autoHide ? '📌' : '↔', label: dock.autoHide ? t('dock.pin') : t('dock.autoHide'), action: () => dockSetAutoHide(!dock.autoHide) },
     { icon: '✕', label: t('dock.hide'), action: () => dockSetEnabled(false) },
   ], e.clientX, e.clientY);
 });
@@ -766,6 +823,7 @@ window.addEventListener('blur', () => { if ($('dock-picker')) dockTogglePicker(f
   let saved = {};
   try { saved = (await window.electronAPI.settingsGet()) || {}; } catch (_) {}
   dock.enabled = saved.dockEnabled !== false;
+  dock.autoHide = saved.dockAutoHide === true;
   dock.apps = Array.isArray(saved.dockApps)
     ? saved.dockApps.filter(app => app && app.id && app.url).map(app => ({ id: String(app.id), name: String(app.name || app.url), url: String(app.url) }))
     : DOCK_CATALOG.filter(app => DOCK_DEFAULT.includes(app.id)).map(app => ({ ...app }));

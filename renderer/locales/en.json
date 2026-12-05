@@ -592,7 +592,9 @@
     "linkPeek": "Link preview",
     "linkPeekSub": "Shift+click opens a link in a floating window instead of a new tab",
     "ambient": "Ambient glow",
-    "ambientSub": "The colours of a video or page softly light up the browser frame"
+    "ambientSub": "The colours of a video or page softly light up the browser frame",
+    "dockAutoHide": "Slide-out Wave Dock",
+    "dockAutoHideSub": "Hides behind the left edge and slides out when you point there. Pages get the full width"
   },
   "ai": {
     "local": "Local AI",
@@ -852,7 +854,9 @@
     "invalidUrl": "Invalid address",
     "exists": "This site is already in the Dock",
     "running": "Running in the background",
-    "playing": "Playing sound"
+    "playing": "Playing sound",
+    "pin": "Keep the dock pinned",
+    "autoHide": "Slide-out dock (hides away)"
   },
   "media": {
     "goto": "Go to the sound source",

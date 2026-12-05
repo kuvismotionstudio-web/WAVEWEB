@@ -1203,3 +1203,57 @@ html[data-theme="light"] #amb-top.lit, html[data-theme="light"] #amb-side.lit { 
 #wave-dock:hover::after { animation-play-state: running; }
 /* the loading bar's shimmer is switched on by browser.js while a page loads */
 #loading-bar { animation-play-state: paused; }
+
+/* ============================================================
+   WAVE DOCK — slide-out mode
+   ============================================================ */
+/* Fixed mode: the rail's coloured glow no longer spills onto the page */
+body.dock-on:not(.dock-auto) #wave-dock {
+  box-shadow:
+    inset 0 1px 0 rgba(var(--ink-rgb), 0.10),
+    0 0 0 1px rgba(var(--accent-rgb), 0.10),
+    0 6px 18px rgba(0, 0, 0, calc(0.35 * var(--shadow-k)));
+}
+
+body.dock-auto #wave-dock {
+  position: absolute; left: 0; top: 0; bottom: 0; z-index: 30;
+  /* drawn over the page, so no backdrop blur (it renders badly over pages) */
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  background:
+    radial-gradient(120% 40% at 50% 100%, rgba(var(--dock-brand-rgb), 0.16), transparent 70%),
+    radial-gradient(120% 30% at 50% 0%, rgba(var(--accent-rgb), 0.12), transparent 70%),
+    color-mix(in srgb, #12121b var(--surf-keep), var(--surf-alt));
+  transform: translateX(calc(-100% - 22px));
+  transition: transform 0.34s cubic-bezier(0.2, 0.85, 0.25, 1), box-shadow 0.3s ease;
+  will-change: transform;
+  box-shadow: none;
+}
+body.dock-auto #wave-dock.peek {
+  transform: none;
+  box-shadow:
+    inset 0 1px 0 rgba(var(--ink-rgb), 0.10),
+    0 0 0 1px rgba(var(--accent-rgb), 0.14),
+    0 18px 44px rgba(0, 0, 0, calc(0.55 * var(--shadow-k)));
+}
+/* an app open beside a slide-out dock: the panel starts after the rail */
+body.dock-auto.dock-panel-open #dock-panel { margin-left: 84px; }
+body.vertical-tabs.dock-auto #wave-dock { margin-left: 230px; }
+
+/* The edge you point at, with a soft mark so you know the dock is there */
+#dock-edge { display: none; }
+body.dock-auto #dock-edge {
+  display: block; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; z-index: 29;
+}
+body.vertical-tabs.dock-auto #dock-edge { left: 220px; }
+#dock-edge::after {
+  content: ''; position: absolute; left: 2px; top: 50%; width: 3px; height: 54px; margin-top: -27px;
+  border-radius: 3px; background: rgba(var(--accent-rgb), 0.55);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.6);
+  opacity: 0.55; transition: opacity 0.2s, height 0.25s, margin-top 0.25s;
+}
+#dock-edge:hover::after { opacity: 1; height: 90px; margin-top: -45px; }
+body.dock-auto #wave-dock.peek ~ #dock-edge::after { opacity: 0; }
+#browser-body.fullscreen #dock-edge { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  body.dock-auto #wave-dock, #dock-edge::after { transition: none; }
+}

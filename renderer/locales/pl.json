@@ -598,7 +598,9 @@
     "linkPeek": "Podgląd linku",
     "linkPeekSub": "Shift+klik otwiera link w pływającym oknie zamiast nowej karty",
     "ambient": "Poświata (Ambient)",
-    "ambientSub": "Kolory filmu lub strony delikatnie podświetlają ramkę przeglądarki"
+    "ambientSub": "Kolory filmu lub strony delikatnie podświetlają ramkę przeglądarki",
+    "dockAutoHide": "Wysuwany Wave Dock",
+    "dockAutoHideSub": "Chowa się za lewą krawędzią i wysuwa, gdy najedziesz tam myszką. Strona ma całą szerokość"
   },
   "ai": {
     "local": "Lokalne AI",
@@ -859,7 +861,9 @@
     "invalidUrl": "Nieprawidłowy adres",
     "exists": "Ta strona jest już w Docku",
     "running": "Działa w tle",
-    "playing": "Odtwarza dźwięk"
+    "playing": "Odtwarza dźwięk",
+    "pin": "Przypnij dock na stałe",
+    "autoHide": "Wysuwany dock (chowa się)"
   },
   "media": {
     "goto": "Przejdź do źródła dźwięku",
