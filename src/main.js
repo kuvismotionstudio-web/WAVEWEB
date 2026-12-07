@@ -4,7 +4,6 @@ const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const https = require('https');
-const { autoUpdater } = require('electron-updater');
 const AdblockEngine = require('./adblock-engine');
 const { NET_TYPE_MAP } = require('./adblock-engine');
 const webstore = require('./webstore');
@@ -12,49 +11,64 @@ const webstore = require('./webstore');
 let mainWindow;
 
 // ===== AUTO UPDATER =====
-autoUpdater.autoDownload = true;
-autoUpdater.autoInstallOnAppQuit = true;
-autoUpdater.logger = { info: (m) => console.log('[updater]', m), warn: (m) => console.warn('[updater]', m), error: (m) => console.error('[updater]', m), debug: (m) => {} };
+// electron-updater takes ~140 ms to load, so it is not loaded while the
+// browser starts: the first check waits until the window is up.
+const bootedAt = Date.now();
+let _autoUpdater = null;
 const updaterFail = (err) => {
   console.error('[updater] check failed:', err && err.stack ? err.stack : err);
   if (mainWindow) mainWindow.webContents.send('update-error', (err && err.message) || 'Nieznany błąd aktualizacji');
 };
+function loadUpdater() {
+  if (_autoUpdater) return _autoUpdater;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.logger = { info: (m) => console.log('[updater]', m), warn: (m) => console.warn('[updater]', m), error: (m) => console.error('[updater]', m), debug: (m) => {} };
 
-autoUpdater.on('checking-for-update', () => {
-  if (mainWindow) mainWindow.webContents.send('update-checking');
-});
-
-autoUpdater.on('update-available', (info) => {
-  if (mainWindow) mainWindow.webContents.send('update-available', {
-    version: info.version,
-    releaseDate: info.releaseDate,
-    releaseNotes: info.releaseNotes || '',
+  autoUpdater.on('checking-for-update', () => {
+    if (mainWindow) mainWindow.webContents.send('update-checking');
   });
-});
 
-autoUpdater.on('update-not-available', () => {
-  if (mainWindow) mainWindow.webContents.send('update-not-available');
-});
-
-autoUpdater.on('download-progress', (progress) => {
-  if (mainWindow) mainWindow.webContents.send('update-download-progress', {
-    percent: progress.percent,
-    bytesPerSecond: progress.bytesPerSecond,
-    transferred: progress.transferred,
-    total: progress.total,
+  autoUpdater.on('update-available', (info) => {
+    if (mainWindow) mainWindow.webContents.send('update-available', {
+      version: info.version,
+      releaseDate: info.releaseDate,
+      releaseNotes: info.releaseNotes || '',
+    });
   });
-});
 
-autoUpdater.on('update-downloaded', (info) => {
-  if (mainWindow) mainWindow.webContents.send('update-downloaded', {
-    version: info.version,
-    releaseDate: info.releaseDate,
+  autoUpdater.on('update-not-available', () => {
+    if (mainWindow) mainWindow.webContents.send('update-not-available');
   });
-});
 
-autoUpdater.on('error', (err) => {
-  if (mainWindow) mainWindow.webContents.send('update-error', err.message);
-});
+  autoUpdater.on('download-progress', (progress) => {
+    if (mainWindow) mainWindow.webContents.send('update-download-progress', {
+      percent: progress.percent,
+      bytesPerSecond: progress.bytesPerSecond,
+      transferred: progress.transferred,
+      total: progress.total,
+    });
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    if (mainWindow) mainWindow.webContents.send('update-downloaded', {
+      version: info.version,
+      releaseDate: info.releaseDate,
+    });
+  });
+
+  autoUpdater.on('error', (err) => {
+    if (mainWindow) mainWindow.webContents.send('update-error', err.message);
+  });
+  _autoUpdater = autoUpdater;
+  return autoUpdater;
+}
+function withUpdater(run) {
+  const wait = _autoUpdater ? 0 : Math.max(0, 4000 - (Date.now() - bootedAt));
+  const go = () => { try { run(loadUpdater()); } catch (err) { updaterFail(err); } };
+  if (wait) setTimeout(go, wait); else go();
+}
 
 // ===== DEFAULT BROWSER =====
 // When WAVEWEB is the default browser, Windows starts it with the link or the
@@ -220,6 +234,9 @@ const extras = require('./extras')({
 
 // Wave AI through Claude with the user's own API key
 require('./ai-cloud')({ userDataPath, getMainWindow: () => mainWindow });
+// Browsing memory (page text and pictures, local only)
+const memory = require('./memory')({ userDataPath });
+const watch = require('./watch')({ userDataPath, getMainWindow: () => mainWindow });
 
 // ===== AD BLOCK PRO =====
 let AD_PATTERNS = [];
@@ -629,7 +646,10 @@ function rebuildAdblockEngine() {
   ablockEngine.finalize();
   saveSubscriptions();
 }
-rebuildAdblockEngine();
+// Not built here: parsing the filter lists takes a few hundred ms, so it runs
+// right after the window has been asked for (see app.whenReady), while the
+// window's own process is still loading. It finishes before the window can
+// ask for anything, so no page ever loads without it.
 
 // Auto-update stale subscriptions (>24h): shortly after start + every 6h
 async function updateStaleSubscriptions(force = false) {
@@ -689,6 +709,7 @@ function createWindow() {
     const win = mainWindow;
     finishSession(win).finally(() => {
       sessionFinished = true;
+      try { fs.unlinkSync(runningFlag); } catch (_) {}
       if (!win.isDestroyed()) win.close();
     });
   });
@@ -797,7 +818,8 @@ function configureBrowsingSession(profile) {
   });
 
   // ===== DOWNLOAD MANAGER =====
-  profile.on('will-download', (event, item) => {
+  profile.on('will-download', (event, item, source) => {
+    if (watch.isChecker(source)) { event.preventDefault(); return; }   // background page checks never download
     const dlDir = getDownloadPath();
     const savePath = path.join(dlDir, item.getFilename());
     item.setSavePath(savePath);
@@ -900,6 +922,7 @@ app.whenReady().then(() => {
   webstore.init(app.getPath('userData'), session.defaultSession);
   webstore.loadAll().catch(e => console.warn('[webstore]', e.message));
   createWindow();
+  rebuildAdblockEngine();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -913,13 +936,13 @@ app.on('window-all-closed', () => {
 
 // Auto Updater
 ipcMain.on('update-check', () => {
-  autoUpdater.checkForUpdates().catch(updaterFail);
+  withUpdater(u => u.checkForUpdates().catch(updaterFail));
 });
 ipcMain.on('update-download', () => {
-  autoUpdater.downloadUpdate().catch(updaterFail);
+  withUpdater(u => u.downloadUpdate().catch(updaterFail));
 });
 ipcMain.on('update-install', () => {
-  autoUpdater.quitAndInstall(false, true);
+  withUpdater(u => u.quitAndInstall(false, true));
 });
 
 // Window controls
@@ -946,20 +969,22 @@ ipcMain.on('history-add', (e, entry) => {
 ipcMain.on('history-delete', (e, url) => {
   const history = loadJSON(historyFile, []);
   saveJSON(historyFile, history.filter(h => h.url !== url));
+  memory.forgetUrl(url);
 });
 ipcMain.on('history-clear-range', (e, ms) => {
   const history = loadJSON(historyFile, []);
   // "Last hour" removes the last hour: keep only what is older than the cutoff
   const cutoff = Date.now() - ms;
   saveJSON(historyFile, history.filter(h => new Date(h.date).getTime() < cutoff));
+  memory.forgetSince(cutoff);
 });
-ipcMain.on('history-clear', () => saveJSON(historyFile, []));
+ipcMain.on('history-clear', () => { saveJSON(historyFile, []); memory.clear(); });
 
 // Clear browsing data
 ipcMain.handle('clear-browsing-data', async (e, types) => {
   const ses = session.defaultSession;
   types = types || {};
-  if (types.history) saveJSON(historyFile, []);
+  if (types.history) { saveJSON(historyFile, []); memory.clear(); }
   if (types.cache) await ses.clearCache();
   if (types.cookies || types.indexedDB || types.localStorage) await ses.clearStorageData({ storages: ['cookies', 'localStorage', 'sessionStorage', 'indexdb', 'indexeddb'] });
   if (types.downloads || types.download) saveJSON(path.join(userDataPath, 'downloads.json'), []);
@@ -1211,6 +1236,7 @@ ipcMain.on('show-context-menu', (e, params) => {
       { label: 'Szukaj „' + preview + '…"', icon: '🔎', action: 'search-selection', arg: sel },
       { label: 'Tłumacz na polski', icon: '🌐', action: 'translate-selection', arg: sel },
       { label: 'Udostępnij wybrane…', icon: '💬', action: 'share-selection', arg: sel },
+      ...(/^https?:/i.test(pageURL) ? [{ label: 'Obserwuj ten fragment', icon: '👁', action: 'watch-selection' }] : []),
       { separator: true }
     );
   }
@@ -1335,6 +1361,9 @@ ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
     case 'link-peek':
       e.sender.send(action, arg, incognito);
       return;
+    case 'watch-selection':
+      e.sender.send(action, webviewId, incognito);
+      return;
 
     // ---- everything else runs in the renderer ----
     case 'replace-text':
@@ -1358,7 +1387,7 @@ ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
 // which web editors use for bold and italic. Ctrl+Alt is AltGr on many
 // keyboard layouts (Polish letters), so it is never treated as a shortcut.
 const PAGE_SHORTCUTS_CTRL = new Set(['t', 'w', 'l', 'h', 'j', 'f', 'p', 'k', 'd', 'm', '+', '=', '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'tab']);
-const PAGE_SHORTCUTS_CTRL_SHIFT = new Set(['p', 't', 'd', 'a', 'r', 's', 'n', 'e', 'x', 'm', 'o', 'tab']);
+const PAGE_SHORTCUTS_CTRL_SHIFT = new Set(['p', 't', 'd', 'a', 'r', 's', 'n', 'e', 'x', 'm', 'o', 'f', 'tab']);
 function isBrowserShortcut(input, ctrl, key) {
   if (ctrl && input.alt) return false;
   if (!ctrl && !input.alt) return input.key === 'F11' || input.key === 'F12';
@@ -1604,6 +1633,17 @@ ipcMain.on('session-save-last', (e, data) => {
 });
 ipcMain.handle('session-get-last', () => loadJSON(lastSessionFile, null));
 
+// ===== CRASH RECOVERY =====
+// A marker file exists only while the browser runs. Finding it at start-up
+// means the last run did not end the normal way (crash, power cut, killed),
+// and the renderer then offers the tabs back without a time limit.
+const runningFlag = path.join(userDataPath, 'running.flag');
+let endedBadly = false;
+if (gotTheLock) {
+  try { endedBadly = fs.existsSync(runningFlag); fs.writeFileSync(runningFlag, String(Date.now())); } catch (_) {}
+}
+ipcMain.handle('session-ended-badly', () => endedBadly);
+
 // Auto-save last session on quit + clear data on exit
 let sessionFinished = false;
 let finishingSession = false;
@@ -1618,6 +1658,7 @@ async function finishSession(win) {
       const ses = session.defaultSession;
       await ses.clearCache();
       saveJSON(historyFile, []);
+      memory.clear();
       saveJSON(path.join(userDataPath, 'downloads.json'), []);
       await ses.clearStorageData({ storages: ['cookies', 'localStorage', 'sessionStorage'] });
     }

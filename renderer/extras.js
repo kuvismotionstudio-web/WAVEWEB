@@ -177,7 +177,15 @@ function wsDelete(id) {
 
 function wsRestoreTab(entry) {
   _wsForce = entry && ws.list.some(item => item.id === entry.ws) ? entry.ws : null;
-  try { return createTab(entry.url); } finally { _wsForce = null; }
+  let id;
+  try { id = createTab(entry.url); } finally { _wsForce = null; }
+  // a saved tab returns to its group and to its place on the Wave Canvas board
+  const tab = tabs.find(x => x.id === id);
+  if (tab && entry) {
+    if (entry.group && /^#[0-9a-f]{6}$/i.test(entry.groupColor || '')) { tab.group = String(entry.group).slice(0, 40); setGroupColor(id, entry.groupColor); }
+    if (Array.isArray(entry.pos) && Number.isFinite(entry.pos[0]) && Number.isFinite(entry.pos[1])) tab.canvasPos = { x: entry.pos[0], y: entry.pos[1] };
+  }
+  return id;
 }
 
 function wsMenu() {

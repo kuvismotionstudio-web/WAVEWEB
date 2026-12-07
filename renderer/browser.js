@@ -1418,7 +1418,8 @@ function initNewtabWaves() {
     drawLayer(base, 18, 1, accent, 0.10, 0);
     drawLayer(base + 24, 30, 1.35, accent, 0.07, 1.8);
     drawLayer(base + 52, 44, 1.7, '#00d4a0', 0.05, 3.1);
-    if (!motion.matches) frame = requestAnimationFrame(draw);
+    // At rest (see motion.js) the waves stay as one still picture
+    if (!motion.matches && !document.body.classList.contains('nt-rest')) frame = requestAnimationFrame(draw);
   }
 
   function refresh() {
@@ -1450,6 +1451,7 @@ function initNewtabWaves() {
   new MutationObserver(updateAccent).observe(document.documentElement, { attributeFilter: ['style'] });
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('ww-nt-rest', refresh);
   motion.addEventListener('change', refresh);
   updateAccent();
 }
@@ -1678,6 +1680,7 @@ function attachWebview(tab, url) {
     onStopLoading(tab.id);
     applyDarkMode(wv, getHost(tab.url));
   });
+  if (typeof memoryHook === 'function') memoryHook(tab, wv);
   wv.addEventListener('did-fail-load', (e) => {
     if (e.errorCode === -3) return; // Aborted, ignore
     onStopLoading(tab.id);
@@ -1781,6 +1784,7 @@ function switchTab(id) {
   hideSuggestions();
 
   if (typeof ambientRefresh === 'function') ambientRefresh();
+  if (typeof memoryTabShown === 'function') memoryTabShown(tab);
   if (tab.webview) {
     tab.webview.style.display = 'flex';
     tab.webview.classList.add('active');
@@ -5899,7 +5903,7 @@ function renderSessionsList() {
     }
     list.innerHTML = sessions.map(s => `
       <div class="session-item" data-id="${s.id}">
-        <div class="session-item-icon">📑</div>
+        <div class="session-item-icon">${s.board ? '🗂️' : '📑'}</div>
         <div class="session-item-info">
           <div class="session-item-title">${esc(s.name || t('session.unnamed'))}</div>
           <div class="session-item-sub">${tp('session.tabsCount', s.tabs?.length || 0, { n: s.tabs?.length || 0 })} · ${timeAgo(s.date)}</div>
@@ -5929,12 +5933,15 @@ function renderSessionsList() {
   });
 }
 
-function getSessionTabs() {
-  return tabs.filter(t => t.url && !t.incognito).map(t => ({
+function getSessionTabs(list = tabs) {
+  return list.filter(t => t.url && !t.incognito).map(t => ({
     url: t.url,
     title: t.title || t.url,
     favicon: t.favicon || '',
     ws: t.ws || '',
+    // groups and the place on the Wave Canvas board come back with the tab
+    ...(t.group && t.groupColor ? { group: t.group, groupColor: t.groupColor } : {}),
+    ...(t.canvasPos ? { pos: [Math.round(t.canvasPos.x), Math.round(t.canvasPos.y)] } : {}),
   }));
 }
 
@@ -5958,6 +5965,7 @@ function restoreSession(id) {
     session.tabs.forEach(t => (typeof wsRestoreTab === 'function' ? wsRestoreTab(t) : createTab(t.url)));
     showToast(tp('toast.sessionTabsRestored', session.tabs.length, { n: session.tabs.length }));
     closeAllPanels();
+    if (session.board && typeof canvasRestoreBoard === 'function') canvasRestoreBoard(session.board);
   });
 }
 
@@ -5967,6 +5975,21 @@ function saveLastSession() {
     window.electronAPI.sessionSaveLast({ tabs: tabData, date: new Date().toISOString() });
   }
 }
+
+// Crash recovery: the open tabs are also written down every half a minute, and
+// only when something changed, so an unexpected end loses next to nothing.
+// The first minute is left alone: the previous run's tabs are still on offer.
+const _sessionStartedAt = Date.now();
+let _lastSessionSig = '';
+setInterval(() => {
+  if (Date.now() - _sessionStartedAt < 60000) return;
+  const tabData = getSessionTabs();
+  if (!tabData.length) return;
+  const sig = JSON.stringify(tabData.map(d => [d.url, d.ws, d.group || '']));
+  if (sig === _lastSessionSig) return;
+  _lastSessionSig = sig;
+  window.electronAPI.sessionSaveLast({ tabs: tabData, date: new Date().toISOString() });
+}, 30000);
 
 // Auto-save on quit
 window.electronAPI.on('before-quit-save', () => {
@@ -7057,6 +7080,7 @@ document.addEventListener('keydown', e => {
 // ===== INIT =====
 (async function init() {
   try {
+    performance.mark('ww-init');
     await initSettings();
     await loadLocale();
 
@@ -7110,32 +7134,40 @@ document.addEventListener('keydown', e => {
     // Check for last session
   checkLastSession();
   const last = await window.electronAPI.sessionGetLast();
+  // After a crash, a power cut or a killed process the offer stays until answered
+  let endedBadly = false;
+  try { endedBadly = !!(await window.electronAPI.sessionEndedBadly()); } catch (_) {}
   if (last?.tabs?.length > 0) {
     setTimeout(() => {
+      const n = last.tabs.length;
       // named so it doesn't hide t(), the translation helper used below
       const restoreToast = showUpdateToast(`
         <div style="display:flex;align-items:center;gap:10px;width:100%;">
           <div class="ww-toast-icon">${wwSvg('layers')}</div>
-          <div style="display:flex;flex-direction:column;flex:1;">
-            <span style="font-weight:500;color:var(--text-1);font-size:13px;">${t('toast.restorePrompt', { n: last.tabs.length })}</span>
+          <div style="display:flex;flex-direction:column;flex:1;gap:1px;">
+            ${endedBadly ? `<span style="font-weight:600;color:var(--text-1);font-size:13px;">${t('toast.crashTitle')}</span>` : ''}
+            <span style="font-weight:500;color:var(--text-${endedBadly ? 2 : 1});font-size:${endedBadly ? 12 : 13}px;">${tp('toast.restorePrompt', n, { n })}</span>
           </div>
           <button id="session-restore-toast-btn" style="
             background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:var(--r-sm);
             padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
-          ">Przywróć</button>
+          ">${t('toast.restoreBtn')}</button>
+          ${endedBadly ? `<button id="session-restore-toast-no" title="${t('common.close')}" style="background:none;border:none;color:var(--text-3);font-size:13px;cursor:pointer;padding:4px 6px;">✕</button>` : ''}
         </div>
-      `, 8000);
+      `, endedBadly ? 0 : 8000);
       restoreToast.querySelector('#session-restore-toast-btn')?.addEventListener('click', () => {
         last.tabs.forEach(tab => (typeof wsRestoreTab === 'function' ? wsRestoreTab(tab) : createTab(tab.url)));
-        restoreToast.remove();
-        showToast(t('toast.sessionRestored'));
+        closeToast(restoreToast);
+        showToast(tp('toast.sessionTabsRestored', n, { n }));
       });
+      restoreToast.querySelector('#session-restore-toast-no')?.addEventListener('click', () => closeToast(restoreToast));
     }, 1500);
   }
 
   console.log('%c🌊 WAVEWEB', 'color:#ff1a35;font-weight:900;font-size:18px;');
   console.log('%cBrowser ready', 'color:#ff4444;font-size:12px;');
 
+  performance.mark('ww-ready');
   dismissSplash();
   } catch (err) {
     console.error('[WAVEWEB] Init error:', err);

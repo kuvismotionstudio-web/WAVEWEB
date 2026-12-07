@@ -312,6 +312,34 @@ h2 .dim { color: var(--text-3); }
 .card.in .dock-demo span { transform: none; opacity: 1; }
 .dock-demo span:hover { transform: translateY(-4px) scale(1.06) !important; }
 
+/* ---------- New in 2.0: small demos inside the cards ---------- */
+.mem-demo { margin-top: 24px; display: grid; gap: 10px; max-width: 520px; }
+.mem-demo-q {
+  display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 12px;
+  font-size: 14.5px; font-weight: 600; color: var(--text-0);
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line-2);
+}
+.mem-demo-q svg { color: var(--text-3); flex: none; }
+.mem-demo-r { padding: 0 6px; font-size: 13.5px; color: var(--text-2); }
+.mem-demo-r mark { padding: 1px 4px; border-radius: 5px; color: var(--text-0); background: rgba(var(--accent-rgb), 0.3); }
+.watch-demo { margin-top: 24px; display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; }
+.watch-demo s { color: var(--text-3); font-weight: 500; }
+.watch-demo i { font-style: normal; color: var(--text-3); }
+.watch-demo b { padding: 4px 12px; border-radius: 10px; color: var(--text-0); background: rgba(var(--accent-rgb), 0.22); border: 1px solid rgba(var(--accent-rgb), 0.4); }
+.note-demo { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 14px; }
+.note-demo span {
+  padding: 12px 16px 16px; min-width: 132px; border-radius: 4px 4px 12px 4px;
+  font-size: 13.5px; font-weight: 600; color: #20222b; background: var(--c);
+  box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.7);
+  transform: translateY(18px) rotate(0deg); opacity: 0;
+  transition: transform 0.6s var(--spring), opacity 0.5s;
+}
+.note-demo span:nth-child(2) { transition-delay: 0.08s; }
+.note-demo span:nth-child(3) { transition-delay: 0.16s; }
+.card.in .note-demo span { opacity: 1; transform: rotate(-2deg); }
+.card.in .note-demo span:nth-child(2) { transform: rotate(1.5deg); }
+.card.in .note-demo span:nth-child(3) { transform: rotate(-1deg); }
+
 /* ---------- Split sections ---------- */
 .split { display: grid; grid-template-columns: 1fr 1.25fr; gap: 72px; align-items: center; }
 .split-rev .split-text { order: 2; }

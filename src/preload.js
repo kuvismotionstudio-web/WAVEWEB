@@ -52,6 +52,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // System info
   getSystemInfo: () => ipcRenderer.invoke('get-system-info'),
 
+  // Page watching
+  watchList: () => ipcRenderer.invoke('watch-list'),
+  watchAdd: (d) => ipcRenderer.invoke('watch-add', d),
+  watchRemove: (id) => ipcRenderer.invoke('watch-remove', id),
+  watchUpdate: (id, patch) => ipcRenderer.invoke('watch-update', id, patch),
+  watchSeenAll: () => ipcRenderer.invoke('watch-seen-all'),
+  watchCheck: (id) => ipcRenderer.invoke('watch-check', id),
+  watchNotify: (d) => ipcRenderer.send('watch-notify', d),
+
   // Sessions
   sessionsList: () => ipcRenderer.invoke('sessions-list'),
   sessionGet: (id) => ipcRenderer.invoke('session-get', id),
@@ -59,6 +68,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   sessionDelete: (id) => ipcRenderer.send('session-delete', id),
   sessionSaveLast: (d) => ipcRenderer.send('session-save-last', d),
   sessionGetLast: () => ipcRenderer.invoke('session-get-last'),
+  sessionEndedBadly: () => ipcRenderer.invoke('session-ended-badly'),
 
   // AdBlock
   adblockStats: () => ipcRenderer.invoke('adblock-stats'),
@@ -124,6 +134,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   defaultBrowserOpen: () => ipcRenderer.invoke('default-browser-open'),
   tabMemory: (webviewId) => ipcRenderer.invoke('tab-memory', webviewId),
   ambientSample: (webviewId, rect) => ipcRenderer.invoke('ambient-sample', webviewId, rect),
+  memoryIndex: (data) => ipcRenderer.invoke('memory-index', data),
+  memorySearch: (query, limit) => ipcRenderer.invoke('memory-search', query, limit),
+  memoryRecent: (limit) => ipcRenderer.invoke('memory-recent', limit),
+  memoryExcerpts: (query, urls) => ipcRenderer.invoke('memory-excerpts', query, urls),
+  memoryShots: (url) => ipcRenderer.invoke('memory-shots', url),
+  memoryStats: () => ipcRenderer.invoke('memory-stats'),
+  memoryForget: (what) => ipcRenderer.invoke('memory-forget', what),
   captureThumb: (webviewId) => ipcRenderer.invoke('capture-thumb', webviewId),
 
   // Site permissions
@@ -183,6 +200,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       'passwords-locked',
       'webview-shortcut', 'permission-request',
       'webstore-updated', 'https-only-failed',
+      'watch-selection', 'watch-changed', 'watch-checked', 'watch-open',
     ];
     if (allowed.includes(channel)) {
       ipcRenderer.on(channel, (event, ...args) => cb(...args));

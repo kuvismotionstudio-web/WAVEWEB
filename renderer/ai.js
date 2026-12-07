@@ -229,6 +229,40 @@ async function sendAIMessage(text) {
   aiMessages.scrollTop = aiMessages.scrollHeight;
 }
 
+// One question, one answer, outside the side panel's conversation: used by
+// features that ask Wave AI for something (naming groups, comparing tabs,
+// answering from the browsing memory). Throws an Error whose message is ready
+// to show. `localUser` is a shorter prompt for the built-in models.
+async function aiOnce(system, user, { localUser } = {}) {
+  const provider = aiProvider();
+  const cloud = provider !== 'local';
+  let blocker = null;
+  if (cloud && !AI_PROVIDERS[provider].keyOptional && !aiChat.keys[provider]?.set) blocker = 'nokey';
+  else if (cloud && provider === 'custom' && !String(settings.aiCustomBase || '').trim()) blocker = 'base';
+  else if (cloud && !aiCloudModel(provider)) blocker = 'nomodel';
+  if (blocker) throw new Error(aiErrorText({ error: blocker }));
+  if (aiChat.busy) throw new Error(t('ai.busy'));
+  aiChat.busy = true;
+  try {
+    if (cloud) {
+      const result = await window.electronAPI.aiCloudChat({
+        id: uid(), provider, model: aiCloudModel(provider), customBase: settings.aiCustomBase || '',
+        system, messages: [{ role: 'user', content: user }],
+      });
+      if (!result.ok) throw new Error(aiErrorText(result));
+      return String(result.text || '').trim();
+    }
+    if (!aiPipeline && !(await loadAIModel())) throw new Error(t('ai.modelFail'));
+    const reply = await window.electronAPI.aiGenerate({
+      id: uid(), model: aiLocalModel(),
+      messages: [{ role: 'system', content: system.slice(0, 900) }, { role: 'user', content: (localUser || user).slice(0, AI_PAGE_CHARS.local + 1500) }],
+    });
+    return String(reply || '').trim();
+  } finally {
+    aiChat.busy = false;
+  }
+}
+
 // Cloud answers arrive piece by piece
 let _aiStreamText = '';
 let _aiStreamFrame = 0;

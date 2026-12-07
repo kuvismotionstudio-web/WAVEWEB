@@ -110,13 +110,17 @@ function escapeRe(s) {
   return s.replace(/[.+?${}()|[\]\\]/g, '\\$&');
 }
 
+// One pass over the pattern (same escaping as escapeRe, without a regex
+// replace per character: this runs for every rule of every list at start-up).
+const RE_SPECIAL = new Set(['.', '+', '?', '$', '{', '}', '(', ')', '|', '[', ']', '\\']);
 function patternToSource(p) {
   let out = '';
   for (let i = 0; i < p.length; i++) {
     const c = p[i];
     if (c === '*') out += '.*';
     else if (c === '^') out += SEPARATOR_SRC;
-    else out += escapeRe(c);
+    else if (RE_SPECIAL.has(c)) out += '\\' + c;
+    else out += c;
   }
   return out;
 }
@@ -234,9 +238,11 @@ function parseNetworkFilter(rawLine) {
     : kind === 'regex' ? extractRegexLiteral(s.slice(1, -1))
     : null;
 
-  // validate now, compile later: most rules are never tested, and 100k+
-  // compiled RegExp objects were the bulk of the engine's memory
-  try { new RegExp((kind === 'anchored' ? ANCHOR_PREFIX : '') + src, 'i'); } catch (_) { return null; }
+  // Compiled later: most rules are never tested, and 100k+ compiled RegExp
+  // objects were the bulk of the engine's memory. A /regex/ rule was checked
+  // above; the other kinds are built by patternToSource, which escapes every
+  // special character, so their source is valid by construction (ruleRe still
+  // guards the compile).
 
   const arr = s => (s ? [...s] : null);
   return {
@@ -246,8 +252,11 @@ function parseNetworkFilter(rawLine) {
   };
 }
 
+const NEVER_RE = /(?!)/;
 function ruleRe(r) {
-  return r.re || (r.re = new RegExp((r.kind === 'anchored' ? ANCHOR_PREFIX : '') + r.src, 'i'));
+  if (r.re) return r.re;
+  try { r.re = new RegExp((r.kind === 'anchored' ? ANCHOR_PREFIX : '') + r.src, 'i'); } catch (_) { r.re = NEVER_RE; }
+  return r.re;
 }
 
 // Cosmetic: "domain1,domain2##selector" / "#@#" exceptions / generic "##sel"

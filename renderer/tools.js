@@ -457,6 +457,7 @@ function selShow(tab, wv, info) {
     });
   }
   add('copy', 'sel.copy', () => { navigator.clipboard.writeText(text); showToast('📋 ' + t('sel.copied')); });
+  if (!tab.incognito && /^https?:/i.test(tab.url || '') && typeof watchSelection === 'function') add('eye', 'sel.watch', () => watchSelection(wv, tab));
   document.body.appendChild(bar);
   // The page reports CSS pixels of its own viewport; the host sees them zoomed
   let zoom = 1;

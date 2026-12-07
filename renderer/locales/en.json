@@ -246,13 +246,18 @@
     ],
     "pageStats": "📊 {i} images · {s} scripts · {v} videos · {l} links · {f} iframes · {h} headings · {k}KB HTML",
     "readTime": "📖 ~{m} min read · {w} words",
-    "restorePrompt": "Restore {n} tabs from last session?",
+    "restorePrompt": [
+      "Restore {n} tab from the last session?",
+      "Restore {n} tabs from the last session?"
+    ],
     "tabSlept": "Tab put to sleep",
     "tabCantSleep": "This tab can't sleep right now",
     "tabSleptMem": "Tab put to sleep · about {mem} freed",
     "sleptMany": "Tabs put to sleep: {n} · about {mem} freed",
     "sleepSkipped": "Skipped {n} with typed text.",
-    "sleepNone": "No tabs needed to sleep"
+    "sleepNone": "No tabs needed to sleep",
+    "restoreBtn": "Restore",
+    "crashTitle": "WAVEWEB closed unexpectedly"
   },
   "startpage": {
     "subtitle": "Your AI-powered browser",
@@ -594,7 +599,11 @@
     "ambient": "Ambient glow",
     "ambientSub": "The colours of a video or page softly light up the browser frame",
     "dockAutoHide": "Slide-out Wave Dock",
-    "dockAutoHideSub": "Hides behind the left edge and slides out when you point there. Pages get the full width"
+    "dockAutoHideSub": "Hides behind the left edge and slides out when you point there. Pages get the full width",
+    "memory": "Browsing memory",
+    "memorySub": "Remembers the text of pages you read, on this computer, so you can find them by what they said (Ctrl+Shift+F). Skips incognito, mail, banks and sign-in pages.",
+    "memoryData": "Remembered pages",
+    "memoryClear": "Clear memory"
   },
   "ai": {
     "local": "Local AI",
@@ -632,7 +641,8 @@
     "localNote": "The model downloads once (about 3 GB), then works offline.",
     "err_nomodel": "No model chosen. Enter its name in Settings → AI.",
     "err_model": "The provider does not know this model. Check the name in Settings → AI.",
-    "err_base": "Enter the server address in Settings → AI."
+    "err_base": "Enter the server address in Settings → AI.",
+    "busy": "Wave AI is answering right now. Try again in a moment."
   },
   "session": {
     "title": "Session manager",
@@ -995,7 +1005,8 @@
     "copy": "Copy",
     "askPrefix": "Explain:",
     "noted": "Saved to notes",
-    "copied": "Copied"
+    "copied": "Copied",
+    "watch": "Watch"
   },
   "group": {
     "bySite": "Group tabs by site",
@@ -1071,6 +1082,142 @@
     "close": "Close (Esc)",
     "empty": "No tabs in this space",
     "hint": "Drop a tab on another to make a group · scroll to zoom · drag the background to move around · Esc closes",
-    "cmdDesc": "All your tabs on a board"
+    "cmdDesc": "All your tabs on a board",
+    "noteColor": "Change colour",
+    "noteDel": "Delete note",
+    "notePh": "Write something…",
+    "picked": [
+      "{n} tab selected",
+      "{n} tabs selected"
+    ],
+    "compareTip": "Select 2 to 4 tabs",
+    "compareTipOk": "Wave AI puts these pages side by side in a table",
+    "compare": "Compare with AI",
+    "pickGroup": "Group",
+    "pickClose": "Close tabs",
+    "pickClear": "Deselect",
+    "ai": "Group with AI",
+    "aiTip": "Wave AI groups loose tabs by topic and names the groups. With a cloud AI, tab titles go to the provider you chose.",
+    "aiNothing": "There are no loose tabs to group here",
+    "aiNone": "Wave AI found no common topics here",
+    "aiDone": "Wave AI tidied your tabs",
+    "undo": "Undo",
+    "aiCmdDesc": "Wave AI groups tabs by topic and names the groups",
+    "note": "Sticky note",
+    "noteTip": "Stick a note on the board",
+    "saveBoard": "Save board",
+    "saveTip": "Save this board (tabs, groups, notes) to come back to it",
+    "save": "Save",
+    "boardName": "Board {d}",
+    "boardSaved": "Board saved. You will find it in Sessions.",
+    "miniTip": "Board map: click or drag to move around"
+  },
+  "mem": {
+    "title": "Browsing memory",
+    "menu": "Memory",
+    "placeholder": "What are you looking for? E.g. “chickpea recipe from last week”",
+    "ask": "Ask Wave AI",
+    "askTip": "Wave AI answers from the pages found (Shift+Enter). With a cloud AI, excerpts of those pages go to the provider you chose.",
+    "close": "Close (Esc)",
+    "today": "today",
+    "yesterday": "yesterday",
+    "todayCap": "Today",
+    "yesterdayCap": "Yesterday",
+    "versions": "How this page looked earlier",
+    "forget": "Forget this page",
+    "block": "Never remember this site",
+    "emptyTitle": "Pages you read will show up here",
+    "emptySub": "WAVEWEB remembers the text of pages you visit, on this computer, so you can find them later by what was inside.",
+    "offSub": "Browsing memory is off. You can turn it on in Settings.",
+    "none": "Nothing matches",
+    "noneSub": "Try other words. I search the text of pages you read on this computer.",
+    "visits": [
+      "{n} visit",
+      "{n} visits"
+    ],
+    "pages": [
+      "{n} page",
+      "{n} pages"
+    ],
+    "versionsN": [
+      "{n} version",
+      "{n} versions"
+    ],
+    "blockAsk": "Stop remembering pages from {host}? What is already remembered from this site will be removed.",
+    "thinking": "Wave AI is reading the pages found…",
+    "local": "Stays on this computer only",
+    "keyOpen": "open",
+    "keyAsk": "ask AI",
+    "openPage": "Open this page",
+    "older": "Older version (←)",
+    "newer": "Newer version (→)",
+    "timeNote": "These are pictures of the page taken while you were reading it. They stay on this computer only.",
+    "latest": "latest",
+    "noShots": "No earlier pictures of this page yet",
+    "unblock": "Remember again",
+    "clearAsk": "Delete all browsing memory (page text and pictures)? History stays.",
+    "cleared": "Browsing memory cleared",
+    "cmdDesc": "Find a page by what it said",
+    "timeCmd": "Rewind this page"
+  },
+  "watch": {
+    "menu": "Watched",
+    "title": "Watched pages",
+    "sub": "I check the fragments you picked in the background and tell you when they change",
+    "noIncognito": "Watching is not available in incognito",
+    "noSelection": "Select the fragment of the page you want me to watch",
+    "tooBig": "That is too large a piece of the page. Select just the fragment, e.g. a price or a status.",
+    "full": "You already watch the maximum number of fragments (30)",
+    "failed": "Could not start watching this fragment",
+    "added": "Watching this fragment",
+    "show": "Show",
+    "justNow": "just now",
+    "minAgo": "{n} min ago",
+    "hAgo": "{n} h ago",
+    "dAgo": [
+      "{n} day ago",
+      "{n} days ago"
+    ],
+    "checkAll": "Check now",
+    "checkOne": "Check now",
+    "remove": "Stop watching",
+    "emptyTitle": "You are not watching anything yet",
+    "emptySub": "Select a fragment on any page, e.g. a price, availability or a parcel status, and choose “Watch”. I will tell you when it changes.",
+    "errMissing": "I can no longer find this fragment. The page may have changed its layout.",
+    "errLoad": "The page failed to load last time. I will try again.",
+    "checking": "checking…",
+    "checked": "checked {t}",
+    "was": "Was",
+    "is": "Now",
+    "changedAgo": "changed {t}",
+    "sameSince": "unchanged since: {t}",
+    "every": "How often to check",
+    "everyN": "every {t}",
+    "changedTitle": "Changed: {site}",
+    "cmdDesc": "Page fragments I keep an eye on",
+    "cmdAdd": "Watch the selected fragment",
+    "cmdAddDesc": "Tell me when the selected text on the page changes"
+  },
+  "cmp": {
+    "menu": "Compare tabs",
+    "title": "Compare tabs",
+    "sub": "Wave AI reads the pages you pick and lays them out in a table. With a cloud AI, their text goes to the provider you chose.",
+    "max": "I compare at most 4 pages at a time",
+    "go": "Compare",
+    "needTwo": "Open at least two pages",
+    "needTwoSub": "For example two products, two offers or two articles on the same subject. Sleeping tabs and incognito are left out.",
+    "pick": "Pick 2 to 4 pages",
+    "reading": "Wave AI is reading the pages…",
+    "noText": "These pages have too little text to compare",
+    "back": "Back to the list",
+    "failed": "Could not compare",
+    "copy": "Copy table",
+    "other": "Other pages",
+    "goto": "Go to this tab",
+    "verdict": "Bottom line",
+    "note": "The table was put together by AI from the pages. Check important numbers at the source.",
+    "copied": "Table copied",
+    "cmdDesc": "Wave AI lays the pages you pick side by side in a table",
+    "slowLocal": "The model running on this computer needs a minute or two for this. With a cloud AI it takes a few seconds."
   }
 }

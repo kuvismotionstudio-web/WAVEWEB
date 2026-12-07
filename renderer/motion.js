@@ -48,6 +48,60 @@ document.addEventListener('pointerleave', spotLeave);
 window.addEventListener('blur', spotLeave);
 
 /* ============================================================
+   NEW TAB AT REST
+   The new tab page is full of slow decoration: stars, waves, an
+   aurora, drifting orbs. Every frame of it is redrawn through
+   several blurs, which keeps the graphics card and one or two
+   processor cores busy for as long as the page is on screen
+   (measured). So when nobody is using the window - it is not the
+   focused one, or nothing has been touched for a while - the
+   decoration stops where it is, and the first move wakes it.
+   Only never-ending animations are stopped; ones that bring
+   something onto the page are left to finish.
+   ============================================================ */
+(function newTabRest() {
+  const page = document.getElementById('newtab-page');
+  if (!page) return;
+  const IDLE_MS = 45000;      // no pointer or key for this long
+  const UNFOCUSED_MS = 4000;  // or the window has not been the focused one for this long
+  let lastInput = performance.now(), unfocusedSince = 0, resting = false, held = [];
+
+  function set(on) {
+    if (on === resting) return;
+    resting = on;
+    document.body.classList.toggle('nt-rest', on);
+    if (on) {
+      held = page.getAnimations({ subtree: true }).filter(a => {
+        try { return a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity; } catch (_) { return false; }
+      });
+      held.forEach(a => { try { a.pause(); } catch (_) {} });
+    } else {
+      held.forEach(a => { try { a.play(); } catch (_) {} });
+      held = [];
+    }
+    window.dispatchEvent(new Event('ww-nt-rest'));
+  }
+  function wake() {
+    lastInput = performance.now();
+    if (unfocusedSince) unfocusedSince = lastInput;
+    if (resting) set(false);
+  }
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
+    window.addEventListener(type, wake, { passive: true, capture: true });
+  }
+  window.addEventListener('focus', wake);
+  // Shown again by something other than a click or a key (a shortcut pressed inside a page)
+  new MutationObserver(() => { if (resting && page.classList.contains('active')) wake(); }).observe(page, { attributeFilter: ['class'] });
+  setInterval(() => {
+    const now = performance.now();
+    if (document.hasFocus()) unfocusedSince = 0;
+    else if (!unfocusedSince) unfocusedSince = now;
+    if (resting || !page.classList.contains('active')) return;
+    if ((unfocusedSince && now - unfocusedSince > UNFOCUSED_MS) || now - lastInput > IDLE_MS) set(true);
+  }, 2000);
+})();
+
+/* ============================================================
    STAR FIELD
    Behind the new tab page: slow twinkling stars that drift a
    little against the pointer, and now and then a shooting star.
@@ -140,7 +194,8 @@ window.addEventListener('blur', spotLeave);
     if (!visible) return;
     if (!width) resize();
     palette();
-    if (motionReduced.matches) { draw(performance.now()); cancelAnimationFrame(frame); return; }
+    // At rest the stars stay on screen as one still picture
+    if (motionReduced.matches || document.body.classList.contains('nt-rest')) { draw(performance.now()); cancelAnimationFrame(frame); return; }
     nextShot = performance.now() + 4000;
     frame = requestAnimationFrame(draw);
   }
@@ -156,6 +211,7 @@ window.addEventListener('blur', spotLeave);
   new MutationObserver(refresh).observe(page, { attributeFilter: ['class'] });
   new MutationObserver(refresh).observe(document.documentElement, { attributeFilter: ['data-theme', 'data-ntbg', 'style'] });
   document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('ww-nt-rest', refresh);
   motionReduced.addEventListener('change', refresh);
   resize();
   refresh();

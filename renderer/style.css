@@ -94,11 +94,13 @@ html, body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-* { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-/* Ambient background — layered, calm, premium */
+/* Ambient background — layered, calm, premium.
+   Static on purpose: drifting it by a few pixels kept the graphics card busy
+   all the time (about 4% load with nothing happening, measured), and being
+   position:absolute rather than fixed it needs no full-window layer of its own. */
 body::before {
   content: '';
-  position: fixed;
+  position: absolute;
   inset: 0;
   background:
     radial-gradient(ellipse 70% 55% at 12% 8%, rgba(var(--accent-rgb), 0.07) 0%, transparent 60%),
@@ -106,12 +108,6 @@ body::before {
     radial-gradient(ellipse 40% 35% at 60% 20%, rgba(160,90,255,0.03) 0%, transparent 60%);
   pointer-events: none;
   z-index: 0;
-  animation: bgShift 16s ease-in-out infinite alternate;
-}
-@keyframes bgShift {
-  0%   { transform: translate(-4px, 0) scale(1); }
-  50%  { transform: translate(4px, -4px) scale(1.015); }
-  100% { transform: translate(-6px, 6px) scale(0.985); }
 }
 /* Cinematic vignette for depth */
 html { background: var(--bg-0); }
@@ -8835,6 +8831,10 @@ body.vertical-tabs .tab:hover {
 }
 #newtab-page #newtab-quote:hover .nt-quote-progress,
 #newtab-page #newtab-quote:focus-within .nt-quote-progress { animation-play-state: paused; }
+/* New tab at rest (motion.js): the countdown to the next quote waits too, and
+   so does the clock's colon, which is written anew with every tick */
+body.nt-rest #newtab-page #newtab-quote .nt-quote-progress,
+body.nt-rest #newtab-page .clock-colon { animation-play-state: paused !important; }
 @keyframes quoteProgress {
   from { transform: scaleX(0); }
   to   { transform: scaleX(1); }
