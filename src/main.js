@@ -2030,9 +2030,40 @@ ipcMain.handle('get-system-info', () => ({
 let _aiPipeline = null;
 let _aiPipelinePromise = null;
 
-// Built-in models, run on the processor through ONNX Runtime. Both were tried
-// on the same Polish prompts; Qwen3 answered all of them correctly.
+// Built-in models, run through ONNX Runtime. The two small ones run on the
+// processor; both were tried on the same Polish prompts and Qwen3 answered all
+// of them correctly. The big one runs on the graphics card.
+//
+// `files` are paths in the model's repository. An entry { from, to } is saved
+// under another name: the big model is published in a layout made for a
+// different runtime, and is put here where Transformers.js looks for it.
+const QWEN_BIG_DIR = 'onnxruntime/webgpu/webgpu-int4-kld-block-32/';
 const LOCAL_MODELS = {
+  qwen3big: {
+    repo: 'onnx-community/Qwen3-8B-ONNX',
+    // Measured on a 16 GB card: about 6.2 GB of its memory once loaded and up
+    // to 9 GB while reading the longest question it is given.
+    // 4-bit weights; "fp32" only says that the file name carries no suffix
+    dtype: 'fp32',
+    device: 'webgpu',
+    files: [
+      { from: QWEN_BIG_DIR + 'config.json', to: 'config.json' },
+      { from: QWEN_BIG_DIR + 'tokenizer.json', to: 'tokenizer.json' },
+      { from: QWEN_BIG_DIR + 'tokenizer_config.json', to: 'tokenizer_config.json' },
+      { from: QWEN_BIG_DIR + 'chat_template.jinja', to: 'chat_template.jinja' },
+      { from: QWEN_BIG_DIR + 'model.onnx', to: 'onnx/model.onnx' },
+      { from: QWEN_BIG_DIR + 'model.onnx.data', to: 'onnx/model.onnx.data' },
+    ],
+    // Not in the repository; without it the library would ask the network
+    // for it on every start
+    write: { 'generation_config.json': '{"bos_token_id":151643,"eos_token_id":[151645,151643],"pad_token_id":151643}' },
+    noThink: true,
+    // Measured on long pages: with up to about 3000 tokens of question the
+    // answers were right, from 3400 neighbouring numbers got mixed up, and
+    // past 4100 the text fell apart. The question is kept under 3000.
+    contextTokens: 3600,
+    maxNewTokens: 600,
+  },
   qwen3: {
     repo: 'onnx-community/Qwen3-4B-ONNX',
     dtype: 'q4f16',
@@ -2047,6 +2078,12 @@ const LOCAL_MODELS = {
   },
 };
 const AI_DL_PARTS = 6;
+// Below this size a file is fetched in one piece
+const AI_DL_SMALL = 32 * 1024 * 1024;
+// A model on the graphics card holds several GB of its memory. It is let go
+// after this long without a question, so games and video keep their memory.
+const AI_GPU_IDLE_MS = 3 * 60 * 1000;
+const localFile = file => (typeof file === 'string' ? { from: file, to: file } : file);
 
 function _resolveUrl(url) {
   return new Promise((resolve, reject) => {
@@ -2055,19 +2092,39 @@ function _resolveUrl(url) {
         const loc = res.headers.location;
         return resolve(_resolveUrl(loc.startsWith('http') ? loc : new URL(loc, url).href));
       }
-      res.resume();
+      // Only the headers are wanted here. (Reading on would fetch the whole
+      // file a second time, next to the real download.)
+      res.destroy();
       resolve({ url, total: Number(res.headers['content-length'] || 0) });
     }).on('error', reject);
   });
 }
 
-function _downloadRange(url, start, end, filePath) {
+function _downloadRange(url, start, end, filePath, onBytes) {
   return new Promise((resolve, reject) => {
     https.get(url, { headers: { 'Range': `bytes=${start}-${end}`, 'User-Agent': 'WaveWeb/1.1' } }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         const loc = res.headers.location;
-        return resolve(_downloadRange(loc.startsWith('http') ? loc : new URL(loc, url).href, start, end, filePath));
+        return resolve(_downloadRange(loc.startsWith('http') ? loc : new URL(loc, url).href, start, end, filePath, onBytes));
       }
+      const ws = fs.createWriteStream(filePath);
+      if (onBytes) res.on('data', chunk => onBytes(chunk.length));
+      res.pipe(ws);
+      ws.on('finish', resolve);
+      ws.on('error', reject);
+    }).on('error', reject);
+  });
+}
+
+function _downloadWhole(url, filePath) {
+  return new Promise((resolve, reject) => {
+    https.get(url, { headers: { 'User-Agent': 'WaveWeb/1.1' } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        const loc = res.headers.location;
+        res.resume();
+        return resolve(_downloadWhole(loc.startsWith('http') ? loc : new URL(loc, url).href, filePath));
+      }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
       const ws = fs.createWriteStream(filePath);
       res.pipe(ws);
       ws.on('finish', resolve);
@@ -2076,44 +2133,82 @@ function _downloadRange(url, start, end, filePath) {
   });
 }
 
-async function _parallelDownload(repo, basePath, filename, sendProgress) {
+// `saveAs` is where the file goes under the model's folder when that differs
+// from its path in the repository.
+async function _parallelDownload(repo, basePath, filename, sendProgress, saveAs) {
   const fileUrl = `https://huggingface.co/${repo}/resolve/main/${encodeURIComponent(filename).replace(/%2F/g, '/')}`;
+  const targetPath = path.join(basePath, ...(saveAs || filename).split('/'));
   const { url: resolvedUrl, total } = await _resolveUrl(fileUrl);
-  if (total <= 0) return;
+  if (total <= 0) {
+    // A small text file may come without a length: nothing to split
+    if (!saveAs || fs.existsSync(targetPath)) return;
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    await _downloadWhole(resolvedUrl, targetPath + '.part');
+    fs.renameSync(targetPath + '.part', targetPath);
+    return;
+  }
 
-  const targetPath = path.join(basePath, ...filename.split('/'));
   const existing = fs.existsSync(targetPath) ? fs.statSync(targetPath).size : 0;
   if (existing === total) return;
+
+  if (total < AI_DL_SMALL) {
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    await _downloadWhole(resolvedUrl, targetPath + '.part');
+    fs.renameSync(targetPath + '.part', targetPath);
+    if (sendProgress) sendProgress({ status: 'progress', file: filename, loaded: total, total });
+    return;
+  }
+
+  // The pieces and the joined file share the disk for a moment
+  try {
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    const disk = fs.statfsSync(path.dirname(targetPath));
+    const free = Number(disk.bavail) * Number(disk.bsize);
+    const need = total * 1.2;
+    if (free > 0 && free < need) throw new Error('WW_DISK:' + (need / 1e9).toFixed(1));
+  } catch (err) {
+    if (String(err && err.message).startsWith('WW_DISK:')) throw err;
+  }
 
   const tmpDir = targetPath + '.dl';
   try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {}
   fs.mkdirSync(tmpDir, { recursive: true });
 
   const chunkSize = Math.ceil(total / AI_DL_PARTS);
+  // Progress follows the bytes as they arrive (a part of a big model takes
+  // minutes), reported a few times a second
   let loaded = 0;
+  let lastSent = 0;
+  const report = force => {
+    const now = Date.now();
+    if (!sendProgress || (!force && now - lastSent < 250)) return;
+    lastSent = now;
+    sendProgress({ status: 'progress', file: filename, loaded: Math.min(loaded, total), total });
+  };
 
   await Promise.all(Array.from({ length: AI_DL_PARTS }, (_, i) => {
     const start = i * chunkSize;
     const end = Math.min(start + chunkSize - 1, total - 1);
-    return _downloadRange(resolvedUrl, start, end, path.join(tmpDir, String(i))).then(() => {
-      loaded += (end - start + 1);
-      if (sendProgress) sendProgress({ status: 'progress', file: filename, loaded, total });
-    });
+    return _downloadRange(resolvedUrl, start, end, path.join(tmpDir, String(i)), n => { loaded += n; report(false); });
   }));
+  loaded = total;
+  report(true);
 
   const ws = fs.createWriteStream(targetPath);
   for (let i = 0; i < AI_DL_PARTS; i++) {
     await new Promise((resolve, reject) => {
       const rs = fs.createReadStream(path.join(tmpDir, String(i)));
       rs.pipe(ws, { end: false });
-      rs.on('end', resolve);
+      rs.on('close', resolve);
       rs.on('error', reject);
     });
+    // Freed as soon as it has been copied, so a big model does not need
+    // twice its size in free space
+    try { fs.unlinkSync(path.join(tmpDir, String(i))); } catch (_) {}
   }
   ws.end();
   await new Promise((resolve) => ws.on('finish', resolve));
 
-  for (let i = 0; i < AI_DL_PARTS; i++) fs.unlinkSync(path.join(tmpDir, String(i)));
   try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {}
 }
 
@@ -2129,6 +2224,21 @@ let _aiWorkerCalls = new Map();
 let _aiWorkerNextCall = 1;
 let _aiLoaded = null;        // model id the worker holds
 let _aiLoading = null;       // { id, promise } while a load is in flight
+let _aiIdleTimer = null;     // lets a model on the graphics card go when unused
+
+// Called when the worker finishes something: a model on the graphics card is
+// unloaded after a while with no question. It loads again on the next one.
+function aiRestWhenIdle() {
+  clearTimeout(_aiIdleTimer);
+  _aiIdleTimer = null;
+  const model = LOCAL_MODELS[_aiLoaded];
+  if (!model || model.device !== 'webgpu') return;
+  _aiIdleTimer = setTimeout(() => {
+    _aiIdleTimer = null;
+    if (_aiWorkerCalls.size || _aiLoading) return;
+    aiStopWorker();
+  }, AI_GPU_IDLE_MS);
+}
 
 function aiSendToWindow(channel, payload) {
   try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload); } catch (_) {}
@@ -2161,7 +2271,12 @@ function aiWorker() {
 function aiWorkerCall(message) {
   return new Promise((resolve, reject) => {
     const call = _aiWorkerNextCall++;
-    _aiWorkerCalls.set(call, { resolve, reject });
+    clearTimeout(_aiIdleTimer);
+    _aiIdleTimer = null;
+    _aiWorkerCalls.set(call, {
+      resolve: value => { resolve(value); setImmediate(aiRestWhenIdle); },
+      reject: err => { reject(err); setImmediate(aiRestWhenIdle); },
+    });
     aiWorker().postMessage({ ...message, call });
   });
 }
@@ -2171,6 +2286,8 @@ function aiStopWorker() {
   _aiWorker = null;
   _aiLoaded = null;
   _aiLoading = null;
+  clearTimeout(_aiIdleTimer);
+  _aiIdleTimer = null;
   if (worker) { try { worker.kill(); } catch (_) {} }
 }
 
@@ -2185,12 +2302,17 @@ function ensureLocalModel(modelId) {
     fs.mkdirSync(modelsDir, { recursive: true });
     fs.rmSync(path.join(modelsDir, 'opalitestudios'), { recursive: true, force: true });
     const cacheDir = path.join(modelsDir, model.repo);
-    for (const file of model.files) {
-      aiSendToWindow('ai-download-progress', { status: 'initiate', name: model.repo, file });
-      await _parallelDownload(model.repo, cacheDir, file, data => aiSendToWindow('ai-download-progress', data));
+    for (const file of model.files.map(localFile)) {
+      aiSendToWindow('ai-download-progress', { status: 'initiate', name: model.repo, file: file.to });
+      await _parallelDownload(model.repo, cacheDir, file.from, data => aiSendToWindow('ai-download-progress', data), file.to);
     }
-    await aiWorkerCall({ type: 'load', repo: model.repo, dtype: model.dtype, modelsDir });
+    for (const [name, text] of Object.entries(model.write || {})) {
+      const target = path.join(cacheDir, name);
+      if (!fs.existsSync(target)) fs.writeFileSync(target, text);
+    }
+    await aiWorkerCall({ type: 'load', repo: model.repo, dtype: model.dtype, device: model.device || 'cpu', modelsDir });
     _aiLoaded = id;
+    aiRestWhenIdle();
     return id;
   })();
   _aiLoading = { id, promise };
@@ -2446,7 +2568,7 @@ ipcMain.on('ai-local-abort', () => aiStopWorker());
 ipcMain.handle('ai-local-status', () => {
   const out = {};
   for (const [id, model] of Object.entries(LOCAL_MODELS)) {
-    out[id] = model.files.every(file => fs.existsSync(path.join(localModelsDir(), model.repo, ...file.split('/'))));
+    out[id] = model.files.every(file => fs.existsSync(path.join(localModelsDir(), model.repo, ...localFile(file).to.split('/'))));
   }
   return out;
 });
@@ -2466,7 +2588,7 @@ ipcMain.handle('ai-generate', async (_event, request) => {
     const last = messages[messages.length - 1];
     if (last.role === 'user') last.content += ' /no_think';
   }
-  const result = await aiWorkerCall({ type: 'generate', id: req.id, messages, noThink, maxNewTokens: 400 });
+  const result = await aiWorkerCall({ type: 'generate', id: req.id, messages, noThink, maxNewTokens: LOCAL_MODELS[id].maxNewTokens || 400, contextTokens: LOCAL_MODELS[id].contextTokens });
   return result.text || '';
 });
 
@@ -2494,7 +2616,7 @@ ipcMain.handle('ai-translate', async (_event, request) => {
   ];
   const chars = texts.reduce((n, t) => n + t.length, 0);
   const maxNewTokens = Math.min(2048, Math.ceil(chars / 2) + texts.length * 6 + 32);
-  const result = await aiWorkerCall({ type: 'generate', id: req.id || 'translate', messages, noThink: !!LOCAL_MODELS[id].noThink, maxNewTokens, greedy: true });
+  const result = await aiWorkerCall({ type: 'generate', id: req.id || 'translate', messages, noThink: !!LOCAL_MODELS[id].noThink, maxNewTokens, greedy: true, contextTokens: LOCAL_MODELS[id].contextTokens });
   const out = new Array(texts.length).fill(null);
   for (const line of String(result.text || '').split('\n')) {
     const m = line.match(/^\s*(\d+)\s*[|:.)]\s*(.+?)\s*$/);

@@ -22,11 +22,14 @@ const AI_CLAUDE_MODELS = {
   'claude-sonnet-5-5': 'Claude Sonnet 5.5',
   'claude-haiku-5-5': 'Claude Haiku 5.5',
 };
-const AI_LOCAL_MODELS = { qwen3: 'Qwen3 4B', llama32: 'Llama 3.2 3B' };
+const AI_LOCAL_MODELS = { qwen3: 'Qwen3 4B', llama32: 'Llama 3.2 3B', qwen3big: 'Qwen3 8B' };
+// Download size in GB, and which models need a graphics card
+const AI_LOCAL_SIZE = { qwen3: 3, llama32: 3, qwen3big: 6 };
+const AI_LOCAL_GPU = { qwen3big: true };
 // How much of a page each kind of model is given. The built-in models have a
-// small context window; cloud models take whole pages, with a ceiling only
-// for extreme ones.
-const AI_PAGE_CHARS = { local: 3500, cloud: 300000 };
+// small context window (the one on the graphics card reads twice as much);
+// cloud models take whole pages, with a ceiling only for extreme ones.
+const AI_PAGE_CHARS = { local: 3500, gpu: 7000, cloud: 300000 };
 const AI_LOCAL_TURNS = 6;
 
 const aiChat = {
@@ -50,6 +53,10 @@ function aiLocalModel() {
   if (AI_LOCAL_MODELS[settings.aiLocalModel]) return settings.aiLocalModel;
   return aiChat.localOnDisk.llama32 && !aiChat.localOnDisk.qwen3 ? 'llama32' : 'qwen3';
 }
+
+// The big built-in model (on the graphics card) is in use
+const aiLocalStrong = () => !aiUsesCloud() && !!AI_LOCAL_GPU[aiLocalModel()];
+const aiLocalPageChars = () => (AI_LOCAL_GPU[aiLocalModel()] ? AI_PAGE_CHARS.gpu : AI_PAGE_CHARS.local);
 
 function aiCloudModel(provider = aiProvider()) {
   const chosen = String((settings.aiModels && settings.aiModels[provider]) || '').trim();
@@ -116,7 +123,17 @@ function aiLocalMessages() {
   const lastPage = [...aiChat.history].reverse().find(item => item.page)?.page;
   let system = 'You are Wave AI, a helpful assistant built into the WAVEWEB browser. Reply in the language the user writes in. Be accurate and never invent facts. Write plain text without markdown headings or tables.';
   if (lastPage) {
-    system += ` The user is viewing this page (${lastPage.url}). Its text follows between the markers; answer from it when the question is about the page.\n=== PAGE START ===\n${(lastPage.prose.length > 400 ? lastPage.prose : lastPage.text).slice(0, AI_PAGE_CHARS.local)}\n=== PAGE END ===`;
+    // The small models get running prose only. The big one reads enough to
+    // take the page as it is, with its tables and info boxes, where the
+    // hard facts usually are.
+    const whole = !AI_LOCAL_GPU[aiLocalModel()] && lastPage.prose.length > 400 ? lastPage.prose : lastPage.text;
+    const limit = aiLocalPageChars();
+    const partial = whole.length > limit;
+    // The rules come after the page text on purpose: a small model follows
+    // what it read last. Placed before the page, the same rules were ignored
+    // and a missing fact was made up, with invented sources.
+    system += ` The user is viewing this page (${lastPage.url}). ${partial ? 'The beginning of its text' : 'Its text'} is between the markers below.\n=== PAGE START ===\n${whole.slice(0, limit)}\n=== PAGE END ===\n`
+      + `Answer questions about the page only from the text between the markers. If that text does not contain the answer, reply in one sentence that ${partial ? 'the part of the page you can see' : 'the page'} does not say it. Never give numbers, dates, names or sources from memory.`;
   } else {
     system += ' You cannot see the page the user has open; if asked about it, say so instead of guessing.';
   }
@@ -166,7 +183,7 @@ async function sendAIMessage(text) {
   if (page && page.url !== aiChat.pageKey) {
     entry.page = page;
     aiChat.pageKey = page.url;
-    const limit = cloud ? AI_PAGE_CHARS.cloud : AI_PAGE_CHARS.local;
+    const limit = cloud ? AI_PAGE_CHARS.cloud : aiLocalPageChars();
     if (page.text.length > limit) aiNote(t(cloud ? 'ai.pageCutCloud' : 'ai.pageCutLocal'));
   }
   aiChat.history.push(entry);
@@ -255,7 +272,7 @@ async function aiOnce(system, user, { localUser } = {}) {
     if (!aiPipeline && !(await loadAIModel())) throw new Error(t('ai.modelFail'));
     const reply = await window.electronAPI.aiGenerate({
       id: uid(), model: aiLocalModel(),
-      messages: [{ role: 'system', content: system.slice(0, 900) }, { role: 'user', content: (localUser || user).slice(0, AI_PAGE_CHARS.local + 1500) }],
+      messages: [{ role: 'system', content: system.slice(0, aiLocalStrong() ? 1500 : 900) }, { role: 'user', content: (localUser || user).slice(0, aiLocalPageChars() + 1500) }],
     });
     return String(reply || '').trim();
   } finally {

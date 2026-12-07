@@ -4700,6 +4700,7 @@ $('clear-all-data-btn').addEventListener('click', async () => {
 // ===== AI SIDEBAR =====
 let _aiLoadPromise = null;
 let _aiLoadMsg = null;
+let _aiLoadOnDisk = false;
 
 function aiProgressHTML(pct, label) {
   const bar = Math.max(3, Math.round(pct));
@@ -4713,26 +4714,36 @@ window.electronAPI.on('ai-download-progress', (data) => {
   if (data.buffer) loaded += data.buffer?.byteLength || data.buffer?.length || 0;
   const pct = total && total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
   const name = data.file?.split('/').pop() || '';
-  const label = name ? `Pobieranie ${name}` : 'Pobieranie modelu';
+  // A model already on disk is only being read into memory
+  const label = _aiLoadOnDisk ? t('ai.loadingModel') : name ? `${t('ai.downloadingFile')} ${name}` : t('ai.downloadingFile');
   _aiLoadMsg.querySelector('.ai-bubble').innerHTML = aiProgressHTML(pct, label);
 });
 
 async function loadAIModel() {
   if (aiPipeline) return true;
   if (_aiLoadPromise) return _aiLoadPromise;
-  _aiLoadMsg = addAIMessage('bot', aiProgressHTML(2, t('ai.downloading')));
-  _aiLoadPromise = window.electronAPI.aiLoadModel(aiLocalModel()).then(() => {
+  const loading = aiLocalModel();
+  _aiLoadOnDisk = !!(aiChat.localOnDisk && aiChat.localOnDisk[loading]);
+  const note = addAIMessage('bot', '');
+  note.querySelector('.ai-bubble').innerHTML = aiProgressHTML(2, _aiLoadOnDisk ? t('ai.loadingModel') : t('ai.downloading', { size: AI_LOCAL_SIZE[loading] || 3 }));
+  _aiLoadMsg = note;
+  _aiLoadPromise = window.electronAPI.aiLoadModel(loading).then(() => {
     aiPipeline = true;
     _aiLoadPromise = null;
     _aiLoadMsg = null;
-    document.querySelector('.ai-bubble:last-child')?.remove();
+    note.remove();
+    if (aiChat.localOnDisk) aiChat.localOnDisk[loading] = true;
     addAIMessage('bot', t('ai.modelReady'));
     return true;
   }).catch(err => {
     _aiLoadPromise = null;
     _aiLoadMsg = null;
-    document.querySelector('.ai-bubble:last-child')?.remove();
-    addAIMessage('bot', t('ai.modelFail') + err.message);
+    note.remove();
+    // Too little disk space and a missing graphics card get their own words
+    const disk = /WW_DISK:([\d.]+)/.exec(String(err && err.message));
+    if (disk) addAIMessage('bot', t('ai.diskFull', { size: disk[1].replace('.', ',') }));
+    else if (AI_LOCAL_GPU[loading]) addAIMessage('bot', t('ai.gpuFail'));
+    else addAIMessage('bot', t('ai.modelFail') + err.message);
     return false;
   });
   return _aiLoadPromise;
