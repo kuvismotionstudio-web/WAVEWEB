@@ -1644,6 +1644,9 @@ if (gotTheLock) {
 }
 ipcMain.handle('session-ended-badly', () => endedBadly);
 
+// Backup and moving the profile to another computer
+require('./backup')({ userDataPath, getMainWindow: () => mainWindow, runningFlag });
+
 // Auto-save last session on quit + clear data on exit
 let sessionFinished = false;
 let finishingSession = false;

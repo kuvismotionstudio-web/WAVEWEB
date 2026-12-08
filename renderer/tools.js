@@ -17,7 +17,17 @@ const toolIcon = (name, size = 16) => wwSvg(name).replace('width="16" height="16
    and muted in every tab.
    ============================================================ */
 const FOCUS_DEFAULT_SITES = ['youtube.com', 'facebook.com', 'instagram.com', 'tiktok.com', 'x.com', 'reddit.com', 'netflix.com', 'twitch.tv'];
-const focus = { endsAt: Number(localStorage.getItem('ww_focus_ends') || 0), minutes: 25, timer: null };
+const focus = {
+  endsAt: Number(localStorage.getItem('ww_focus_ends') || 0), minutes: 25, timer: null,
+  // for the summary at the end: when the session began and how many times a
+  // blocked page was opened during it
+  startedAt: Number(localStorage.getItem('ww_focus_start') || 0),
+  hits: Number(localStorage.getItem('ww_focus_hits') || 0),
+  seen: null,
+};
+const FOCUS_DAY = 86400000;
+const focusTime = minutes => (minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + (minutes % 60) + ' min' : ''));
+const focusLog = () => (Array.isArray(settings.focusLog) ? settings.focusLog : []);
 
 const focusSites = () => (Array.isArray(settings.focusSites) ? settings.focusSites : FOCUS_DEFAULT_SITES);
 const focusActive = () => focus.endsAt > Date.now();
@@ -52,6 +62,13 @@ function focusRefresh() {
   const tab = tabs.find(candidate => candidate.id === activeTabId);
   const show = active && !!tab && !!tab.webview && focusBlocked(tab.url);
   let cover = $('focus-cover');
+  // Each time a blocked page comes on screen counts as one attempt
+  const seen = show ? tab.id + '|' + getHost(tab.url) : null;
+  if (seen && seen !== focus.seen) {
+    focus.hits++;
+    localStorage.setItem('ww_focus_hits', String(focus.hits));
+  }
+  focus.seen = seen;
   if (!show) { cover?.remove(); return; }
   if (!cover) {
     cover = toolEl('div');
@@ -83,24 +100,86 @@ function focusTick() {
   focusRefresh();
 }
 
-function focusStart(minutes) {
-  focus.minutes = minutes;
+function focusStart(minutes, planned) {
+  if (!planned) focus.minutes = minutes;
   focus.endsAt = Date.now() + minutes * 60000;
+  focus.startedAt = Date.now();
+  focus.hits = 0;
+  focus.seen = null;
   localStorage.setItem('ww_focus_ends', String(focus.endsAt));
+  localStorage.setItem('ww_focus_start', String(focus.startedAt));
+  localStorage.setItem('ww_focus_hits', '0');
   clearInterval(focus.timer);
   focus.timer = setInterval(focusTick, 1000);
   focusRefresh();
-  showToast('⏱ ' + t('focus.started', { n: minutes }));
+  showToast('⏱ ' + t(planned ? 'focus.startedPlan' : 'focus.started', { n: minutes }));
 }
 
 function focusStop(early) {
   const was = focus.endsAt > 0;
+  const endedAt = Math.min(Date.now(), focus.endsAt);
+  const startedAt = focus.startedAt;
+  const hits = focus.hits;
   focus.endsAt = 0;
+  focus.startedAt = 0;
+  focus.hits = 0;
+  focus.seen = null;
   localStorage.removeItem('ww_focus_ends');
+  localStorage.removeItem('ww_focus_start');
+  localStorage.removeItem('ww_focus_hits');
   clearInterval(focus.timer);
   focus.timer = null;
   focusRefresh();
-  if (was) showToast(early ? t('focus.stopped') : '✓ ' + t('focus.done'), early ? 2500 : 6000);
+  if (!was) return;
+  // Never longer than planned, also when the browser was closed at the end
+  const minutes = startedAt ? Math.max(0, Math.round((endedAt - startedAt) / 60000)) : 0;
+  if (minutes >= 1) {
+    settings.focusLog = [...focusLog(), { at: startedAt, min: minutes, hits, done: !early }].slice(-120);
+    window.electronAPI.settingsSet(settings);
+  }
+  if (early) showToast(minutes >= 1 ? t('focus.stoppedSum', { time: focusTime(minutes) }) : t('focus.stopped'), 3500);
+  else if (minutes < 1) showToast('✓ ' + t('focus.done'), 6000);
+  else showToast('✓ ' + t('focus.doneSum', { time: focusTime(minutes), hits: hits ? tp('focus.hits', hits, { n: hits }) : t('focus.noHits') }), 9000);
+}
+
+// The last 7 days, for the line in the focus window
+function focusWeek() {
+  const since = Date.now() - 7 * FOCUS_DAY;
+  const recent = focusLog().filter(entry => entry && entry.at >= since);
+  return {
+    sessions: recent.length,
+    minutes: recent.reduce((sum, entry) => sum + (Number(entry.min) || 0), 0),
+    hits: recent.reduce((sum, entry) => sum + (Number(entry.hits) || 0), 0),
+  };
+}
+
+/* A session that starts by itself on chosen days at a chosen time.
+   settings.focusPlan = { on, days: [0-6, Sunday first], from: 'HH:MM', minutes } */
+function focusPlan() {
+  const plan = settings.focusPlan && typeof settings.focusPlan === 'object' ? settings.focusPlan : {};
+  return {
+    on: plan.on === true,
+    days: Array.isArray(plan.days) ? plan.days.filter(day => day >= 0 && day <= 6) : [1, 2, 3, 4, 5],
+    from: /^\d\d:\d\d$/.test(plan.from) ? plan.from : '09:00',
+    minutes: Math.max(5, Math.min(240, Number(plan.minutes) || 50)),
+  };
+}
+function focusPlanCheck() {
+  const plan = focusPlan();
+  if (!plan.on || focusActive()) return;
+  const now = new Date();
+  if (!plan.days.includes(now.getDay())) return;
+  const [hours, minutes] = plan.from.split(':').map(Number);
+  const start = new Date(now);
+  start.setHours(hours, minutes, 0, 0);
+  const end = start.getTime() + plan.minutes * 60000;
+  // not before its time, and not for a last minute that is hardly a session
+  if (now.getTime() < start.getTime() || now.getTime() > end - 120000) return;
+  // once per planned slot: ended early by hand, it does not start again
+  const slot = start.toDateString() + ' ' + plan.from;
+  if (localStorage.getItem('ww_focus_plan_done') === slot) return;
+  localStorage.setItem('ww_focus_plan_done', slot);
+  focusStart(Math.max(1, Math.round((end - now.getTime()) / 60000)), true);
 }
 
 function focusOpen() {
@@ -119,13 +198,24 @@ function focusOpen() {
 
   if (focusActive()) {
     const big = toolEl('div', 'focus-running', focusLeft());
-    const live = setInterval(() => { if (!overlay.isConnected) clearInterval(live); else big.textContent = focusLeft(); }, 1000);
-    card.append(big, toolEl('div', 'imp-hint focus-center', t('focus.running')));
+    const hitsNow = () => (focus.hits ? tp('focus.hits', focus.hits, { n: focus.hits }) : t('focus.noHits'));
+    const tries = toolEl('div', 'focus-week focus-center', hitsNow());
+    const live = setInterval(() => {
+      if (!overlay.isConnected) { clearInterval(live); return; }
+      if (!focusActive()) { close(); return; }
+      big.textContent = focusLeft();
+      tries.textContent = hitsNow();
+    }, 1000);
+    card.append(big, toolEl('div', 'imp-hint focus-center', t('focus.running')), tries);
     const stop = toolEl('button', 'ww-btn focus-wide', t('focus.end'));
     stop.addEventListener('click', () => { focusStop(true); close(); });
     card.appendChild(stop);
   } else {
     card.appendChild(toolEl('div', 'imp-hint', t('focus.intro')));
+    const week = focusWeek();
+    card.appendChild(toolEl('div', 'focus-week', week.sessions
+      ? [t('focus.week', { time: focusTime(week.minutes) }), tp('focus.sessions', week.sessions, { n: week.sessions }), week.hits ? tp('focus.hits', week.hits, { n: week.hits }) : t('focus.noHits')].join(' · ')
+      : t('focus.weekNone')));
     card.appendChild(toolEl('div', 'ww-modal-sub', t('focus.length')));
     const chips = toolEl('div', 'focus-chips');
     let minutes = focus.minutes;
@@ -189,6 +279,53 @@ function focusOpen() {
     });
     card.appendChild(form);
 
+    // Schedule
+    const plan = focusPlan();
+    const savePlan = () => { settings.focusPlan = { ...plan }; window.electronAPI.settingsSet(settings); };
+    const planHead = toolEl('label', 'focus-plan-head');
+    const planOn = toolEl('input');
+    planOn.type = 'checkbox';
+    planOn.checked = plan.on;
+    planHead.append(planOn, toolEl('span', '', t('focus.plan')), toolEl('small', '', t('focus.planSub')));
+    const planBody = toolEl('div', 'focus-plan');
+    planBody.hidden = !plan.on;
+    const days = toolEl('div', 'focus-days');
+    const dayNames = t('focus.days').split(',');
+    [1, 2, 3, 4, 5, 6, 0].forEach(day => {
+      const chip = toolEl('button', 'focus-chip focus-day' + (plan.days.includes(day) ? ' active' : ''), dayNames[day] || String(day));
+      chip.type = 'button';
+      chip.addEventListener('click', () => {
+        plan.days = plan.days.includes(day) ? plan.days.filter(other => other !== day) : [...plan.days, day];
+        chip.classList.toggle('active', plan.days.includes(day));
+        savePlan();
+      });
+      days.appendChild(chip);
+    });
+    const times = toolEl('div', 'focus-plan-times');
+    const from = toolEl('input', 'ws-input');
+    from.type = 'time';
+    from.value = plan.from;
+    from.addEventListener('change', () => { if (/^\d\d:\d\d$/.test(from.value)) { plan.from = from.value; savePlan(); } });
+    const length = toolEl('input', 'ws-input');
+    length.type = 'number';
+    length.min = '5';
+    length.max = '240';
+    length.value = String(plan.minutes);
+    length.addEventListener('change', () => {
+      plan.minutes = Math.max(5, Math.min(240, Math.round(Number(length.value)) || 50));
+      length.value = String(plan.minutes);
+      savePlan();
+    });
+    [from, length].forEach(field => field.addEventListener('keydown', e => e.stopPropagation()));
+    const fromBox = toolEl('label', '', t('focus.planFrom'));
+    fromBox.appendChild(from);
+    const lengthBox = toolEl('label', '', t('focus.planLen'));
+    lengthBox.appendChild(length);
+    times.append(fromBox, lengthBox);
+    planBody.append(days, times);
+    planOn.addEventListener('change', () => { plan.on = planOn.checked; planBody.hidden = !plan.on; savePlan(); });
+    card.append(planHead, planBody);
+
     const start = toolEl('button', 'ww-btn-accent imp-run focus-start', t('focus.start'));
     start.addEventListener('click', () => { focusStart(minutes); close(); });
     card.appendChild(start);
@@ -202,7 +339,11 @@ function focusOpen() {
 $('btn-focus')?.addEventListener('click', focusOpen);
 $('focus-pill')?.addEventListener('click', focusOpen);
 if (focusActive()) focus.timer = setInterval(focusTick, 1000);
-else if (focus.endsAt) { focus.endsAt = 0; localStorage.removeItem('ww_focus_ends'); }
+// The browser was closed when the time ran out: the session is closed now,
+// and counted
+else if (focus.endsAt) setTimeout(() => focusStop(false), 4000);
+setTimeout(focusPlanCheck, 6000);
+setInterval(focusPlanCheck, 30000);
 
 /* ============================================================
    SCREENSHOT EDITOR

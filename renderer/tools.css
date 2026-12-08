@@ -90,6 +90,27 @@
   text-shadow: 0 0 34px rgba(var(--accent-rgb), 0.6);
 }
 .focus-center { text-align: center; }
+.focus-week { margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--text-3); }
+.focus-plan-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-1);
+  cursor: pointer;
+}
+.focus-plan-head input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.focus-plan-head small { margin-left: auto; font-size: 11.5px; font-weight: 400; color: var(--text-3); text-align: right; }
+.focus-plan { margin-top: 10px; }
+.focus-plan[hidden] { display: none; }
+.focus-days { display: flex; gap: 5px; }
+.focus-day { flex: 1; padding: 0; min-width: 0; }
+.focus-plan-times { display: flex; gap: 10px; margin-top: 10px; }
+.focus-plan-times label { flex: 1; display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--text-3); }
+.focus-plan-times .ws-input { flex: none; height: 34px; color-scheme: dark; }
+[data-theme="light"] .focus-plan-times .ws-input { color-scheme: light; }
 .focus-wide { width: 100%; height: 38px; margin-top: 6px; }
 
 /* Cover over a blocked page */

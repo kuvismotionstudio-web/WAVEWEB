@@ -41,7 +41,7 @@
   let lit = false;
   let lastKey = '';
 
-  const enabled = () => settings.ambient !== false;
+  const enabled = () => settings.ambient !== false && !window.wwPowerSave;
 
   function place() {
     const r = area.getBoundingClientRect();
@@ -138,6 +138,7 @@
     timer = setTimeout(tick, ms);
   }
   window.ambientRefresh = soon;
+  window.addEventListener('ww-power-save', () => soon(0));
   document.addEventListener('visibilitychange', () => soon(document.hidden ? 50 : 300));
 
   $('setting-ambient')?.addEventListener('change', e => {

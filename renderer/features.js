@@ -281,7 +281,8 @@ async function sleepTab(id, { force = false } = {}) {
 }
 
 setInterval(() => {
-  const minutes = Number(settings.tabSleepMin ?? 60);
+  // The battery saver puts tabs to sleep after 5 minutes, whatever is chosen here
+  const minutes = Number(window.wwPower ? window.wwPower.sleepMinutes(settings.tabSleepMin ?? 60) : settings.tabSleepMin ?? 60);
   if (!(minutes > 0)) return;
   const limit = minutes * 60000;
   const now = Date.now();

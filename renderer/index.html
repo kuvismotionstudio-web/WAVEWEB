@@ -129,6 +129,10 @@
     </div>
 
     <div id="nav-right">
+      <!-- Battery saver is on; click to switch it off for now -->
+      <button id="power-pill" hidden title="Oszczędzanie baterii" data-i18n="power.pillTip" data-i18n-mode="title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 5-13 14-14 0 9-4 14-12 14-1 0-2 0-2 0z"/><path d="M5 19c2-4 5-7 9-9"/></svg>
+      </button>
       <!-- Focus mode: time left, click for details -->
       <button id="focus-pill" hidden title="Tryb skupienia" data-i18n="focus.title" data-i18n-mode="title">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5"/></svg>
@@ -887,6 +891,13 @@
           </div>
           <div class="settings-row">
             <div class="settings-label">
+              <span data-i18n="settingsLbl.backup" data-i18n-mode="text">Kopia zapasowa i przenoszenie</span>
+              <small data-i18n="settingsLbl.backupSub" data-i18n-mode="text">Ustawienia, zakładki, sesje, notatki i hasła w jednym pliku, który przywrócisz tutaj lub na innym komputerze</small>
+            </div>
+            <button id="btn-backup-open" class="panel-action-btn" data-i18n="settingsLbl.backupBtn" data-i18n-mode="text">Otwórz</button>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
               <span data-i18n="settingsLbl.dock" data-i18n-mode="text">Wave Dock</span>
               <small data-i18n="settingsLbl.dockSub" data-i18n-mode="text">Boczny pasek z aplikacjami: komunikatory, muzyka, własne strony</small>
             </div>
@@ -917,6 +928,18 @@
               <option value="30">30 min</option>
               <option value="60" selected data-i18n="settingsLbl.tabSleep1h" data-i18n-mode="text">1 godz.</option>
               <option value="120" data-i18n="settingsLbl.tabSleep2h" data-i18n-mode="text">2 godz.</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="settingsLbl.powerSaver" data-i18n-mode="text">Oszczędzanie baterii</span>
+              <small data-i18n="settingsLbl.powerSaverSub" data-i18n-mode="text">Zatrzymuje ozdobne animacje i poświatę wokół stron, a nieużywane karty usypia po 5 minutach</small>
+            </div>
+            <select id="setting-power-saver" class="settings-select">
+              <option value="low" selected data-i18n="settingsLbl.powerLow" data-i18n-mode="text">Gdy bateria spadnie do 20%</option>
+              <option value="battery" data-i18n="settingsLbl.powerBattery" data-i18n-mode="text">Zawsze na baterii</option>
+              <option value="always" data-i18n="settingsLbl.powerAlways" data-i18n-mode="text">Zawsze</option>
+              <option value="off" data-i18n="settingsLbl.powerOff" data-i18n-mode="text">Wyłączone</option>
             </select>
           </div>
           <div class="settings-row">
@@ -1686,6 +1709,8 @@
   <script src="memory.js"></script>
   <script src="watch.js"></script>
   <script src="compare.js"></script>
+  <script src="power.js"></script>
+  <script src="backup.js"></script>
   <script src="motion.js"></script>
   <script src="app-menu.js"></script>
 </body>

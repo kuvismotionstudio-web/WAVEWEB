@@ -155,6 +155,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   privacyReset: () => ipcRenderer.invoke('privacy-reset'),
 
   // Import from other browsers
+  backupCreate: (opts) => ipcRenderer.invoke('backup-create', opts),
+  backupOpen: () => ipcRenderer.invoke('backup-open'),
+  backupUnlock: (password) => ipcRenderer.invoke('backup-unlock', password),
+  backupRestore: (local) => ipcRenderer.invoke('backup-restore', local),
+  backupFinish: () => ipcRenderer.invoke('backup-finish'),
   importSources: () => ipcRenderer.invoke('import-sources'),
   importRun: (request) => ipcRenderer.invoke('import-run', request),
 

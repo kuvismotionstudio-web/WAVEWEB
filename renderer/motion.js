@@ -25,7 +25,7 @@ function spotLeave() {
 }
 
 document.addEventListener('pointermove', e => {
-  if (motionReduced.matches || e.pointerType === 'touch') return;
+  if (motionReduced.matches || window.wwPowerSave || e.pointerType === 'touch') return;
   const card = e.target instanceof Element ? e.target.closest(SPOT_TARGETS) : null;
   if (card !== _spotOn) spotLeave();
   if (!card) return;
@@ -66,17 +66,25 @@ window.addEventListener('blur', spotLeave);
   const UNFOCUSED_MS = 4000;  // or the window has not been the focused one for this long
   let lastInput = performance.now(), unfocusedSince = 0, resting = false, held = [];
 
+  // Stops every never-ending animation that is running right now
+  function hold() {
+    const more = page.getAnimations({ subtree: true }).filter(a => {
+      try { return a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity; } catch (_) { return false; }
+    });
+    more.forEach(a => { try { a.pause(); } catch (_) {} });
+    held.push(...more);
+  }
   function set(on) {
     if (on === resting) return;
     resting = on;
     document.body.classList.toggle('nt-rest', on);
     if (on) {
-      held = page.getAnimations({ subtree: true }).filter(a => {
-        try { return a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity; } catch (_) { return false; }
-      });
-      held.forEach(a => { try { a.pause(); } catch (_) {} });
+      held = [];
+      hold();
     } else {
-      held.forEach(a => { try { a.play(); } catch (_) {} });
+      // only those still in place: one replaced since (the page was hidden and
+      // shown again) must not be started a second time next to its successor
+      held.forEach(a => { try { if (a.playState === 'paused') a.play(); } catch (_) {} });
       held = [];
     }
     window.dispatchEvent(new Event('ww-nt-rest'));
@@ -84,6 +92,9 @@ window.addEventListener('blur', spotLeave);
   function wake() {
     lastInput = performance.now();
     if (unfocusedSince) unfocusedSince = lastInput;
+    // With the battery saver on the decoration stays still however much the
+    // page is used
+    if (window.wwPowerSave) return;
     if (resting) set(false);
   }
   for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel']) {
@@ -91,11 +102,23 @@ window.addEventListener('blur', spotLeave);
   }
   window.addEventListener('focus', wake);
   // Shown again by something other than a click or a key (a shortcut pressed inside a page)
-  new MutationObserver(() => { if (resting && page.classList.contains('active')) wake(); }).observe(page, { attributeFilter: ['class'] });
+  new MutationObserver(() => {
+    if (!page.classList.contains('active')) return;
+    // Shown again: its animations have started afresh
+    if (window.wwPowerSave) { if (resting) hold(); else set(true); } else if (resting) wake();
+  }).observe(page, { attributeFilter: ['class'] });
+  window.addEventListener('ww-power-save', () => {
+    if (window.wwPowerSave) { if (page.classList.contains('active')) set(true); } else wake();
+  });
   setInterval(() => {
     const now = performance.now();
     if (document.hasFocus()) unfocusedSince = 0;
     else if (!unfocusedSince) unfocusedSince = now;
+    if (window.wwPowerSave) {
+      // also catches animations that began after the page was shown
+      if (page.classList.contains('active')) { if (resting) hold(); else set(true); }
+      return;
+    }
     if (resting || !page.classList.contains('active')) return;
     if ((unfocusedSince && now - unfocusedSince > UNFOCUSED_MS) || now - lastInput > IDLE_MS) set(true);
   }, 2000);
@@ -201,6 +224,8 @@ window.addEventListener('blur', spotLeave);
   }
 
   page.addEventListener('pointermove', e => {
+    // With the battery saver on the background does not follow the pointer
+    if (window.wwPowerSave) return;
     tx = e.clientX / window.innerWidth - 0.5;
     ty = e.clientY / window.innerHeight - 0.5;
     // The colour orbs lean the other way, for a little depth
