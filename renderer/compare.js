@@ -280,6 +280,6 @@
 
   $('btn-compare')?.addEventListener('click', () => openCompare());
   if (typeof CMD_COMMANDS !== 'undefined' && Array.isArray(CMD_COMMANDS)) {
-    CMD_COMMANDS.push({ name: tr('cmp.title', 'Porównaj karty'), desc: tr('cmp.cmdDesc', 'Wave AI zestawi wybrane strony w tabeli'), icon: '✨', action: () => openCompare(), cat: 'Funkcje' });
+    CMD_COMMANDS.push({ get name() { return tr('cmp.title', 'Porównaj karty'); }, get desc() { return tr('cmp.cmdDesc', 'Wave AI zestawi wybrane strony w tabeli'); }, icon: '✨', action: () => openCompare(), get cat() { return t('cmd.cat.features'); } });
   }
 })();

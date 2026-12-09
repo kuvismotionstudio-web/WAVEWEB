@@ -236,11 +236,8 @@ function formatSpeed(bps) {
 function timeAgo(dateStr) {
   const d = new Date(dateStr);
   const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
-  if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
-  if (diff < 604800) return Math.floor(diff / 86400) + 'd ago';
-  return d.toLocaleDateString();
+  if (diff < 604800) return wwAgo(diff * 1000);
+  return d.toLocaleDateString(wwLoc());
 }
 
 // ===== GENERATE ID =====
@@ -584,6 +581,18 @@ function t(key, args) {
 }
 
 function dictGet(ns, key) { return t(`${ns}.${key}`); }
+// t() under another name, for the places where "t" is a tab or a toast.
+// "fallback" is used while the locale is not loaded yet.
+function wwT(key, args, fallback) { const v = t(key, args); return v === key && fallback != null ? fallback : v; }
+// Dates and numbers follow the language of the interface, not of Windows.
+const wwLoc = () => (LANG === 'en' ? 'en-US' : 'pl-PL');
+// "5 min temu" / "5m ago", from a number of milliseconds
+function wwAgo(ms) {
+  if (ms < 60000) return wwT('ui.justNow');
+  if (ms < 3600000) return wwT('ui.minAgo', { n: Math.floor(ms / 60000) });
+  if (ms < 86400000) return wwT('ui.hourAgo', { n: Math.floor(ms / 3600000) });
+  return wwT('ui.dayAgo', { n: Math.floor(ms / 86400000) });
+}
 
 // Pluralized lookup: node value is an array of forms [one, few, many] (PL) or [one, other] (EN)
 function tp(key, n, args) {
@@ -625,6 +634,14 @@ function applyI18nToStatic() {
     else if (mode === 'html') el.innerHTML = val;
     else el.textContent = val;
   });
+  // an element can have its tooltip, hint or spoken name translated as well
+  for (const [data, name] of [['data-i18n-title', 'title'], ['data-i18n-placeholder', 'placeholder'], ['data-i18n-aria', 'aria-label']]) {
+    document.querySelectorAll('[' + data + ']').forEach(el => {
+      const key = el.getAttribute(data);
+      const val = t(key);
+      if (val !== key) el.setAttribute(name, val);
+    });
+  }
 }
 
 async function loadLocale() {
@@ -678,17 +695,18 @@ async function initSettings() {
     _webviewPreloadPath = (info && info.webviewPreload) || null;
     const infoEl = $('system-info-content');
     const rows = [
-      ['Wersja', (info && info.version) || 'nieznane'],
+      ['Wersja', (info && info.version) || 'nieznane', 'sysVersion'],
       ['Electron', (info && info.electronVersion) || 'nieznane'],
       ['Chromium', (info && info.chromiumVersion) || 'nieznane'],
       ['Node', (info && info.nodeVersion) || 'nieznane'],
-      ['Platforma', (info && info.platform) || 'nieznane'],
+      ['Platforma', (info && info.platform) || 'nieznane', 'sysPlatform'],
       ['RAM', (info && info.memory) || 'nieznane'],
-      ['Katalog pobierania', (info && info.downloadsPath) || 'nieznane'],
+      ['Katalog pobierania', (info && info.downloadsPath) || 'nieznane', 'sysDownloads'],
     ];
     if (infoEl) {
-      infoEl.innerHTML = rows.map(([k, v]) =>
-        `<div class="system-info-row"><span>${k}</span><span>${v}</span></div>`
+      // the names are translated when the locale arrives (it loads after this)
+      infoEl.innerHTML = rows.map(([k, v, key]) =>
+        `<div class="system-info-row"><span${key ? ` data-i18n="ui.${key}"` : ''}>${wwT('ui.' + key, null, k)}</span><span>${v}</span></div>`
       ).join('');
     }
   } catch (_) {}
@@ -1533,7 +1551,7 @@ function createTab(url = null, incognito = false) {
     id,
     incognito,
     url: url || '',
-    title: 'Nowa karta',
+    title: wwT('ui.newTab', null, 'Nowa karta'),
     favicon: null,
     webview: null,
     loading: false,
@@ -1555,8 +1573,8 @@ function createTab(url = null, incognito = false) {
   tabEl.draggable = true;
   tabEl.innerHTML = `
     <img class="tab-favicon" src="${defaultFavicon()}" />
-    <span class="tab-title">New Tab</span>
-    <button class="tab-close" title="Zamknij (Ctrl+W)">✕</button>
+    <span class="tab-title">${esc(wwT('ui.newTab', null, 'Nowa karta'))}</span>
+    <button class="tab-close" title="${esc('Zamknij' + (window.wwKeys ? (window.wwKeys.label('Ctrl+W') ? ' (' + window.wwKeys.label('Ctrl+W') + ')' : '') : ' (Ctrl+W)'))}">✕</button>
   `;
 
   tabEl.addEventListener('click', e => {
@@ -1663,6 +1681,7 @@ function attachWebview(tab, url) {
   // Mouse back/forward buttons & zoom (via ipc-message from webview-preload)
   wv.addEventListener('ipc-message', e => {
     if (typeof selOnMessage === 'function') selOnMessage(tab, wv, e);
+    if (typeof formOnMessage === 'function') formOnMessage(tab, wv, e);
     if (e.channel === 'link-peek' && typeof openPeek === 'function') openPeek(e.args[0], tab.incognito);
     if (e.channel === 'mouse-nav') {
       const btn = e.args[0];
@@ -1828,7 +1847,7 @@ function closeTab(id) {
 
   // Save to recently closed (if not incognito and has URL)
   if (tab.url && !tab.incognito) {
-    closedTabs.unshift({ url: tab.url, title: tab.title || 'Nowa karta' });
+    closedTabs.unshift({ url: tab.url, title: tab.title || wwT('ui.newTab', null, 'Nowa karta') });
     if (closedTabs.length > 30) closedTabs.length = 30;
     localStorage.setItem('ww_closed_tabs', JSON.stringify(closedTabs));
   }
@@ -1962,15 +1981,15 @@ function setSecurityIcon(url) {
 
   if (detectPhishing(url)) {
     securityIcon.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M12 3L2 21h20L12 3z" stroke="#ff4444" stroke-width="2" stroke-linejoin="round"/><line x1="12" y1="10" x2="12" y2="14" stroke="#ff4444" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="0.8" fill="#ff4444"/></svg>`;
-    securityIcon.title = '⚠ Wykryto potencjalną witrynę phishingową';
+    securityIcon.title = wwT('ui.secPhishing');
     wrap?.classList.add('phishing');
   } else if (url.startsWith('https://')) {
     securityIcon.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="10" rx="2" stroke="#00d4a0" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="#00d4a0" stroke-width="2" stroke-linecap="round"/></svg>`;
-    securityIcon.title = 'Bezpieczne połączenie (HTTPS)';
+    securityIcon.title = wwT('ui.secHttps');
     wrap?.classList.remove('phishing');
   } else {
     securityIcon.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="10" rx="2" stroke="#ff8844" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 8 0" stroke="#ff8844" stroke-width="2" stroke-linecap="round"/></svg>`;
-    securityIcon.title = 'Niezabezpieczone połączenie';
+    securityIcon.title = wwT('ui.secHttp');
     wrap?.classList.remove('phishing');
   }
 }
@@ -2113,8 +2132,8 @@ btnHome.addEventListener('click', () => {
     if (tab) {
       if (tab.webview) { tab.webview.remove(); tab.webview = null; }
       tab.url = '';
-      tab.title = 'Nowa karta';
-      setTabTitle(tab.id, 'Nowa karta');
+      tab.title = wwT('ui.newTab', null, 'Nowa karta');
+      setTabTitle(tab.id, wwT('ui.newTab', null, 'Nowa karta'));
       setTabFavicon(tab.id, defaultFavicon());
       newtabPage.classList.add('active');
       hideSafetyScreen();
@@ -2132,8 +2151,8 @@ function goHome() {
     if (tab) {
       if (tab.webview) { tab.webview.remove(); tab.webview = null; }
       tab.url = '';
-      tab.title = 'Nowa karta';
-      setTabTitle(tab.id, 'Nowa karta');
+      tab.title = wwT('ui.newTab', null, 'Nowa karta');
+      setTabTitle(tab.id, wwT('ui.newTab', null, 'Nowa karta'));
       setTabFavicon(tab.id, defaultFavicon());
       newtabPage.classList.add('active');
       hideSafetyScreen();
@@ -2162,10 +2181,10 @@ async function checkBookmarkState(url) {
   const bookmarks = await window.electronAPI.bookmarksGet();
   if (bookmarks.find(b => b.url === url)) {
     btnBookmarkPage.classList.add('bookmarked');
-    btnBookmarkPage.title = 'Usuń z zakładek';
+    btnBookmarkPage.title = wwT('ui.bmRemove');
   } else {
     btnBookmarkPage.classList.remove('bookmarked');
-    btnBookmarkPage.title = 'Zapisz stronę w zakładkach';
+    btnBookmarkPage.title = wwT('ui.bmAdd');
   }
 }
 
@@ -2176,12 +2195,12 @@ btnBookmarkPage.addEventListener('click', async () => {
   if (bookmarks.find(b => b.url === tab.url)) {
     window.electronAPI.bookmarksRemove(tab.url);
     btnBookmarkPage.classList.remove('bookmarked');
-    btnBookmarkPage.title = 'Zapisz stronę w zakładkach';
+    btnBookmarkPage.title = wwT('ui.bmAdd');
     showToast(t('toast.unbookmarked'));
   } else {
     window.electronAPI.bookmarksAdd({ url: tab.url, title: tab.title, favicon: tab.favicon });
     btnBookmarkPage.classList.add('bookmarked');
-    btnBookmarkPage.title = 'Usuń z zakładek';
+    btnBookmarkPage.title = wwT('ui.bmRemove');
     showToast(t('toast.bookmarked'));
   }
   if (activePanel === 'bookmarks') loadBookmarksPanel();
@@ -2352,12 +2371,12 @@ window.electronAPI.on('ai-download-progress', (data) => {
   const pct = Math.min(100, Math.round(((data.loaded || 0) / data.total) * 100));
   if (pct === _ltDownloadPct) return;
   _ltDownloadPct = pct;
-  ltToast(`🔒 Pobieranie modelu tłumaczenia… ${pct}% <button class="lt-stop" data-lt-stop>Anuluj</button>`);
+  ltToast(`${wwT('ui.ltDownloading')} ${pct}% <button class="lt-stop" data-lt-stop>${wwT('common.cancel')}</button>`);
 });
 
 function ltAsk(html, yes) {
   return new Promise(resolve => {
-    const t = showUpdateToast(`${html}<div class="lt-ask"><button class="lt-yes">${yes}</button><button class="lt-no">Anuluj</button></div>`, 0);
+    const t = showUpdateToast(`${html}<div class="lt-ask"><button class="lt-yes">${yes}</button><button class="lt-no">${wwT('common.cancel')}</button></div>`, 0);
     const done = v => { closeToast(t); resolve(v); };
     t.querySelector('.lt-yes').addEventListener('click', () => done(true));
     t.querySelector('.lt-no').addEventListener('click', () => done(false));
@@ -2372,7 +2391,7 @@ async function localTranslate(tab, lang) {
   const model = ltLocalModel();
   let ready = false;
   try { ready = !!(await window.electronAPI.aiLocalStatus())[model]; } catch (_) {}
-  if (!ready && !await ltAsk('🔒 Lokalne tłumaczenie potrzebuje wbudowanego modelu AI (pobierany raz, kilka GB). Pobrać teraz?', 'Pobierz')) return;
+  if (!ready && !await ltAsk(wwT('ui.ltNeedModel'), wwT('ui.download'))) return;
 
   _localTr = { tabId: tab.id, wv, lang, cancelled: false, toast: null, downloading: !ready };
   translateActive = true;
@@ -2382,12 +2401,12 @@ async function localTranslate(tab, lang) {
 
   try {
     if (!ready) {
-      ltToast('🔒 Pobieranie modelu tłumaczenia… <button class="lt-stop" data-lt-stop>Anuluj</button>');
+      ltToast(`${wwT('ui.ltDownloading')} <button class="lt-stop" data-lt-stop>${wwT('common.cancel')}</button>`);
       await window.electronAPI.aiLoadModel(model);
       run.downloading = false;
       if (run.cancelled) return;
     }
-    ltToast('🔒 Przygotowuję tłumaczenie… <button class="lt-stop" data-lt-stop>Zatrzymaj</button>');
+    ltToast(`${wwT('ui.ltPreparing')} <button class="lt-stop" data-lt-stop>${wwT('ui.stop')}</button>`);
     const items = await wv.executeJavaScript(LT_COLLECT);
     if (run.cancelled) return;
     if (!items.length) { localTranslateStop(false); showToast(t('toast.translateFail')); return; }
@@ -2413,7 +2432,7 @@ async function localTranslate(tab, lang) {
     let done = 0;
     for (let b = 0; b < batches.length; b++) {
       if (run.cancelled) return;
-      ltToast(`🔒 Tłumaczę lokalnie… ${Math.round(done / unique.length * 100)}% <button class="lt-stop" data-lt-stop>Zatrzymaj</button>`);
+      ltToast(`${wwT('ui.ltWorking')} ${Math.round(done / unique.length * 100)}% <button class="lt-stop" data-lt-stop>${wwT('ui.stop')}</button>`);
       const out = await window.electronAPI.aiTranslate({ texts: batches[b], target: lang, model, id: 'translate' });
       if (run.cancelled) return;
       const map = {};
@@ -2426,12 +2445,12 @@ async function localTranslate(tab, lang) {
     run.finished = true;
     if (run.toast) closeToast(run.toast);
     run.toast = null;
-    showToast('🔒 Przetłumaczono lokalnie', 2500);
+    showToast(wwT('ui.ltDone'), 2500);
   } catch (err) {
     if (run.cancelled) return;
     console.error('[translate] local failed:', err);
     localTranslateStop(true);
-    showToast('❌ Tłumaczenie nie powiodło się', 3500);
+    showToast(wwT('ui.ltFailed'), 3500);
   }
 }
 
@@ -2499,7 +2518,7 @@ function renderReadingList() {
         <div class="panel-item-sub">${esc(item.url)}</div>
       </div>
       <div class="panel-item-actions">
-        <button class="panel-item-btn danger" data-action="del-rl" data-url="${esc(item.url)}" title="Usuń">✕</button>
+        <button class="panel-item-btn danger" data-action="del-rl" data-url="${esc(item.url)}" title="${esc(wwT('common.delete'))}">✕</button>
       </div>
     </div>
   `).join('');
@@ -2564,7 +2583,7 @@ function renderFilteredBookmarks(bookmarks, q) {
         <div class="panel-item-sub">${esc(b.url)}</div>
       </div>
       <div class="panel-item-actions">
-        <button class="panel-item-btn danger" data-action="del-bm" data-url="${esc(b.url)}" title="Usuń">🗑</button>
+        <button class="panel-item-btn danger" data-action="del-bm" data-url="${esc(b.url)}" title="${esc(wwT('common.delete'))}">🗑</button>
       </div>
     </div>
   `).join('');
@@ -2703,11 +2722,11 @@ function loadWhitelist() {
   window.electronAPI.adblockWhitelistGet().then(list => {
     const el = $('ab-whitelist');
     if (!list.length) {
-      el.innerHTML = '<div style="padding:6px;font-size:10px;color:var(--text-3)">Brak stron na białej liście</div>';
+      el.innerHTML = '<div style="padding:6px;font-size:10px;color:var(--text-3)">' + esc(wwT('ui.abNoAllow')) + '</div>';
       return;
     }
     el.innerHTML = list.map(d => `
-      <div class="ab-list-item"><span>${esc(d)}</span><button data-domain="${esc(d)}" title="Usuń">✕</button></div>
+      <div class="ab-list-item"><span>${esc(d)}</span><button data-domain="${esc(d)}" title="${esc(wwT('common.delete'))}">✕</button></div>
     `).join('');
     el.querySelectorAll('button').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2736,11 +2755,11 @@ function loadCustomFilters() {
   window.electronAPI.adblockCustomFilters().then(list => {
     const el = $('ab-custom-filters');
     if (!list.length) {
-      el.innerHTML = '<div style="padding:6px;font-size:10px;color:var(--text-3)">Brak własnych filtrów</div>';
+      el.innerHTML = '<div style="padding:6px;font-size:10px;color:var(--text-3)">' + esc(wwT('ui.abNoFilters')) + '</div>';
       return;
     }
     el.innerHTML = list.map(f => `
-      <div class="ab-list-item"><span>${esc(f)}</span><button data-filter="${esc(f)}" title="Usuń">✕</button></div>
+      <div class="ab-list-item"><span>${esc(f)}</span><button data-filter="${esc(f)}" title="${esc(wwT('common.delete'))}">✕</button></div>
     `).join('');
     el.querySelectorAll('button').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2766,20 +2785,21 @@ $('ab-filter-input')?.addEventListener('keydown', e => {
 
 // Filter subscriptions (EasyList/uBlock lists)
 const SUBSCRIPTION_PRESETS = [
-  { name: 'EasyList', url: 'https://easylist.to/easylist/easylist.txt', desc: 'Reklamy (EN)' },
-  { name: 'EasyPrivacy', url: 'https://easylist.to/easylist/easyprivacy.txt', desc: 'Trackery' },
-  { name: 'uBlock filters – Ads', url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.min.txt', desc: 'Reklamy uBO' },
-  { name: 'uBlock filters – Badware', url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/badware.txt', desc: 'Złośliwe oprogramowanie/phishing' },
-  { name: 'Polskie Filtry', url: 'https://raw.githubusercontent.com/MajkiIT/polish-ads-filter/master/polish-adblock-filters/adblock.txt', desc: 'Polskie reklamy' },
+  { name: 'EasyList', url: 'https://easylist.to/easylist/easylist.txt', desc: 'Reklamy (EN)', key: 'abAds' },
+  { name: 'EasyPrivacy', url: 'https://easylist.to/easylist/easyprivacy.txt', desc: 'Trackery', key: 'abTrackers' },
+  { name: 'uBlock filters – Ads', url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.min.txt', desc: 'Reklamy uBO', key: 'abUbo' },
+  { name: 'uBlock filters – Badware', url: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/badware.txt', desc: 'Złośliwe oprogramowanie/phishing', key: 'abBadware' },
+  { name: 'Polskie Filtry', url: 'https://raw.githubusercontent.com/MajkiIT/polish-ads-filter/master/polish-adblock-filters/adblock.txt', desc: 'Polskie reklamy', key: 'abPolish' },
 ];
 
 function populateSubPresets() {
   const sel = $('ab-sub-preset');
   if (!sel) return;
-  sel.innerHTML = '<option value="">— Wybierz listę —</option>' +
-    SUBSCRIPTION_PRESETS.map(p => `<option value="${esc(p.url)}">${esc(p.name)} · ${esc(p.desc)}</option>`).join('');
+  sel.innerHTML = '<option value="">' + esc(wwT('ui.abChoose', null, '— Wybierz listę —')) + '</option>' +
+    SUBSCRIPTION_PRESETS.map(p => `<option value="${esc(p.url)}">${esc(p.name)} · ${esc(wwT('ui.' + p.key, null, p.desc))}</option>`).join('');
 }
 populateSubPresets();
+window.addEventListener('i18n-applied', populateSubPresets);
 
 const subStatuses = {}; // id -> {status, error}
 
@@ -2787,7 +2807,7 @@ function renderSubscriptions(subs) {
   const el = $('ab-subscriptions');
   if (!el) return;
   if (!subs || !subs.length) {
-    el.innerHTML = '<div style="padding:6px;font-size:10px;color:var(--text-3)">Brak dodanych list filtrów</div>';
+    el.innerHTML = '<div style="padding:6px;font-size:10px;color:var(--text-3)">' + esc(wwT('ui.abNoLists')) + '</div>';
     return;
   }
   el.innerHTML = subs.map(s => {
@@ -2803,12 +2823,12 @@ function renderSubscriptions(subs) {
           <div class="ab-sub-meta" data-meta="${s.id}">${statusTxt}</div>
         </div>
         <div class="ab-sub-actions">
-          <button class="panel-item-btn" data-act="update" data-id="${s.id}" title="Zaktualizuj teraz">↻</button>
-          <label class="toggle mini" title="Włącz">
+          <button class="panel-item-btn" data-act="update" data-id="${s.id}" title="${esc(wwT('ui.abUpdateNow'))}">↻</button>
+          <label class="toggle mini" title="${esc(wwT('ui.turnOn'))}">
             <input type="checkbox" data-act="toggle" data-id="${s.id}" ${s.enabled ? 'checked' : ''}/>
             <span class="toggle-slider"></span>
           </label>
-          <button class="panel-item-btn danger" data-act="remove" data-id="${s.id}" title="Usuń">✕</button>
+          <button class="panel-item-btn danger" data-act="remove" data-id="${s.id}" title="${esc(wwT('common.delete'))}">✕</button>
         </div>
       </div>`;
   }).join('');
@@ -2891,7 +2911,8 @@ const btnAdblock = (() => {
   const btn = document.createElement('button');
   btn.className = 'nav-btn';
   btn.id = 'btn-adblock';
-  btn.title = 'Ad Blocker';
+  btn.title = wwT('ui.abTip', null, 'Bloker reklam');
+  btn.dataset.i18nTitle = 'ui.abTip';
   btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2l9 4v6c0 5-3.5 9.7-9 11-5.5-1.3-9-6-9-11V6l9-4z" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M8 12l3 3 5-5" stroke="#00d4a0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   btn.addEventListener('click', () => { openPanel('adblock'); updateAdblockStats(); loadWhitelist(); loadCustomFilters(); loadSubscriptions(); });
   // Mount inside the main menu (privacy group)
@@ -2921,11 +2942,11 @@ function histGroupLabel(dateStr) {
   const d = new Date(dateStr);
   const now = new Date();
   const diff = Date.now() - d.getTime();
-  if (d.toDateString() === now.toDateString()) return 'Dziś';
+  if (d.toDateString() === now.toDateString()) return wwT('ui.today');
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
-  if (d.toDateString() === yesterday.toDateString()) return 'Wczoraj';
-  if (diff < 7 * 86400000) return d.toLocaleDateString(undefined, { weekday: 'long' });
-  return d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  if (d.toDateString() === yesterday.toDateString()) return wwT('ui.yesterday');
+  if (diff < 7 * 86400000) return d.toLocaleDateString(wwLoc(), { weekday: 'long' });
+  return d.toLocaleDateString(wwLoc(), { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
 function histTimeLabel(dateStr) {
@@ -2934,17 +2955,17 @@ function histTimeLabel(dateStr) {
   const diff = Date.now() - d.getTime();
   if (diff < 3600000) {
     const mins = Math.floor(diff / 60000);
-    return mins < 1 ? 'just now' : mins + 'm ago';
+    return wwAgo(diff);
   }
   if (d.toDateString() === now.toDateString()) {
-    return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleTimeString(wwLoc(), { hour: '2-digit', minute: '2-digit' });
   }
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
   if (d.toDateString() === yesterday.toDateString()) {
-    return 'Yesterday ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    return wwT('ui.yesterday') + ' ' + d.toLocaleTimeString(wwLoc(), { hour: '2-digit', minute: '2-digit' });
   }
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' +
-    d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleDateString(wwLoc(), { month: 'short', day: 'numeric' }) + ' ' +
+    d.toLocaleTimeString(wwLoc(), { hour: '2-digit', minute: '2-digit' });
 }
 
 function hlText(text, q) {
@@ -2998,9 +3019,9 @@ function renderFilteredHistory(history, q) {
           </div>
           <span class="hist-time">${time}</span>
           <div class="panel-item-actions">
-            <button class="panel-item-btn" data-action="open-new" title="Otwórz w nowej karcie">🚀</button>
-            <button class="panel-item-btn" data-action="copy" title="Kopiuj adres URL">🔗</button>
-            <button class="panel-item-btn danger" data-action="delete" title="Usuń">🗑</button>
+            <button class="panel-item-btn" data-action="open-new" title="${esc(wwT('ui.openNewTab'))}">🚀</button>
+            <button class="panel-item-btn" data-action="copy" title="${esc(wwT('ui.copyUrl'))}">🔗</button>
+            <button class="panel-item-btn danger" data-action="delete" title="${esc(wwT('common.delete'))}">🗑</button>
           </div>
         </div>`;
       }).join('')}
@@ -3274,7 +3295,7 @@ function syncDownloadButtons(id) {
     btn.innerHTML = dl.paused
       ? '<svg viewBox="0 0 24 24" width="14" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg>'
       : '<svg viewBox="0 0 24 24" width="14" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
-    btn.title = dl.paused ? 'Wznów' : 'Wstrzymaj';
+    btn.title = dl.paused ? wwT('ui.resume') : wwT('ui.pause');
     btn.classList.toggle('is-paused', !!dl.paused);
     btn.disabled = !dl.paused && !dl.canPause; // a paused download can always be resumed
     btn.setAttribute('data-label', dl.paused ? 'resume' : 'pause');
@@ -3334,8 +3355,8 @@ async function loadDownloadsHistory() {
 
   if (!filtered.length) {
     const emptyText = (history.length === 0)
-      ? (hasActive ? '' : 'Brak pobierania.')
-      : 'Nic tutaj nie ma.';
+      ? (hasActive ? '' : wwT('ui.dlNone'))
+      : wwT('ui.nothingHere');
     list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('📥')}</div><span>${emptyText}</span></div>`;
     return;
   }
@@ -3649,7 +3670,7 @@ $('wp-gen-symbols')?.addEventListener('change', updateGeneratedPassword);
 
 $('wp-gen-copy')?.addEventListener('click', () => {
   const pwd = $('wp-gen-pwd').textContent;
-  if (pwd) copySensitive(pwd, 'Hasło');
+  if (pwd) copySensitive(pwd, wwT('ui.password'));
 });
 
 $('wp-gen-close')?.addEventListener('click', () => {
@@ -3689,8 +3710,8 @@ function renderPasswordsList() {
         <button class="wp-item-btn" data-action="reveal" title="${revealed ? t('wp.hidePassword') : t('wp.showPassword')}">${revealed ? '🙈' : '👁'}</button>
         <button class="wp-item-btn" data-action="copy-user" title="${t('wp.copyUser')}">👤</button>
         <button class="wp-item-btn" data-action="copy-pass" title="${t('wp.copyPwd')}">🔑</button>
-        <button class="wp-item-btn" data-action="edit" title="Edytuj wpis">✏️</button>
-        <button class="wp-item-btn danger" data-action="delete" title="Usuń">🗑</button>
+        <button class="wp-item-btn" data-action="edit" title="${esc(wwT('ui.editEntry'))}">✏️</button>
+        <button class="wp-item-btn danger" data-action="delete" title="${esc(wwT('common.delete'))}">🗑</button>
       </div>
     </div>`;
   }).join('');
@@ -3705,7 +3726,7 @@ function renderPasswordsList() {
         await navigator.clipboard.writeText(entry.username);
         showToast(t('toast.userCopied'));
       } else if (action === 'copy-pass') {
-        copySensitive(entry.password, 'Hasło');
+        copySensitive(entry.password, wwT('ui.password'));
       } else if (action === 'reveal') {
         _wpRevealed[entry.id] = !_wpRevealed[entry.id];
         renderPasswordsList();
@@ -3840,60 +3861,68 @@ $('wp-report-btn')?.addEventListener('click', () => {
 });
 
 // ===== COMMAND PALETTE (Ctrl+K) =====
+// A command's texts are read when the palette is drawn, so they follow the language.
+function cmdDef(id, cat, rest) {
+  return Object.defineProperties(rest, {
+    name: { get: () => t('cmd.' + id), enumerable: true },
+    desc: { get: () => t('cmd.' + id + 'D'), enumerable: true },
+    cat: { get: () => t('cmd.cat.' + cat), enumerable: true },
+  });
+}
 const CMD_COMMANDS = [
-  { name: 'Nowa karta', desc: 'Otwórz nową kartę', icon: '➕', shortcut: 'Ctrl+T', action: () => createTab(), cat: 'Karty' },
-  { name: 'Zamknij kartę', desc: 'Zamknij bieżącą kartę', icon: '❌', shortcut: 'Ctrl+W', action: () => closeTab(activeTabId), cat: 'Karty' },
-  { name: 'Przywróć zamkniętą kartę', desc: 'Przywróć ostatnio zamkniętą kartę', icon: '♻️', shortcut: 'Ctrl+Shift+T', action: () => reopenClosedTab(), cat: 'Karty' },
-  { name: 'Następna karta', desc: 'Przełącz na następną kartę', icon: '➡️', shortcut: 'Ctrl+Tab', action: () => { const i = tabs.findIndex(t => t.id === activeTabId); if (tabs[i + 1]) switchTab(tabs[i + 1].id); else if (tabs[0]) switchTab(tabs[0].id); }, cat: 'Karty' },
-  { name: 'Poprzednia karta', desc: 'Przełącz na poprzednią kartę', icon: '⬅️', shortcut: 'Ctrl+Shift+Tab', action: () => { const i = tabs.findIndex(t => t.id === activeTabId); if (tabs[i - 1]) switchTab(tabs[i - 1].id); else if (tabs[tabs.length - 1]) switchTab(tabs[tabs.length - 1].id); }, cat: 'Karty' },
-  { name: 'Przypnij kartę', desc: 'Przypnij / odepnij bieżącą kartę', icon: '📌', action: () => { const t = tabs.find(t => t.id === activeTabId); if (t) pinTab(t.id); }, cat: 'Karty' },
+  cmdDef('newTab', 'tabs', { icon: '➕', shortcut: 'Ctrl+T', action: () => createTab() }),
+  cmdDef('closeTab', 'tabs', { icon: '❌', shortcut: 'Ctrl+W', action: () => closeTab(activeTabId) }),
+  cmdDef('reopenTab', 'tabs', { icon: '♻️', shortcut: 'Ctrl+Shift+T', action: () => reopenClosedTab() }),
+  cmdDef('nextTab', 'tabs', { icon: '➡️', shortcut: 'Ctrl+Tab', action: () => { const i = tabs.findIndex(t => t.id === activeTabId); if (tabs[i + 1]) switchTab(tabs[i + 1].id); else if (tabs[0]) switchTab(tabs[0].id); } }),
+  cmdDef('prevTab', 'tabs', { icon: '⬅️', shortcut: 'Ctrl+Shift+Tab', action: () => { const i = tabs.findIndex(t => t.id === activeTabId); if (tabs[i - 1]) switchTab(tabs[i - 1].id); else if (tabs[tabs.length - 1]) switchTab(tabs[tabs.length - 1].id); } }),
+  cmdDef('pinTab', 'tabs', { icon: '📌', action: () => { const t = tabs.find(t => t.id === activeTabId); if (t) pinTab(t.id); } }),
 
-  { name: 'Wstecz', desc: 'Nawiguj do tyłu', icon: '◀️', shortcut: 'Alt+←', action: () => btnBack.click(), cat: 'Nawigacja' },
-  { name: 'Dalej', desc: 'Nawiguj do przodu', icon: '▶️', shortcut: 'Alt+→', action: () => btnForward.click(), cat: 'Nawigacja' },
-  { name: 'Odśwież stronę', desc: 'Odśwież bieżącą stronę', icon: '🔄', shortcut: 'Ctrl+R', action: () => btnReload.click(), cat: 'Nawigacja' },
-  { name: 'Strona główna', desc: 'Przejdź do strony głównej', icon: '🏠', action: () => goHome(), cat: 'Nawigacja' },
-  { name: 'Pasek adresu', desc: 'Edytuj bieżący adres URL', icon: '🔗', shortcut: 'Ctrl+L', action: () => { urlBar.focus(); urlBar.select(); }, cat: 'Nawigacja' },
+  cmdDef('back', 'navigate', { icon: '◀️', shortcut: 'Alt+←', action: () => btnBack.click() }),
+  cmdDef('forward', 'navigate', { icon: '▶️', shortcut: 'Alt+→', action: () => btnForward.click() }),
+  cmdDef('reload', 'navigate', { icon: '🔄', shortcut: 'Ctrl+R', action: () => btnReload.click() }),
+  cmdDef('home', 'navigate', { icon: '🏠', action: () => goHome() }),
+  cmdDef('addressBar', 'navigate', { icon: '🔗', shortcut: 'Ctrl+L', action: () => { urlBar.focus(); urlBar.select(); } }),
 
-  { name: 'Powiększ', desc: 'Zwiększ poziom powiększenia', icon: '🔍', shortcut: 'Ctrl++', action: () => setZoom(0.1), cat: 'Widok' },
-  { name: 'Pomniejsz', desc: 'Zmniejsz poziom powiększenia', icon: '🔎', shortcut: 'Ctrl+-', action: () => setZoom(-0.1), cat: 'Widok' },
-  { name: 'Resetuj powiększenie', desc: 'Przywróć 100%', icon: '1️⃣', shortcut: 'Ctrl+0', action: () => { const t = tabs.find(t => t.id === activeTabId); if (t?.webview) { t.zoom = 1; t.webview.setZoomFactor(1); } }, cat: 'Widok' },
-  { name: 'Pełny ekran', desc: 'Wejdź / wyjdź z pełnego ekranu', icon: '⛶', shortcut: 'F11', action: () => toggleFullscreen(), cat: 'Widok' },
-  { name: 'Pionowe karty', desc: 'Przełącz układ kart', icon: '📐', action: () => toggleVerticalTabs(), cat: 'Widok' },
-  { name: 'Pasek zakładek', desc: 'Pokaż / ukryj pasek zakładek', icon: '🔖', action: () => toggleBookmarksBar(), cat: 'Widok' },
-  { name: 'Szukaj na stronie', desc: 'Wyszukaj tekst na stronie', icon: '🔎', shortcut: 'Ctrl+F', action: () => openFindBar(), cat: 'Widok' },
-  { name: 'Pokaż kod źródłowy', desc: 'Zobacz kod HTML', icon: '📄', action: () => showTabSource(), cat: 'Widok' },
-  { name: 'Zrzut ekranu', desc: 'Przechwyć widoczną stronę', icon: '📸', shortcut: 'Ctrl+Shift+S', action: () => takeScreenshot(), cat: 'Widok' },
-  { name: 'Zrzut ekranu – obszar', desc: 'Przeciągnij, aby zaznaczyć obszar', icon: '🖼️', action: () => startRegionScreenshot(), cat: 'Widok' },
-  { name: 'Zrzut ekranu – cała strona', desc: 'Przechwyć całą przewijaną stronę', icon: '📄', action: () => takeFullPageScreenshot(), cat: 'Widok' },
-  { name: 'Obraz w obrazie', desc: 'Pływający odtwarzacz wideo', icon: '📺', action: () => togglePiP(), cat: 'Widok' },
+  cmdDef('zoomIn', 'view', { icon: '🔍', shortcut: 'Ctrl++', action: () => setZoom(0.1) }),
+  cmdDef('zoomOut', 'view', { icon: '🔎', shortcut: 'Ctrl+-', action: () => setZoom(-0.1) }),
+  cmdDef('zoomReset', 'view', { icon: '1️⃣', shortcut: 'Ctrl+0', action: () => { const t = tabs.find(t => t.id === activeTabId); if (t?.webview) { t.zoom = 1; t.webview.setZoomFactor(1); } } }),
+  cmdDef('fullscreen', 'view', { icon: '⛶', shortcut: 'F11', action: () => toggleFullscreen() }),
+  cmdDef('verticalTabs', 'view', { icon: '📐', action: () => toggleVerticalTabs() }),
+  cmdDef('bookmarksBar', 'view', { icon: '🔖', action: () => toggleBookmarksBar() }),
+  cmdDef('find', 'view', { icon: '🔎', shortcut: 'Ctrl+F', action: () => openFindBar() }),
+  cmdDef('viewSource', 'view', { icon: '📄', shortcut: 'Ctrl+U', action: () => showTabSource() }),
+  cmdDef('screenshot', 'view', { icon: '📸', shortcut: 'Ctrl+Shift+S', action: () => takeScreenshot() }),
+  cmdDef('screenshotArea', 'view', { icon: '🖼️', action: () => startRegionScreenshot() }),
+  cmdDef('screenshotFull', 'view', { icon: '📄', action: () => takeFullPageScreenshot() }),
+  cmdDef('pip', 'view', { icon: '📺', action: () => togglePiP() }),
 
-  { name: 'Otwórz pobieranie', desc: 'Menedżer pobierania', icon: '⬇️', shortcut: 'Ctrl+J', action: () => openPanel('downloads'), cat: 'Panele' },
-  { name: 'Otwórz historię', desc: 'Historia przeglądania', icon: '📜', shortcut: 'Ctrl+H', action: () => openPanel('history'), cat: 'Panele' },
-  { name: 'Otwórz zakładki', desc: 'Menedżer zakładek', icon: '🔖', shortcut: 'Ctrl+B', action: () => openPanel('bookmarks'), cat: 'Panele' },
-  { name: 'Otwórz hasła', desc: 'Menedżer haseł', icon: '🔑', shortcut: 'Ctrl+Shift+P', action: () => openPanel('passwords'), cat: 'Panele' },
-  { name: 'Otwórz notatki', desc: 'Szybkie notatki', icon: '📝', action: () => openPanel('notes'), cat: 'Panele' },
-  { name: 'Otwórz ustawienia', desc: 'Ustawienia przeglądarki', icon: '⚙️', action: () => openPanel('settings'), cat: 'Panele' },
-  { name: 'Otwórz asystenta AI', desc: 'Czat z AI', icon: '🤖', shortcut: 'Ctrl+I', action: () => openPanel('ai-sidebar'), cat: 'Panele' },
-  { name: 'Otwórz skrypty', desc: 'Zarządzaj skryptami', icon: '📜', action: () => openPanel('scripts'), cat: 'Panele' },
-  { name: 'Otwórz schowek', desc: 'Historia schowka', icon: '📋', action: () => { openPanel('clipboard'); renderClipboardPanel(); }, cat: 'Panele' },
-  { name: 'Otwórz sesje', desc: 'Menedżer sesji', icon: '📑', action: () => openPanel('sessions'), cat: 'Panele' },
-  { name: 'Otwórz rozszerzenia', desc: 'Menedżer rozszerzeń', icon: '🧩', action: () => openPanel('extensions'), cat: 'Panele' },
-  { name: 'Otwórz wydajność', desc: 'Monitor systemu', icon: '📊', action: () => { openPanel('perf'); renderPerfPanel(); }, cat: 'Panele' },
-  { name: 'Otwórz bloker reklam', desc: 'Ustawienia blokera reklam', icon: '🛡', action: () => openPanel('adblock'), cat: 'Panele' },
+  cmdDef('downloads', 'panels', { icon: '⬇️', shortcut: 'Ctrl+J', action: () => openPanel('downloads') }),
+  cmdDef('history', 'panels', { icon: '📜', shortcut: 'Ctrl+H', action: () => openPanel('history') }),
+  cmdDef('bookmarks', 'panels', { icon: '🔖', shortcut: 'Ctrl+B', action: () => openPanel('bookmarks') }),
+  cmdDef('passwords', 'panels', { icon: '🔑', shortcut: 'Ctrl+Shift+P', action: () => openPanel('passwords') }),
+  cmdDef('notes', 'panels', { icon: '📝', shortcut: 'Ctrl+M', action: () => openPanel('notes') }),
+  cmdDef('settings', 'panels', { icon: '⚙️', action: () => openPanel('settings') }),
+  cmdDef('ai', 'panels', { icon: '🤖', shortcut: 'Ctrl+I', action: () => openPanel('ai-sidebar') }),
+  cmdDef('scripts', 'panels', { icon: '📜', action: () => openPanel('scripts') }),
+  cmdDef('clipboard', 'panels', { icon: '📋', action: () => { openPanel('clipboard'); renderClipboardPanel(); } }),
+  cmdDef('sessions', 'panels', { icon: '📑', shortcut: 'Ctrl+Shift+E', action: () => openPanel('sessions') }),
+  cmdDef('extensions', 'panels', { icon: '🧩', shortcut: 'Ctrl+Shift+X', action: () => openPanel('extensions') }),
+  cmdDef('perf', 'panels', { icon: '📊', action: () => { openPanel('perf'); renderPerfPanel(); } }),
+  cmdDef('adblock', 'panels', { icon: '🛡', action: () => openPanel('adblock') }),
 
-  { name: 'Przełącz tryb ciemny', desc: 'Globalny tryb ciemny stron', icon: '🌙', shortcut: 'Ctrl+Shift+D', action: () => { settings.darkMode = !settings.darkMode; tabs.forEach(t => { if (settings.darkMode) applyDarkMode(t.webview, getHost(t.url)); else removeDarkMode(t.webview); }); saveSettings(); showToast(t('toast.darkGlobal') + (settings.darkMode ? ' ✓' : ' ✗')); }, cat: 'Funkcje' },
-  { name: 'Tryb czytnika', desc: 'Czysty widok do czytania', icon: '📖', action: () => toggleReaderMode(), cat: 'Funkcje' },
-  { name: 'Przetłumacz stronę', desc: 'Przetłumacz tę stronę', icon: '🌐', action: async () => { const lang = await wwPrompt('Tłumacz na (kod języka):', 'pl'); if (lang) translatePage(lang); }, cat: 'Funkcje' },
-  { name: 'Wyczyść dane przeglądania', desc: 'Wyczyść pamięć podręczną, cookies, historię', icon: '🗑', action: () => clearBrowsingData(), cat: 'Funkcje' },
-  { name: 'Nowa karta incognito', desc: 'Prywatne przeglądanie', icon: '🕵', action: () => createIncognitoTab(), cat: 'Funkcje' },
-  { name: 'DevTools', desc: 'Otwórz narzędzia deweloperskie', icon: '🔧', shortcut: 'F12', action: () => toggleDevTools(), cat: 'Funkcje' },
-  { name: 'Wycisz wszystkie karty', desc: 'Wycisz / odcisz wszystkie karty', icon: '🔇', shortcut: 'Ctrl+M', action: () => { const anyMuted = tabs.some(t => t.muted); muteAllTabs(!anyMuted); }, cat: 'Funkcje' },
-  { name: 'Zablokuj hasła', desc: 'Zablokuj skarbiec haseł', icon: '🔒', action: () => lockPasswords(), cat: 'Funkcje' },
-  { name: 'Podział ekranu', desc: 'Włącz / wyłącz podział ekranu', icon: '🖥️', shortcut: 'Ctrl+Shift+2', action: () => toggleSplit(), cat: 'Funkcje' },
-  { name: 'Wyślij na telefon (QR)', desc: 'QR kod bieżącej strony', icon: '📱', action: () => { const t = tabs.find(t => t.id === activeTabId); if (t?.url) renderQR(t.url); }, cat: 'Funkcje' },
-  { name: 'Wyczyść schowek', desc: 'Wyczyść historię schowka', icon: '🧹', action: () => { if (confirm(t('toast.clipboardClearConfirm'))) { window.electronAPI.clipboardClear(true); renderClipboardPanel(); } }, cat: 'Funkcje' },
-  { name: 'Wyczyść pobierania', desc: 'Wyczyść historię pobierania', icon: '🧹', action: () => { if (confirm(t('panel.dlClearConfirm'))) { window.electronAPI.downloadsClear(); loadDownloadsHistory(); showToast(t('toast.clearedDownloadHistory')); } }, cat: 'Funkcje' },
-  { name: 'Nowa notatka', desc: 'Dodaj szybką notatkę', icon: '✏️', action: () => { openPanel('notes'); $('notes-new-btn')?.click(); }, cat: 'Panele' },
+  cmdDef('darkMode', 'features', { icon: '🌙', shortcut: 'Ctrl+Shift+D', action: () => { settings.darkMode = !settings.darkMode; tabs.forEach(t => { if (settings.darkMode) applyDarkMode(t.webview, getHost(t.url)); else removeDarkMode(t.webview); }); $('setting-dark-mode').checked = settings.darkMode; saveSettings(); showToast(t('toast.darkGlobal') + (settings.darkMode ? ' ✓' : ' ✗')); } }),
+  cmdDef('reader', 'features', { icon: '📖', shortcut: 'Ctrl+Shift+R', action: () => toggleReaderMode() }),
+  cmdDef('translate', 'features', { icon: '🌐', action: async () => { const lang = await wwPrompt(wwT('ui.translatePrompt'), 'pl'); if (lang) translatePage(lang); } }),
+  cmdDef('clearData', 'features', { icon: '🗑', action: () => clearBrowsingData() }),
+  cmdDef('incognito', 'features', { icon: '🕵', shortcut: 'Ctrl+Shift+N', action: () => createIncognitoTab() }),
+  cmdDef('devtools', 'features', { icon: '🔧', shortcut: 'F12', action: () => toggleDevTools() }),
+  cmdDef('muteAll', 'features', { icon: '🔇', shortcut: 'Ctrl+Shift+M', action: () => { const anyMuted = tabs.some(t => t.muted); muteAllTabs(!anyMuted); } }),
+  cmdDef('lockPasswords', 'features', { icon: '🔒', action: () => lockPasswords() }),
+  cmdDef('split', 'features', { icon: '🖥️', shortcut: 'Ctrl+Shift+2', action: () => toggleSplit() }),
+  cmdDef('sendPhone', 'features', { icon: '📱', action: () => { const t = tabs.find(t => t.id === activeTabId); if (t?.url) renderQR(t.url); } }),
+  cmdDef('clearClipboard', 'features', { icon: '🧹', action: () => { if (confirm(t('toast.clipboardClearConfirm'))) { window.electronAPI.clipboardClear(true); renderClipboardPanel(); } } }),
+  cmdDef('clearDownloads', 'features', { icon: '🧹', action: () => { if (confirm(t('panel.dlClearConfirm'))) { window.electronAPI.downloadsClear(); loadDownloadsHistory(); showToast(t('toast.clearedDownloadHistory')); } } }),
+  cmdDef('newNote', 'panels', { icon: '✏️', action: () => { openPanel('notes'); $('notes-new-btn')?.click(); } }),
 ];
 
 let _cmdIdx = 0;
@@ -3938,7 +3967,7 @@ function filterCommands(q) {
         <div class="cmd-item-name">${esc(cmd.name)}</div>
         <div class="cmd-item-desc">${esc(cmd.desc)}</div>
       </div>
-      ${cmd.shortcut ? `<span class="cmd-item-shortcut">${esc(cmd.shortcut)}</span>` : ''}
+      ${cmd.shortcut && (!window.wwKeys || window.wwKeys.label(cmd.shortcut)) ? `<span class="cmd-item-shortcut">${esc(window.wwKeys ? window.wwKeys.label(cmd.shortcut) : cmd.shortcut)}</span>` : ''}
     </div>`;
   });
   list.innerHTML = html;
@@ -3992,7 +4021,7 @@ function renderQuickSwitcher() {
     <div class="qs-item${i === _qsIdx ? ' active' : ''}" data-idx="${i}">
       <img class="qs-favicon" src="${esc(t.favicon || defaultFavicon())}" onerror="this.onerror=null;this.src=defaultFavicon()" />
       <div class="qs-info">
-        <div class="qs-title">${esc(t.title || 'Nowa karta')}</div>
+        <div class="qs-title">${esc(t.title || wwT('ui.newTab', null, 'Nowa karta'))}</div>
         <div class="qs-url">${esc(t.url || 'about:blank')}</div>
       </div>
     </div>
@@ -4029,8 +4058,8 @@ function showGroupMenu(tabId, x, y) {
   menu.style.left = x + 'px';
   menu.style.top = y + 'px';
   menu.innerHTML = `
-    <div class="group-menu-item" data-action="none">Brak grupy</div>
-    <div class="group-menu-item" data-action="new">+ Nowa grupa</div>
+    <div class="group-menu-item" data-action="none">${esc(wwT('ui.groupNone'))}</div>
+    <div class="group-menu-item" data-action="new">${esc(wwT('ui.groupNew'))}</div>
     <div style="display:flex;gap:4px;padding:6px 10px;flex-wrap:wrap;">
       ${GROUP_COLORS.map(c => `<div class="group-color-dot" style="background:${c}" data-color="${c}"></div>`).join('')}
     </div>
@@ -4045,7 +4074,7 @@ function showGroupMenu(tabId, x, y) {
   });
   menu.querySelectorAll('.group-color-dot').forEach(dot => {
     dot.addEventListener('click', () => {
-      if (!tab.group) { tab.group = 'Grupa'; }
+      if (!tab.group) { tab.group = wwT('ui.group'); }
       tab.groupColor = dot.dataset.color;
       closeGroupMenu();
       updateTabGroups();
@@ -4704,7 +4733,7 @@ let _aiLoadOnDisk = false;
 
 function aiProgressHTML(pct, label) {
   const bar = Math.max(3, Math.round(pct));
-  return `<div class="ai-progress${pct >= 100 ? ' done' : ''}"><div class="ai-progress-bar" style="width:${bar}%"></div><span>${label || 'Pobieranie modelu…'} · ${bar}%</span></div>`;
+  return `<div class="ai-progress${pct >= 100 ? ' done' : ''}"><div class="ai-progress-bar" style="width:${bar}%"></div><span>${label || wwT('ui.modelDownloading')} · ${bar}%</span></div>`;
 }
 
 window.electronAPI.on('ai-download-progress', (data) => {
@@ -4914,12 +4943,12 @@ function renderTabSearch(q) {
   const ql = q.toLowerCase();
   const results = ql ? tabs.filter(t => (t.title || '').toLowerCase().includes(ql) || (t.url || '').toLowerCase().includes(ql)) : tabs;
   if (!results.length) {
-    list.innerHTML = '<div class="ts-empty">Brak pasujących kart</div>';
+    list.innerHTML = '<div class="ts-empty">' + esc(wwT('ui.noTabs')) + '</div>';
     return;
   }
   _tsActive = -1;
   list.innerHTML = results.map(t => {
-    const title = t.title || 'Nowa karta';
+    const title = t.title || wwT('ui.newTab', null, 'Nowa karta');
     const url = t.url || 'about:blank';
     const fav = t.favicon && (t.favicon.startsWith('http://') || t.favicon.startsWith('https://') || t.favicon.startsWith('data:')) ? esc(t.favicon) : '';
     return `<div class="ts-item" data-id="${t.id}"><img src="${fav || esc(defaultFavicon())}" onerror="this.onerror=null;this.src=defaultFavicon()" /><span class="ts-title">${esc(title)}</span><span class="ts-url">${esc(url)}</span></div>`;
@@ -5150,7 +5179,7 @@ function createContextMenu(items, x, y, opts = {}) {
     if (item.shortcut) {
       const k = document.createElement('span');
       k.className = 'ctx-keycap';
-      k.textContent = item.shortcut;
+      k.textContent = window.wwKeys ? window.wwKeys.label(item.shortcut) : item.shortcut;
       btn.appendChild(k);
     }
 
@@ -5390,7 +5419,7 @@ function muteAllTabs(muted = true) {
       }
     }
   });
-  showToast(muted ? 'Wyciszono wszystkie karty' : 'Odciszono wszystkie karty', 1200);
+  showToast(muted ? wwT('ui.mutedAll') : wwT('ui.unmutedAll'), 1200);
 }
 
 function pinTab(tabId) {
@@ -5579,6 +5608,11 @@ window.electronAPI.on('inspect-element', () => {
   tab?.webview?.openDevTools();
 });
 window.electronAPI.on('show-context-menu-renderer', (data) => {
+  // the menu is put together in the main process; its texts are translated here
+  (data.items || []).forEach(item => {
+    if (item.key) item.label = wwT('pageMenu.' + item.key, item.q != null ? { q: item.q } : null, item.label);
+    if (item.shortcut === '⇧+klik') item.shortcut = wwT('pageMenu.shiftClick', null, item.shortcut);
+  });
   const tab = tabs.find(t => t.id === activeTabId);
   const host = tab?.url ? (function(){ try { return new URL(tab.url).hostname.replace(/^www\./, ''); } catch(_) { return ''; } })() : '';
   createContextMenu(data.items, data.x, data.y, {
@@ -5663,10 +5697,15 @@ document.addEventListener('keydown', e => {
       if (settings.darkMode) applyDarkMode(t.webview, getHost(t.url));
       else removeDarkMode(t.webview);
     });
+    // saving reads the switch in Settings, so it has to show the new state first
+    $('setting-dark-mode').checked = settings.darkMode;
     saveSettings();
     showToast(t('toast.darkGlobal') + (settings.darkMode ? ' ✓' : ' ✗'));
     return;
   }
+  // With Shift these keys are other shortcuts (Ctrl+Shift+F is the browsing
+  // memory, not "find on page") or none; only "+" may need Shift to be typed.
+  if (e.shiftKey && e.key !== '+' && e.key !== '=') return;
   switch (e.key.toLowerCase()) {
     case 't': e.preventDefault(); createTab(); break;
     case 'w': e.preventDefault(); closeTab(activeTabId); break;
@@ -5898,7 +5937,8 @@ const btnSessions = $('btn-sessions') || (() => {
   const btn = document.createElement('button');
   btn.className = 'nav-btn';
   btn.id = 'btn-sessions';
-  btn.title = 'Sessions (Ctrl+Shift+E)';
+  btn.title = wwT('ui.sessionsTip', null, 'Sesje (Ctrl+Shift+E)');
+  btn.dataset.i18nTitle = 'ui.sessionsTip';
   btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 4h16v16H4z" stroke="currentColor" stroke-width="1.8" rx="2"/><path d="M8 8h8M8 12h8M8 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
   btn.addEventListener('click', () => { openPanel('sessions'); renderSessionsList(); });
   ($('am-group-productivity') || $('nav-right'))?.appendChild(btn);
@@ -5920,8 +5960,8 @@ function renderSessionsList() {
           <div class="session-item-sub">${tp('session.tabsCount', s.tabs?.length || 0, { n: s.tabs?.length || 0 })} · ${timeAgo(s.date)}</div>
         </div>
         <div class="session-item-actions">
-          <button class="session-item-btn" data-action="restore" title="Przywróć">▶</button>
-          <button class="session-item-btn danger" data-action="delete" title="Usuń">🗑</button>
+          <button class="session-item-btn" data-action="restore" title="${esc(wwT('ui.restore'))}">▶</button>
+          <button class="session-item-btn danger" data-action="delete" title="${esc(wwT('common.delete'))}">🗑</button>
         </div>
       </div>
     `).join('');
@@ -5961,7 +6001,7 @@ function saveCurrentSession(name) {
   if (!tabData.length) { showToast(t('toast.noTabsToSave')); return; }
   const session = {
     id: uid(),
-    name: name || `Sesja ${new Date().toLocaleDateString()}`,
+    name: name || `${wwT('ui.session')} ${new Date().toLocaleDateString(wwLoc())}`,
     tabs: tabData,
     date: new Date().toISOString(),
   };
@@ -6028,7 +6068,7 @@ async function checkLastSession() {
 
 // Session save dialog
 $('session-save-btn')?.addEventListener('click', async () => {
-  const name = await wwPrompt(t('session.namePrompt'), `Sesja ${new Date().toLocaleDateString()}`);
+  const name = await wwPrompt(t('session.namePrompt'), `${wwT('ui.session')} ${new Date().toLocaleDateString(wwLoc())}`);
   if (name !== null) saveCurrentSession(name);
 });
 
@@ -6043,7 +6083,7 @@ function renderExtensionsList() {
   const list = $('extensions-list');
   Promise.all([window.electronAPI.extensionsList(), window.electronAPI.webstoreList().catch(() => [])]).then(([exts, store]) => {
     if (!exts.length && !store.length) {
-      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('🧩')}</div><span>Brak rozszerzeń.<br>Otwórz Chrome Web Store i kliknij „Dodaj do WAVEWEB” na stronie rozszerzenia.</span></div>`;
+      list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('🧩')}</div><span>${wwT('ui.extNone')}</span></div>`;
       return;
     }
     const storeHtml = store.map(ext => `
@@ -6053,10 +6093,10 @@ function renderExtensionsList() {
           <div class="ext-name">${esc(ext.name)}<span class="ext-ver">v${esc(ext.version)}</span></div>
           <div class="ext-desc" title="${esc(ext.description)}">${esc(ext.description) || 'Chrome Web Store'}</div>
           <div class="ws-actions">
-            ${ext.hasPopup ? '<button class="ws-act" data-ws="popup">Otwórz</button>' : ''}
-            ${ext.hasOptions ? '<button class="ws-act" data-ws="options">Opcje</button>' : ''}
-            <button class="ws-act" data-ws="update">Aktualizuj</button>
-            <button class="ws-act danger" data-ws="remove">Usuń</button>
+            ${ext.hasPopup ? '<button class="ws-act" data-ws="popup">' + esc(wwT('common.open')) + '</button>' : ''}
+            ${ext.hasOptions ? '<button class="ws-act" data-ws="options">' + esc(wwT('ui.extOptions')) + '</button>' : ''}
+            <button class="ws-act" data-ws="update">${esc(wwT('ui.extUpdate'))}</button>
+            <button class="ws-act danger" data-ws="remove">${esc(wwT('common.delete'))}</button>
           </div>
         </div>
         <label class="toggle">
@@ -6066,7 +6106,7 @@ function renderExtensionsList() {
       </div>
     `).join('');
     renderExtToolbar(store);
-    list.innerHTML = storeHtml +(exts.length && store.length ? '<div class="ws-section">Lokalne (userData/extensions)</div>' : '') + exts.map(ext => `
+    list.innerHTML = storeHtml +(exts.length && store.length ? '<div class="ws-section">' + esc(wwT('ui.extLocal')) + '</div>' : '') + exts.map(ext => `
       <div class="ext-item">
         <div class="ext-icon">${ext.name[0]?.toUpperCase() || '?'}</div>
         <div class="ext-info">
@@ -6074,7 +6114,7 @@ function renderExtensionsList() {
             ${ext.hasBackground ? '<span class="ext-badge">bg</span>' : ''}
             ${ext.contentScripts?.length ? '<span class="ext-badge">cs</span>' : ''}
           </div>
-          <div class="ext-desc">${esc(ext.description) || 'Brak opisu'}</div>
+          <div class="ext-desc">${esc(ext.description) || esc(wwT('ui.extNoDesc'))}</div>
         </div>
         <label class="toggle">
           <input type="checkbox" class="ext-toggle" ${ext.enabled ? 'checked' : ''} />
@@ -6095,7 +6135,7 @@ function renderExtensionsList() {
       const id = item.dataset.id;
       item.querySelector('.ws-toggle').addEventListener('change', async function () {
         const res = await window.electronAPI.webstoreToggle(id, this.checked);
-        if (!res.ok) { this.checked = !this.checked; showToast('❌ ' + (res.error || 'Nie udało się')); return; }
+        if (!res.ok) { this.checked = !this.checked; showToast('❌ ' + (res.error || wwT('ui.failed'))); return; }
         showToast(this.checked ? t('extensions.enabled') : t('extensions.disabled'));
         renderExtToolbar();
       });
@@ -6103,14 +6143,14 @@ function renderExtensionsList() {
         e.stopPropagation();
         const act = btn.dataset.ws;
         if (act === 'popup') {
-          if (!await window.electronAPI.webstorePopup(id)) showToast('Włącz rozszerzenie, żeby je otworzyć');
+          if (!await window.electronAPI.webstorePopup(id)) showToast(wwT('ui.extOnToOpen'));
         } else if (act === 'options') {
           const url = await window.electronAPI.webstoreOptionsUrl(id);
-          if (url) createTab(url); else showToast('Włącz rozszerzenie, żeby otworzyć opcje');
+          if (url) createTab(url); else showToast(wwT('ui.extOnForOptions'));
         } else if (act === 'update') {
           webstoreInstall(id, item.querySelector('.ext-name').firstChild.textContent);
         } else if (act === 'remove') {
-          if (await window.electronAPI.webstoreRemove(id)) { showToast('Rozszerzenie usunięte'); renderExtensionsList(); }
+          if (await window.electronAPI.webstoreRemove(id)) { showToast(wwT('ui.extRemoved')); renderExtensionsList(); }
         }
       }));
     });
@@ -6183,7 +6223,7 @@ async function webstoreInstall(input, pageName) {
       const wv = tabs.find(t => t.id === activeTabId)?.webview;
       if (wv && WS_DETAIL_RE.test(wv.getURL())) webstoreDecoratePage(wv, wv.getURL());
     } else if (!res.cancelled) {
-      showToast('❌ ' + (res.error || 'Instalacja nie powiodła się'), 4500);
+      showToast('❌ ' + (res.error || wwT('ui.extInstallFailed')), 4500);
     }
   } finally {
     _wsBusy = false;
@@ -6213,10 +6253,10 @@ async function webstoreDecoratePage(wv, url) {
   wv.executeJavaScript(`(() => {
     const S = window.__wwStore || (window.__wwStore = {});
     S.id = ${JSON.stringify(id)};
-    S.label = ${JSON.stringify(installed ? '✓ Zaktualizuj w WAVEWEB' : 'Dodaj do WAVEWEB')};
+    S.label = ${JSON.stringify(installed ? wwT('ui.storeUpdate') : wwT('ui.storeAdd'))};
 
     const BANNER = /przełącz się na Chrome|Switch to Chrome|switch to Chrome/i;
-    const ADD = /^(Dodaj do Chrome|Add to Chrome|Dodaj do WAVEWEB|✓ Zaktualizuj w WAVEWEB)$/;
+    const ADD = /^(Dodaj do Chrome|Add to Chrome|Dodaj do WAVEWEB|✓ Zaktualizuj w WAVEWEB|Add to WAVEWEB|✓ Update in WAVEWEB)$/;
 
     const send = () => {
       if (!S.id) return;
@@ -6332,7 +6372,8 @@ const btnExtensions = (() => {
   const btn = document.createElement('button');
   btn.className = 'nav-btn';
   btn.id = 'btn-extensions';
-  btn.title = 'Rozszerzenia';
+  btn.title = wwT('ui.extTip', null, 'Rozszerzenia');
+  btn.dataset.i18nTitle = 'ui.extTip';
   btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M10 4h4v3h-4zM17 10h3v4h-3zM4 10h3v4H4z" stroke="currentColor" stroke-width="1.8"/><path d="M10 17h4v3h-4z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>`;
   btn.addEventListener('click', () => { openPanel('extensions'); renderExtensionsList(); });
   ($('am-group-system') || $('nav-right'))?.appendChild(btn);
@@ -6959,10 +7000,10 @@ document.addEventListener('mousemove', e => {
   const dist = Math.sqrt(dx * dx + dy * dy);
   if (dist > 30) {
     const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-    if (Math.abs(angle) < 30) showGesture('→ Naprzód');
-    else if (Math.abs(angle) > 150) showGesture('← Wstecz');
-    else if (angle < -60 && angle > -120) showGesture('↑ Nowa karta');
-    else if (angle > 60 && angle < 120) showGesture('↓ Zamknij kartę');
+    if (Math.abs(angle) < 30) showGesture(wwT('ui.gForward'));
+    else if (Math.abs(angle) > 150) showGesture(wwT('ui.gBack'));
+    else if (angle < -60 && angle > -120) showGesture(wwT('ui.gNewTab'));
+    else if (angle > 60 && angle < 120) showGesture(wwT('ui.gCloseTab'));
   }
 });
 
@@ -7067,8 +7108,8 @@ document.addEventListener('keydown', e => {
     }
   }
 
-  // Ctrl+D = bookmark
-  if (e.key.toLowerCase() === 'd') {
+  // Ctrl+D = bookmark (Ctrl+Shift+D is the dark mode switch)
+  if (e.key.toLowerCase() === 'd' && !e.shiftKey) {
     e.preventDefault();
     btnBookmarkPage.click();
   }
@@ -7081,7 +7122,7 @@ document.addEventListener('keydown', e => {
   }
 
   // Ctrl+U = view source
-  if (e.key.toLowerCase() === 'u') {
+  if (e.key.toLowerCase() === 'u' && !e.shiftKey) {
     e.preventDefault();
     showTabSource();
   }
@@ -7200,12 +7241,12 @@ document.addEventListener('keydown', e => {
         <div class="panel-item-icon" style="font-size:12px;">${item.pinned ? '📌' : '📋'}</div>
         <div class="panel-item-info">
           <div class="panel-item-title" style="white-space:normal;max-height:36px;overflow:hidden;">${esc(preview)}</div>
-          <div class="panel-item-sub">${esc(timeAgo)}${item.pinned ? ' • Przypięte' : ''}</div>
+          <div class="panel-item-sub">${esc(timeAgo)}${item.pinned ? ' • ' + esc(wwT('ui.pinned')) : ''}</div>
         </div>
         <div class="panel-item-actions">
-          <button class="panel-item-btn" data-action="copy" title="Kopiuj">📋</button>
+          <button class="panel-item-btn" data-action="copy" title="${esc(wwT('common.copy'))}">📋</button>
           <button class="panel-item-btn" data-action="pin" title="${item.pinned ? 'Odepnij' : 'Przypnij'}">${item.pinned ? '📌' : '📎'}</button>
-          <button class="panel-item-btn danger" data-action="delete" title="Usuń">✕</button>
+          <button class="panel-item-btn danger" data-action="delete" title="${esc(wwT('common.delete'))}">✕</button>
         </div>
       </div>`;
     }).join('');
@@ -7246,10 +7287,7 @@ $('clipboard-search')?.addEventListener('input', () => {
 
 function formatTimeAgo(ts) {
   const diff = Date.now() - ts;
-  if (diff < 60000) return 'just now';
-  if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
-  if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
-  return Math.floor(diff / 86400000) + 'd ago';
+  return wwAgo(diff);
 }
 
 // ===== PERFORMANCE PANEL =====
@@ -7272,9 +7310,9 @@ function perfBarClass(pct) {
 }
 
 function perfHealth(cpu, memPct) {
-  if (cpu >= 85 || memPct >= 90) return { text: 'Wysokie obciążenie', cls: 'danger' };
-  if (cpu >= 55 || memPct >= 70) return { text: 'Umiarkowane', cls: 'warn' };
-  return { text: 'Wydajny', cls: 'ok' };
+  if (cpu >= 85 || memPct >= 90) return { text: wwT('ui.perfHigh'), cls: 'danger' };
+  if (cpu >= 55 || memPct >= 70) return { text: wwT('ui.perfMid'), cls: 'warn' };
+  return { text: wwT('ui.perfOk'), cls: 'ok' };
 }
 
 function perfChartBars(container, points, maxVal, unit) {

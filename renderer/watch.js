@@ -266,8 +266,8 @@
   // ---------- entry points ----------
   $('btn-watch')?.addEventListener('click', () => openWatch());
   if (typeof CMD_COMMANDS !== 'undefined' && Array.isArray(CMD_COMMANDS)) {
-    CMD_COMMANDS.push({ name: tr('watch.title', 'Obserwowane strony'), desc: tr('watch.cmdDesc', 'Fragmenty stron, których zmian pilnuję'), icon: '👁', action: () => openWatch(), cat: 'Funkcje' });
-    CMD_COMMANDS.push({ name: tr('watch.cmdAdd', 'Obserwuj zaznaczony fragment'), desc: tr('watch.cmdAddDesc', 'Daj znać, gdy zaznaczony tekst na stronie się zmieni'), icon: '👁', action: () => { const tab = tabs.find(x => x.id === activeTabId); watchSelection(tab?.webview, tab); }, cat: 'Funkcje' });
+    CMD_COMMANDS.push({ get name() { return tr('watch.title', 'Obserwowane strony'); }, get desc() { return tr('watch.cmdDesc', 'Fragmenty stron, których zmian pilnuję'); }, icon: '👁', action: () => openWatch(), get cat() { return t('cmd.cat.features'); } });
+    CMD_COMMANDS.push({ get name() { return tr('watch.cmdAdd', 'Obserwuj zaznaczony fragment'); }, get desc() { return tr('watch.cmdAddDesc', 'Daj znać, gdy zaznaczony tekst na stronie się zmieni'); }, icon: '👁', action: () => { const tab = tabs.find(x => x.id === activeTabId); watchSelection(tab?.webview, tab); }, get cat() { return t('cmd.cat.features'); } });
   }
   window.electronAPI.watchList().then(l => { list = l || []; badge(); });
 })();

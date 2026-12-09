@@ -68,7 +68,9 @@
     if (meta.short) {
       var key = document.createElement('span');
       key.className = 'am-key';
-      key.textContent = meta.short;
+      // shortcuts.js rewrites these when the user changes a shortcut
+      key.dataset.keyDef = meta.short;
+      key.textContent = window.wwKeys ? window.wwKeys.label(meta.short) : meta.short;
       text.appendChild(key);
     }
 

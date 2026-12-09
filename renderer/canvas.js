@@ -1072,7 +1072,7 @@
   $('btn-canvas')?.addEventListener('click', toggleCanvas);
   $('btn-canvas-menu')?.addEventListener('click', openCanvas);
   if (typeof CMD_COMMANDS !== 'undefined' && Array.isArray(CMD_COMMANDS)) {
-    CMD_COMMANDS.push({ name: 'Wave Canvas', desc: tr('canvas.cmdDesc', 'Wszystkie karty na tablicy'), icon: '🗂️', shortcut: 'Ctrl+Shift+O', action: openCanvas, cat: 'Funkcje' });
-    CMD_COMMANDS.push({ name: tr('canvas.ai', 'Grupuj z AI'), desc: tr('canvas.aiCmdDesc', 'Wave AI pogrupuje karty tematycznie i nazwie grupy'), icon: '✨', action: () => window.canvasAiGroup(), cat: 'Funkcje' });
+    CMD_COMMANDS.push({ name: 'Wave Canvas', get desc() { return tr('canvas.cmdDesc', 'Wszystkie karty na tablicy'); }, icon: '🗂️', shortcut: 'Ctrl+Shift+O', action: openCanvas, get cat() { return t('cmd.cat.features'); } });
+    CMD_COMMANDS.push({ get name() { return tr('canvas.ai', 'Grupuj z AI'); }, get desc() { return tr('canvas.aiCmdDesc', 'Wave AI pogrupuje karty tematycznie i nazwie grupy'); }, icon: '✨', action: () => window.canvasAiGroup(), get cat() { return t('cmd.cat.features'); } });
   }
 })();

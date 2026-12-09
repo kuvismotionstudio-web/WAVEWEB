@@ -212,6 +212,12 @@ function isAuthHost(url) {
   } catch (_) { return false; }
 }
 
+// Texts made here (dialogs, errors) follow the language of the interface.
+const uiPl = () => (loadJSON(settingsFile, {}).lang || 'pl') === 'pl';
+const L = (pl, en) => (uiPl() ? pl : en);
+// an error from a module that carries its English text in ".en"
+const errText = (err) => (uiPl() ? err.message : (err.en || err.message)) || String(err);
+
 function loadJSON(file, def) {
   try {
     if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -603,9 +609,9 @@ async function fetchSubscription(sub) {
   sendSubStatus(sub.id, 'updating');
   try {
     const res = await net.fetch(sub.url, { signal: AbortSignal.timeout(45000) });
-    if (!res.ok) throw new Error('Błąd HTTP ' + res.status);
+    if (!res.ok) throw new Error(L('Błąd HTTP ', 'HTTP error ') + res.status);
     const text = await res.text();
-    if (!text || text.length < 50) throw new Error('Pusta lista filtrów');
+    if (!text || text.length < 50) throw new Error(L('Pusta lista filtrów', 'The filter list is empty'));
     fs.writeFileSync(listFilePath(sub.id), text);
     sub.lastUpdate = Date.now();
     saveSubscriptions();
@@ -1156,12 +1162,12 @@ ipcMain.handle('adblock-subscriptions-get', () => {
 ipcMain.handle('adblock-subscription-add', async (e, { name, url }) => {
   try {
     const u = new URL(url);
-    if (!/^https?:$/.test(u.protocol)) throw new Error('Nieprawidłowy adres URL');
+    if (!/^https?:$/.test(u.protocol)) throw new Error('bad url');
   } catch (_) {
-    return { ok: false, error: 'Nieprawidłowy adres URL' };
+    return { ok: false, error: L('Nieprawidłowy adres URL', 'This address is not valid') };
   }
   const id = crypto.createHash('md5').update(url).digest('hex').slice(0, 12);
-  if (subscriptions.some(s => s.id === id)) return { ok: false, error: 'Lista już została dodana' };
+  if (subscriptions.some(s => s.id === id)) return { ok: false, error: L('Lista już została dodana', 'This list has already been added') };
   const sub = {
     id,
     name: (name && name.trim()) || getHostSafe(url) || 'Lista niestandardowa',
@@ -1215,15 +1221,15 @@ ipcMain.on('show-context-menu', (e, params) => {
   // ===== LINK =====
   if (linkURL) {
     items.push(
-      { label: 'Otwórz link', icon: '↗', action: 'open-link', arg: linkURL, shortcut: '⏎' },
-      { label: 'Otwórz link w nowej karcie', icon: '⧉', action: 'open-link-newtab', arg: linkURL, shortcut: 'Ctrl+⇧+⏎' },
-      { label: 'Otwórz link w nowej karcie (w tle)', icon: '🡻', action: 'open-link-background', arg: linkURL },
-      ...(/^https?:/i.test(linkURL) ? [{ label: 'Podgląd linku', icon: '👁', action: 'link-peek', arg: linkURL, shortcut: '⇧+klik' }] : []),
-      { label: 'Otwórz link w trybie incognito', icon: '🕵', action: 'open-link-incognito', arg: linkURL },
+      { label: 'Otwórz link', key: 'openLink', icon: '↗', action: 'open-link', arg: linkURL, shortcut: '⏎' },
+      { label: 'Otwórz link w nowej karcie', key: 'openLinkTab', icon: '⧉', action: 'open-link-newtab', arg: linkURL, shortcut: 'Ctrl+⇧+⏎' },
+      { label: 'Otwórz link w nowej karcie (w tle)', key: 'openLinkBg', icon: '🡻', action: 'open-link-background', arg: linkURL },
+      ...(/^https?:/i.test(linkURL) ? [{ label: 'Podgląd linku', key: 'peek', icon: '👁', action: 'link-peek', arg: linkURL, shortcut: '⇧+klik' }] : []),
+      { label: 'Otwórz link w trybie incognito', key: 'openLinkIncognito', icon: '🕵', action: 'open-link-incognito', arg: linkURL },
       { separator: true },
-      { label: 'Kopiuj adres linku', icon: '📋', action: 'copy-text', arg: linkURL },
-      { label: 'Oznacz link', icon: '📌', action: 'bookmark-url', arg: { url: linkURL, title: params.linkText || linkURL } },
-      { label: 'Zapisz link na liście do przeczytania', icon: '⏱', action: 'save-to-reading-list', arg: { url: linkURL, title: params.linkText || linkURL } },
+      { label: 'Kopiuj adres linku', key: 'copyLink', icon: '📋', action: 'copy-text', arg: linkURL },
+      { label: 'Oznacz link', key: 'bookmarkLink', icon: '📌', action: 'bookmark-url', arg: { url: linkURL, title: params.linkText || linkURL } },
+      { label: 'Zapisz link na liście do przeczytania', key: 'readLater', icon: '⏱', action: 'save-to-reading-list', arg: { url: linkURL, title: params.linkText || linkURL } },
       { separator: true }
     );
   }
@@ -1232,11 +1238,11 @@ ipcMain.on('show-context-menu', (e, params) => {
   if (sel) {
     const preview = sel.replace(/\s+/g, ' ').trim().substring(0, 28);
     items.push(
-      { label: 'Kopiuj', icon: '📋', action: 'copy-text', arg: sel, shortcut: 'Ctrl+C' },
-      { label: 'Szukaj „' + preview + '…"', icon: '🔎', action: 'search-selection', arg: sel },
-      { label: 'Tłumacz na polski', icon: '🌐', action: 'translate-selection', arg: sel },
-      { label: 'Udostępnij wybrane…', icon: '💬', action: 'share-selection', arg: sel },
-      ...(/^https?:/i.test(pageURL) ? [{ label: 'Obserwuj ten fragment', icon: '👁', action: 'watch-selection' }] : []),
+      { label: 'Kopiuj', key: 'copy', icon: '📋', action: 'copy-text', arg: sel, shortcut: 'Ctrl+C' },
+      { label: 'Szukaj „' + preview + '…”', key: 'search', q: preview, icon: '🔎', action: 'search-selection', arg: sel },
+      { label: 'Tłumacz na polski', key: 'translatePl', icon: '🌐', action: 'translate-selection', arg: sel },
+      { label: 'Udostępnij wybrane…', key: 'share', icon: '💬', action: 'share-selection', arg: sel },
+      ...(/^https?:/i.test(pageURL) ? [{ label: 'Obserwuj ten fragment', key: 'watch', icon: '👁', action: 'watch-selection' }] : []),
       { separator: true }
     );
   }
@@ -1244,17 +1250,17 @@ ipcMain.on('show-context-menu', (e, params) => {
   // ===== IMAGE / MEDIA =====
   if (params.mediaType === 'image' && srcURL) {
     items.push(
-      { label: 'Pokaż obraz', icon: '🖼', action: 'open-link-newtab', arg: srcURL },
-      { label: 'Zapisz obraz jako…', icon: '💾', action: 'save-image', arg: srcURL },
-      { label: 'Kopiuj obraz', icon: '📇', action: 'copy-image', arg: srcURL },
-      { label: 'Kopiuj adres obrazu', icon: '📎', action: 'copy-text', arg: srcURL },
-      { label: 'Szukaj obrazu w Google', icon: '🔍', action: 'search-image', arg: srcURL },
+      { label: 'Pokaż obraz', key: 'showImage', icon: '🖼', action: 'open-link-newtab', arg: srcURL },
+      { label: 'Zapisz obraz jako…', key: 'saveImage', icon: '💾', action: 'save-image', arg: srcURL },
+      { label: 'Kopiuj obraz', key: 'copyImage', icon: '📇', action: 'copy-image', arg: srcURL },
+      { label: 'Kopiuj adres obrazu', key: 'copyImageUrl', icon: '📎', action: 'copy-text', arg: srcURL },
+      { label: 'Szukaj obrazu w Google', key: 'searchImage', icon: '🔍', action: 'search-image', arg: srcURL },
       { separator: true }
     );
   } else if (params.mediaType === 'canvas' || params.mediaType === 'video' || params.mediaType === 'audio') {
     items.push(
-      { label: params.hasVideo ? 'Zapisz wideo jako…' : 'Zapisz media jako…', icon: '💾', action: 'save-image', arg: srcURL, disabled: !srcURL },
-      { label: 'Kopiuj adres mediów', icon: '📎', action: 'copy-text', arg: srcURL, disabled: !srcURL },
+      { label: params.hasVideo ? 'Zapisz wideo jako…' : 'Zapisz media jako…', key: params.hasVideo ? 'saveVideo' : 'saveMedia', icon: '💾', action: 'save-image', arg: srcURL, disabled: !srcURL },
+      { label: 'Kopiuj adres mediów', key: 'copyMediaUrl', icon: '📎', action: 'copy-text', arg: srcURL, disabled: !srcURL },
       { separator: true }
     );
   }
@@ -1269,23 +1275,23 @@ ipcMain.on('show-context-menu', (e, params) => {
 
   // ===== PAGE NAVIGATION =====
   items.push(
-    { label: 'Wstecz', icon: '◀', action: 'nav-back', disabled: params.canGoBack === false, shortcut: 'Alt+←' },
-    { label: 'Dalej', icon: '▶', action: 'nav-forward', disabled: params.canGoForward === false, shortcut: 'Alt+→' },
-    { label: 'Odśwież', icon: '🔄', action: 'nav-reload', shortcut: 'Ctrl+R' },
+    { label: 'Wstecz', key: 'back', icon: '◀', action: 'nav-back', disabled: params.canGoBack === false, shortcut: 'Alt+←' },
+    { label: 'Dalej', key: 'forward', icon: '▶', action: 'nav-forward', disabled: params.canGoForward === false, shortcut: 'Alt+→' },
+    { label: 'Odśwież', key: 'reload', icon: '🔄', action: 'nav-reload', shortcut: 'Ctrl+R' },
     { separator: true },
   );
 
   // ===== PAGE ACTIONS =====
   items.push(
-    { label: 'Zaznacz wszystko', icon: '⌘', action: 'select-all', disabled: !sel && !linkURL && !srcURL, shortcut: 'Ctrl+A' },
-    { label: 'Szukaj na stronie…', icon: '🔍', action: 'open-find', shortcut: 'Ctrl+F' },
+    { label: 'Zaznacz wszystko', key: 'selectAll', icon: '⌘', action: 'select-all', disabled: !sel && !linkURL && !srcURL, shortcut: 'Ctrl+A' },
+    { label: 'Szukaj na stronie…', key: 'find', icon: '🔍', action: 'open-find', shortcut: 'Ctrl+F' },
     { separator: true },
-    { label: 'Dodaj stronę do zakładek', icon: '⭐', action: 'bookmark-page', arg: pageURL, shortcut: 'Ctrl+D' },
-    { label: 'Zapisz stronę jako…', icon: '💾', action: 'save-page', arg: pageURL },
-    { label: 'Drukuj…', icon: '🖨', action: 'print-page', shortcut: 'Ctrl+P' },
+    { label: 'Dodaj stronę do zakładek', key: 'bookmarkPage', icon: '⭐', action: 'bookmark-page', arg: pageURL, shortcut: 'Ctrl+D' },
+    { label: 'Zapisz stronę jako…', key: 'savePage', icon: '💾', action: 'save-page', arg: pageURL },
+    { label: 'Drukuj…', key: 'print', icon: '🖨', action: 'print-page', shortcut: 'Ctrl+P' },
     { separator: true },
-    { label: 'Pokaż kod źródłowy strony', icon: '⌨', action: 'view-source', shortcut: 'Ctrl+U' },
-    { label: 'Sprawdzanie elementu', icon: '🔎', action: 'inspect-element', shortcut: 'Ctrl+⇧+I' },
+    { label: 'Pokaż kod źródłowy strony', key: 'viewSource', icon: '⌨', action: 'view-source', shortcut: 'Ctrl+U' },
+    { label: 'Sprawdzanie elementu', key: 'inspect', icon: '🔎', action: 'inspect-element', shortcut: 'Ctrl+⇧+I' },
   );
 
   if (items.length > 0 && mainWindow) {
@@ -1388,6 +1394,17 @@ ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
 // keyboard layouts (Polish letters), so it is never treated as a shortcut.
 const PAGE_SHORTCUTS_CTRL = new Set(['t', 'w', 'l', 'h', 'j', 'f', 'p', 'k', 'd', 'm', '+', '=', '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'tab']);
 const PAGE_SHORTCUTS_CTRL_SHIFT = new Set(['p', 't', 'd', 'a', 'r', 's', 'n', 'e', 'x', 'm', 'o', 'f', 'tab']);
+// The user's own shortcuts (renderer/shortcuts.js): combinations to hand to
+// the UI on top of the built-in ones, and built-in ones that no longer do
+// anything and so are left to the page.
+const keyCombo = require('../renderer/key-combo.js');
+let keysExtra = new Set();
+let keysFreed = new Set();
+ipcMain.on('shortcuts-set', (e, data) => {
+  const list = value => (Array.isArray(value) ? value.filter(item => typeof item === 'string').slice(0, 200) : []);
+  keysExtra = new Set(list(data && data.extra));
+  keysFreed = new Set(list(data && data.freed));
+});
 function isBrowserShortcut(input, ctrl, key) {
   if (ctrl && input.alt) return false;
   if (!ctrl && !input.alt) return input.key === 'F11' || input.key === 'F12';
@@ -1422,6 +1439,15 @@ function configureWebview(wc) {
     if (input.type !== 'keyDown') return;
     const ctrl = input.control || input.meta;
     const key = (input.key || '').toLowerCase();
+    const sendToUi = () => {
+      event.preventDefault();
+      mainWindow?.webContents.send('webview-shortcut', {
+        key: input.key, code: input.code, ctrl: !!input.control, meta: !!input.meta, shift: !!input.shift, alt: !!input.alt,
+      });
+    };
+    const combo = keyCombo(input);
+    if (combo && keysFreed.has(combo)) return;
+    if (combo && keysExtra.has(combo)) { sendToUi(); return; }
     if (!input.alt) {
       const isReload = (ctrl && !input.shift && key === 'r') || (!ctrl && input.key === 'F5');
       if (isReload) {
@@ -1431,10 +1457,7 @@ function configureWebview(wc) {
       }
     }
     if (!isBrowserShortcut(input, ctrl, key)) return;
-    event.preventDefault();
-    mainWindow?.webContents.send('webview-shortcut', {
-      key: input.key, code: input.code, ctrl: !!input.control, meta: !!input.meta, shift: !!input.shift, alt: !!input.alt,
-    });
+    sendToUi();
   });
   wc.setWindowOpenHandler(({ url, disposition }) => {
     // OAuth / social login popups must open as real windows (not tabs),
@@ -1644,8 +1667,10 @@ if (gotTheLock) {
 }
 ipcMain.handle('session-ended-badly', () => endedBadly);
 
+// Data for filling forms (name, address, e-mail, phone)
+const formData = require('./forms')({ userDataPath });
 // Backup and moving the profile to another computer
-require('./backup')({ userDataPath, getMainWindow: () => mainWindow, runningFlag });
+require('./backup')({ userDataPath, getMainWindow: () => mainWindow, runningFlag, extra: { 'form-data.json': formData.backup } });
 
 // Auto-save last session on quit + clear data on exit
 let sessionFinished = false;
@@ -1920,11 +1945,11 @@ ipcMain.handle('webstore-install', async (e, input, pageName) => {
   const already = webstore.list().some(x => x.id === id);
   const { response } = await dialog.showMessageBox(mainWindow, {
     type: 'question',
-    buttons: [already ? 'Zaktualizuj' : 'Dodaj rozszerzenie', 'Anuluj'],
+    buttons: [already ? L('Zaktualizuj', 'Update') : L('Dodaj rozszerzenie', 'Add extension'), L('Anuluj', 'Cancel')],
     defaultId: 0, cancelId: 1,
     title: 'Chrome Web Store',
-    message: `${already ? 'Zaktualizować' : 'Dodać'} „${name || id}”?`,
-    detail: 'Rozszerzenie dostanie dostęp do stron zgodnie ze swoimi uprawnieniami. Instaluj tylko te, którym ufasz.',
+    message: uiPl() ? `${already ? 'Zaktualizować' : 'Dodać'} „${name || id}”?` : `${already ? 'Update' : 'Add'} “${name || id}”?`,
+    detail: L('Rozszerzenie dostanie dostęp do stron zgodnie ze swoimi uprawnieniami. Instaluj tylko te, którym ufasz.', 'The extension will get access to sites according to its permissions. Install only the ones you trust.'),
   });
   if (response !== 0) return { ok: false, cancelled: true };
   try {
@@ -1933,19 +1958,19 @@ ipcMain.handle('webstore-install', async (e, input, pageName) => {
     return { ok: true, ...info };
   } catch (err) {
     console.error('[webstore] install failed:', err);
-    return { ok: false, error: err.message };
+    return { ok: false, error: errText(err) };
   }
 });
 
 ipcMain.handle('webstore-toggle', async (e, id, enabled) => {
   try { return { ok: await webstore.setEnabled(id, enabled) }; }
-  catch (err) { return { ok: false, error: err.message }; }
+  catch (err) { return { ok: false, error: errText(err) }; }
 });
 
 ipcMain.handle('webstore-remove', async (e, id) => {
   const { response } = await dialog.showMessageBox(mainWindow, {
-    type: 'warning', buttons: ['Usuń', 'Anuluj'], defaultId: 1, cancelId: 1,
-    title: 'Usuń rozszerzenie', message: `Usunąć „${webstore.nameOf(id)}”?`,
+    type: 'warning', buttons: [L('Usuń', 'Remove'), L('Anuluj', 'Cancel')], defaultId: 1, cancelId: 1,
+    title: L('Usuń rozszerzenie', 'Remove extension'), message: uiPl() ? `Usunąć „${webstore.nameOf(id)}”?` : `Remove “${webstore.nameOf(id)}”?`,
   });
   if (response !== 0) return false;
   return webstore.remove(id);

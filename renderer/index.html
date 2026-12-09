@@ -45,13 +45,13 @@
       </div>
     </div>
     <div id="window-controls">
-      <button id="btn-minimize" onclick="window.electronAPI.minimize()" title="Minimalizuj">
+      <button id="btn-minimize" onclick="window.electronAPI.minimize()" title="Minimalizuj" data-i18n-title="ui.winMin">
         <svg width="11" height="11" viewBox="0 0 11 11"><rect y="5" width="11" height="1.2" rx="0.6" fill="currentColor"/></svg>
       </button>
-      <button id="btn-maximize" onclick="window.electronAPI.maximize()" title="Maksymalizuj">
+      <button id="btn-maximize" onclick="window.electronAPI.maximize()" title="Maksymalizuj" data-i18n-title="ui.winMax">
         <svg width="11" height="11" viewBox="0 0 11 11"><rect x="0.6" y="0.6" width="9.8" height="9.8" rx="1.5" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
       </button>
-      <button id="btn-close" onclick="window.electronAPI.close()" title="Zamknij">
+      <button id="btn-close" onclick="window.electronAPI.close()" title="Zamknij" data-i18n-title="common.close">
         <svg width="11" height="11" viewBox="0 0 11 11"><line x1="1" y1="1" x2="10" y2="10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="10" y1="1" x2="1" y2="10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       </button>
     </div>
@@ -102,7 +102,7 @@
 
     <div id="url-bar-wrapper">
       <div id="security-icon"></div>
-      <input id="url-bar" type="text" placeholder="Szukaj lub wpisz adres URL..." spellcheck="false" autocomplete="off" />
+      <input id="url-bar" type="text" data-i18n-placeholder="search.urlPlaceholder" placeholder="Szukaj lub wpisz adres URL..." spellcheck="false" autocomplete="off" />
       <div id="url-bar-actions">
         <button id="btn-time" hidden title="Jak ta strona wyglądała wcześniej" data-i18n="mem.versions" data-i18n-mode="title" class="url-action-btn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
@@ -118,13 +118,13 @@
         </button>
       </div>
       <div id="translate-popup" class="hidden">
-        <div class="tp-header">Przetłumacz stronę</div>
+        <div class="tp-header" data-i18n="ui.tpTitle">Przetłumacz stronę</div>
         <div class="tp-mode" id="translate-mode" role="radiogroup">
-          <button type="button" class="tp-mode-btn" data-mode="local" title="Wbudowany model AI tłumaczy na tym komputerze. Treść strony nigdzie nie jest wysyłana.">🔒 Lokalnie</button>
-          <button type="button" class="tp-mode-btn" data-mode="google" title="Szybko, przez translate.google.com (adres strony trafia do Google)">Google</button>
+          <button type="button" class="tp-mode-btn" data-mode="local" data-i18n="ui.tpLocal" data-i18n-title="ui.tpLocalTip" title="Wbudowany model AI tłumaczy na tym komputerze. Treść strony nigdzie nie jest wysyłana.">🔒 Lokalnie</button>
+          <button type="button" class="tp-mode-btn" data-mode="google" data-i18n-title="ui.tpGoogleTip" title="Szybko, przez translate.google.com (adres strony trafia do Google)">Google</button>
         </div>
         <div class="tp-langs" id="translate-langs"></div>
-        <button id="btn-translate-original" class="tp-reset">Pokaż oryginał</button>
+        <button id="btn-translate-original" class="tp-reset" data-i18n="ui.tpOriginal">Pokaż oryginał</button>
       </div>
     </div>
 
@@ -184,7 +184,7 @@
   </div>
 
   <!-- ===== MAIN MENU (APP MENU) ===== -->
-  <div id="app-menu" class="app-menu" role="dialog" aria-modal="false" aria-label="Menu główne">
+  <div id="app-menu" class="app-menu" role="dialog" aria-modal="false" aria-label="Menu główne" data-i18n-aria="ui.menuAria">
     <div class="app-menu-panel">
       <div class="app-menu-head">
         <div class="app-menu-brand">
@@ -194,7 +194,7 @@
             <span class="app-menu-title-sub" data-i18n="nav.menuSub" data-i18n-mode="text">Narzędzia i skróty</span>
           </div>
         </div>
-        <button class="app-menu-close" id="app-menu-close" aria-label="Zamknij" data-i18n="common.close" data-i18n-mode="title">
+        <button class="app-menu-close" id="app-menu-close" aria-label="Zamknij" data-i18n-aria="common.close" data-i18n="common.close" data-i18n-mode="title">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
       </div>
@@ -218,10 +218,10 @@
             <button class="nav-btn" id="btn-canvas-menu" title="Wave Canvas (Ctrl+Shift+O)">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="8" height="6" rx="1.6"/><rect x="13" y="4" width="8" height="9" rx="1.6"/><rect x="3" y="12" width="8" height="8" rx="1.6"/><rect x="13" y="15" width="8" height="5" rx="1.6"/></svg>
             </button>
-            <button class="nav-btn" id="btn-compare" title="Porównaj karty z AI">
+            <button class="nav-btn" id="btn-compare" title="Porównaj karty z AI" data-i18n-title="ui.compareTip">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7.5" height="16" rx="1.8"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.8"/><path d="M5.5 9h2.500M5.500 13h2.500M16 9h2.500M16 13h2.500"/></svg>
             </button>
-            <button class="nav-btn" id="btn-memory" title="Pamięć przeglądania (Ctrl+Shift+F)">
+            <button class="nav-btn" id="btn-memory" title="Pamięć przeglądania (Ctrl+Shift+F)" data-i18n-title="ui.memoryTip">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/><path d="M10.5 7.5v3l2 1.4"/></svg>
             </button>
             <button class="nav-btn" id="btn-screenshot" title="Zrzut ekranu (Ctrl+Shift+S)" data-i18n="nav.screenshotTip" data-i18n-mode="title" data-i18n-args='{"k":"Ctrl+Shift+S"}'>
@@ -254,7 +254,7 @@
         <div class="am-section">
           <div class="am-section-title" data-i18n="nav.menuProductivity" data-i18n-mode="text">Produktywność</div>
           <div class="am-grid" id="am-group-productivity">
-            <button class="nav-btn" id="btn-watch" title="Obserwowane strony">
+            <button class="nav-btn" id="btn-watch" title="Obserwowane strony" data-i18n-title="watch.title">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.500-6.500 9.500-6.500S21.500 12 21.500 12s-3.500 6.500-9.500 6.500S2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></svg>
             </button>
             <button class="nav-btn" id="btn-focus" title="Tryb skupienia" data-i18n="focus.title" data-i18n-mode="title">
@@ -286,7 +286,7 @@
         <button class="nav-btn" id="btn-settings" title="Ustawienia" data-i18n="common.settings" data-i18n-mode="title">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
-        <button class="am-item am-item-static" id="am-shortcuts" title="Skróty klawiszowe">
+        <button class="am-item am-item-static" id="am-shortcuts" title="Skróty klawiszowe" data-i18n-title="ui.shortcutsTip">
           <span class="am-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="6" width="19" height="12" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7 14h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
           <span class="am-text"><span class="am-label" data-i18n="nav.shortcuts" data-i18n-mode="text">Skróty klawiszowe</span><span class="am-key">?</span></span>
         </button>
@@ -307,7 +307,7 @@
 
   <!-- ===== FIND BAR ===== -->
   <div id="find-bar" class="hidden">
-    <input id="find-input" type="text" placeholder="Szukaj na stronie..." />
+    <input id="find-input" type="text" placeholder="Szukaj na stronie..." data-i18n-placeholder="ui.findPlaceholder" />
     <span id="find-count"></span>
     <button id="find-prev">↑</button>
     <button id="find-next">↓</button>
@@ -417,7 +417,7 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M16.5 16.5l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                   </div>
                   <input id="newtab-input" type="text" placeholder="Szukaj lub wpisz adres URL..." data-i18n="search.urlPlaceholder" data-i18n-mode="placeholder" />
-                  <button id="newtab-go" aria-label="Search">
+                  <button id="newtab-go" aria-label="Szukaj" data-i18n-aria="common.search">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </button>
                 </div>
@@ -441,12 +441,12 @@
                       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
                       <span data-i18n="startpage.weather" data-i18n-mode="text">Pogoda</span>
                     </span>
-                    <span class="widget-city" id="weather-city-label" title="Zmień miasto"><svg class="ww-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></span>
+                    <span class="widget-city" id="weather-city-label" title="Zmień miasto" data-i18n-title="ui.cityChange"><svg class="ww-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg></span>
                   </div>
                   <div class="widget-value">--°C</div>
                   <div class="widget-sub" data-i18n="startpage.weatherLoading" data-i18n-mode="text">Ładowanie...</div>
                   <div class="widget-city-input hidden">
-                    <input id="weather-city-input" type="text" placeholder="Nazwa miasta..." maxlength="40" />
+                    <input id="weather-city-input" type="text" placeholder="Nazwa miasta..." data-i18n-placeholder="ui.cityName" maxlength="40" />
                     <button id="weather-city-ok">✓</button>
                   </div>
                 </div>
@@ -504,7 +504,7 @@
       <div class="panel-header">
         <span class="panel-title" data-i18n="panel.downloads" data-i18n-mode="text">Pobieranie</span>
         <div class="panel-header-actions">
-          <button id="dl-clear-btn" class="panel-action-btn" title="Wyczyść całą historię" data-i18n="panel.downloadsClear" data-i18n-mode="text">Wyczyść wszystko</button>
+          <button id="dl-clear-btn" class="panel-action-btn" title="Wyczyść całą historię" data-i18n-title="ui.dlClearTip" data-i18n="panel.downloadsClear" data-i18n-mode="text">Wyczyść wszystko</button>
           <button class="panel-close-btn" data-panel="downloads">✕</button>
         </div>
       </div>
@@ -512,15 +512,15 @@
       <div id="dl-summary">
         <div class="dl-sum-col">
           <span class="dl-sum-num" id="dl-sum-active">0</span>
-          <span class="dl-sum-label">Aktywne</span>
+          <span class="dl-sum-label" data-i18n="ui.dlActive">Aktywne</span>
         </div>
         <div class="dl-sum-col">
           <span class="dl-sum-num" id="dl-sum-speed">—</span>
-          <span class="dl-sum-label">Prędkość</span>
+          <span class="dl-sum-label" data-i18n="ui.dlSpeed">Prędkość</span>
         </div>
         <div class="dl-sum-col">
           <span class="dl-sum-num" id="dl-sum-total">0</span>
-          <span class="dl-sum-label">Pliki</span>
+          <span class="dl-sum-label" data-i18n="ui.dlFiles">Pliki</span>
         </div>
       </div>
 
@@ -549,7 +549,7 @@
             <option value="5" selected>5 min</option>
             <option value="15">15 min</option>
             <option value="60">1 h</option>
-            <option value="0">Nigdy</option>
+            <option value="0" data-i18n="ui.never">Nigdy</option>
           </select>
           <button id="wp-lock-btn" class="panel-action-btn hidden" data-i18n="wp.lock" data-i18n-mode="text">Zablokuj</button>
           <button class="panel-close-btn" data-panel="passwords">✕</button>
@@ -580,7 +580,7 @@
           </div>
           <div class="wp-gen-opts">
             <label class="wp-gen-len"><span data-i18n="wp.length" data-i18n-mode="text">Długość</span><input type="range" id="wp-gen-len" min="8" max="64" value="16" /><b id="wp-gen-len-val">16</b></label>
-            <label class="wp-gen-sym"><input type="checkbox" id="wp-gen-symbols" checked /> symbole</label>
+            <label class="wp-gen-sym"><input type="checkbox" id="wp-gen-symbols" checked /> <span data-i18n="ui.symbols">symbole</span></label>
           </div>
         </div>
         <div id="wp-list" class="panel-list"></div>
@@ -602,7 +602,7 @@
         <span class="panel-title" data-i18n="panel.history" data-i18n-mode="text">Historia</span>
         <div class="panel-header-actions">
           <span id="history-stats" class="panel-stats"></span>
-          <button id="history-clear-btn" class="panel-action-btn">Wyczyść</button>
+          <button id="history-clear-btn" class="panel-action-btn" data-i18n="common.clear">Wyczyść</button>
           <button class="panel-close-btn" data-panel="history">✕</button>
         </div>
       </div>
@@ -622,8 +622,8 @@
       <div class="panel-search-wrap">
         <input id="bookmarks-search" class="panel-search" type="text" placeholder="Szukaj w zakładkach..." data-i18n="search.bookmarks" data-i18n-mode="placeholder" / >
         <div style="display:flex;gap:4px;padding:4px 0">
-          <button id="bm-export-btn" class="panel-item-btn" title="Wyeksportuj zakładki (HTML)" style="font-size:10px;padding:3px 8px">↗ Eksportuj</button>
-          <button id="bm-import-btn" class="panel-item-btn" title="Importuj zakładki (HTML)" style="font-size:10px;padding:3px 8px">↙ Importuj</button>
+          <button id="bm-export-btn" class="panel-item-btn" data-i18n="ui.bmExport" data-i18n-title="ui.bmExportTip" title="Wyeksportuj zakładki (HTML)" style="font-size:10px;padding:3px 8px">↗ Eksportuj</button>
+          <button id="bm-import-btn" class="panel-item-btn" data-i18n="ui.bmImport" data-i18n-title="ui.bmImportTip" title="Importuj zakładki (HTML)" style="font-size:10px;padding:3px 8px">↙ Importuj</button>
         </div>
       </div>
       <div id="reading-list" class="panel-list" style="border-bottom:1px solid var(--border);max-height:200px;overflow-y:auto"></div>
@@ -704,8 +704,8 @@
           <div class="adblock-section-title" data-i18n="adblock.toggleTitle" data-i18n-mode="text">Przełącz</div>
           <div class="settings-row">
             <div class="settings-label">
-              <span>Bloker reklam włączony</span>
-              <small>Blokuj reklamy i trackery</small>
+              <span data-i18n="ui.abOn">Bloker reklam włączony</span>
+              <small data-i18n="ui.abSub">Blokuj reklamy i trackery</small>
             </div>
             <label class="toggle">
               <input type="checkbox" id="ab-enabled" checked />
@@ -723,7 +723,7 @@
           <div id="ab-whitelist" class="ab-list"></div>
           <div class="adblock-add-row">
             <input id="ab-whitelist-input" class="settings-input" type="text" placeholder="example.com" />
-            <button id="ab-whitelist-add" class="settings-btn" style="font-size:11px;padding:5px 10px">Dodaj</button>
+            <button id="ab-whitelist-add" class="settings-btn" style="font-size:11px;padding:5px 10px" data-i18n="ui.add">Dodaj</button>
           </div>
         </div>
 
@@ -733,26 +733,26 @@
           <div id="ab-custom-filters" class="ab-list"></div>
           <div class="adblock-add-row">
             <input id="ab-filter-input" class="settings-input" type="text" placeholder="||example.com^" />
-            <button id="ab-filter-add" class="settings-btn" style="font-size:11px;padding:5px 10px">Dodaj</button>
+            <button id="ab-filter-add" class="settings-btn" style="font-size:11px;padding:5px 10px" data-i18n="ui.add">Dodaj</button>
           </div>
         </div>
 
         <div class="adblock-section">
           <div class="adblock-section-title" style="display:flex;align-items:center;justify-content:space-between">
             <span data-i18n="adblock.subscriptions" data-i18n-mode="text">Subskrypcje filtrów</span>
-            <button id="ab-sub-update-all" class="panel-action-btn" title="Zaktualizuj wszystkie listy">↻ Wszystkie</button>
+            <button id="ab-sub-update-all" class="panel-action-btn" data-i18n="ui.abAll" data-i18n-title="ui.abAllTip" title="Zaktualizuj wszystkie listy">↻ Wszystkie</button>
           </div>
-          <div class="adblock-hint">Listy filtrów EasyList/uBlock — automatyczna aktualizacja co 24 h</div>
+          <div class="adblock-hint" data-i18n="ui.abHint">Listy filtrów EasyList/uBlock — automatyczna aktualizacja co 24 h</div>
           <div id="ab-subscriptions" class="ab-list"></div>
           <div class="adblock-add-row">
             <select id="ab-sub-preset" class="settings-input" style="flex:1;font-size:11px;padding:6px">
               <option value="">— Wybierz listę —</option>
             </select>
-            <button id="ab-sub-add-preset" class="settings-btn" style="font-size:11px;padding:5px 10px">Dodaj</button>
+            <button id="ab-sub-add-preset" class="settings-btn" style="font-size:11px;padding:5px 10px" data-i18n="ui.add">Dodaj</button>
           </div>
           <div class="adblock-add-row">
-            <input id="ab-sub-custom-url" class="settings-input" type="text" placeholder="Własny adres listy (.txt)…" />
-            <button id="ab-sub-add-custom" class="settings-btn" style="font-size:11px;padding:5px 10px">Dodaj</button>
+            <input id="ab-sub-custom-url" class="settings-input" type="text" placeholder="Własny adres listy (.txt)…" data-i18n-placeholder="ui.abCustomUrl" />
+            <button id="ab-sub-add-custom" class="settings-btn" style="font-size:11px;padding:5px 10px" data-i18n="ui.add">Dodaj</button>
           </div>
         </div>
 
@@ -766,18 +766,18 @@
     <!-- EXTENSIONS PANEL -->
     <div id="panel-extensions" class="side-panel">
       <div class="panel-header">
-        <span class="panel-title">Rozszerzenia</span>
+        <span class="panel-title" data-i18n="ui.extTip">Rozszerzenia</span>
         <div class="panel-header-actions">
-          <button id="ext-reload-btn" class="panel-action-btn" title="Przeładuj wszystkie rozszerzenia">↻</button>
+          <button id="ext-reload-btn" class="panel-action-btn" title="Przeładuj wszystkie rozszerzenia" data-i18n-title="ui.extReloadTip">↻</button>
           <button class="panel-close-btn" data-panel="extensions">✕</button>
         </div>
       </div>
       <div class="panel-search-wrap ws-install-wrap">
         <form id="ws-install-form" class="ws-install-form">
-          <input type="text" id="ws-install-input" class="panel-search" placeholder="Wklej link z Chrome Web Store..." autocomplete="off" spellcheck="false" />
-          <button type="submit" class="ws-install-btn" id="ws-install-btn">Dodaj</button>
+          <input type="text" id="ws-install-input" class="panel-search" placeholder="Wklej link z Chrome Web Store..." data-i18n-placeholder="ui.storePaste" autocomplete="off" spellcheck="false" />
+          <button type="submit" class="ws-install-btn" id="ws-install-btn" data-i18n="ui.add">Dodaj</button>
         </form>
-        <button type="button" class="ws-open-store" id="ws-open-store">Otwórz Chrome Web Store ↗</button>
+        <button type="button" class="ws-open-store" id="ws-open-store" data-i18n="ui.storeOpen">Otwórz Chrome Web Store ↗</button>
       </div>
       <div id="extensions-list" class="panel-list"></div>
     </div>
@@ -785,7 +785,7 @@
     <!-- SETTINGS PANEL -->
     <div id="panel-settings" class="side-panel">
       <div class="panel-header">
-        <span class="panel-title">Ustawienia</span>
+        <span class="panel-title" data-i18n="common.settings">Ustawienia</span>
         <button class="panel-close-btn" data-panel="settings">✕</button>
       </div>
 
@@ -891,10 +891,24 @@
           </div>
           <div class="settings-row">
             <div class="settings-label">
+              <span data-i18n="settingsLbl.forms" data-i18n-mode="text">Dane do formularzy</span>
+              <small data-i18n="settingsLbl.formsSub" data-i18n-mode="text">Imię, adres, e-mail i telefon wpisywane w formularzach jednym kliknięciem</small>
+            </div>
+            <button id="btn-forms-open" class="panel-action-btn" data-i18n="settingsLbl.formsBtn" data-i18n-mode="text">Edytuj</button>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
               <span data-i18n="settingsLbl.backup" data-i18n-mode="text">Kopia zapasowa i przenoszenie</span>
               <small data-i18n="settingsLbl.backupSub" data-i18n-mode="text">Ustawienia, zakładki, sesje, notatki i hasła w jednym pliku, który przywrócisz tutaj lub na innym komputerze</small>
             </div>
             <button id="btn-backup-open" class="panel-action-btn" data-i18n="settingsLbl.backupBtn" data-i18n-mode="text">Otwórz</button>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="settingsLbl.keys" data-i18n-mode="text">Skróty klawiszowe</span>
+              <small data-i18n="settingsLbl.keysSub" data-i18n-mode="text">Zobacz wszystkie skróty i ustaw własne</small>
+            </div>
+            <button id="btn-shortcuts-open" class="panel-action-btn" data-i18n="settingsLbl.keysBtn" data-i18n-mode="text">Zmień</button>
           </div>
           <div class="settings-row">
             <div class="settings-label">
@@ -977,8 +991,8 @@
           <div class="settings-section-title" data-i18n="settings.secPrivacy" data-i18n-mode="text">Prywatność i bezpieczeństwo</div>
           <div class="settings-row">
             <div class="settings-label">
-              <span>Bloker reklam</span>
-              <small>Blokuj reklamy i trackery</small>
+              <span data-i18n="ui.abTip">Bloker reklam</span>
+              <small data-i18n="ui.abSub">Blokuj reklamy i trackery</small>
             </div>
             <label class="toggle">
               <input type="checkbox" id="setting-adblock" checked />
@@ -1052,16 +1066,16 @@
               <div class="settings-section-subtitle" data-i18n="settingsLbl.clearDataTitle" data-i18n-mode="text">Wyczyść dane przeglądania</div>
               <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px">
                 <label class="cb-label">
-                  <input type="checkbox" id="cd-history" checked /><span class="cb-box"></span> Historia
+                  <input type="checkbox" id="cd-history" checked /><span class="cb-box"></span> <span data-i18n="ui.cdHistory">Historia</span>
                 </label>
                 <label class="cb-label">
-                  <input type="checkbox" id="cd-cache" checked /><span class="cb-box"></span> Pamięć podręczna
+                  <input type="checkbox" id="cd-cache" checked /><span class="cb-box"></span> <span data-i18n="ui.cdCache">Pamięć podręczna</span>
                 </label>
                 <label class="cb-label">
-                  <input type="checkbox" id="cd-cookies" checked /><span class="cb-box"></span> Cookies i dane stron
+                  <input type="checkbox" id="cd-cookies" checked /><span class="cb-box"></span> <span data-i18n="ui.cdCookies">Cookies i dane stron</span>
                 </label>
                 <label class="cb-label">
-                  <input type="checkbox" id="cd-downloads" /><span class="cb-box"></span> Historia pobierania
+                  <input type="checkbox" id="cd-downloads" /><span class="cb-box"></span> <span data-i18n="ui.cdDownloads">Historia pobierania</span>
                 </label>
               </div>
               <button id="clear-all-data-btn" class="danger-btn" style="font-size:11px;padding:6px 14px" data-i18n="settingsLbl.clearSelected" data-i18n-mode="text">Wyczyść zaznaczone</button>
@@ -1223,12 +1237,12 @@
               <small data-i18n="settingsLbl.accentSub" data-i18n-mode="text">Główny kolor akcentu</small>
             </div>
             <div id="accent-picker">
-              <button class="accent-opt" data-color="6c63ff" style="background:#6c63ff" title="Fioletowy"></button>
-              <button class="accent-opt" data-color="0078d4" style="background:#0078d4" title="Niebieski"></button>
-              <button class="accent-opt" data-color="00d4a0" style="background:#00d4a0" title="Morski"></button>
-              <button class="accent-opt active" data-color="ff1a35" style="background:#ff1a35" title="Czerwony"></button>
-              <button class="accent-opt" data-color="ff8844" style="background:#ff8844" title="Pomarańczowy"></button>
-              <button class="accent-opt" data-color="ffd060" style="background:#ffd060" title="Żółty"></button>
+              <button class="accent-opt" data-color="6c63ff" style="background:#6c63ff" title="Fioletowy" data-i18n-title="ui.cPurple"></button>
+              <button class="accent-opt" data-color="0078d4" style="background:#0078d4" title="Niebieski" data-i18n-title="ui.cBlue"></button>
+              <button class="accent-opt" data-color="00d4a0" style="background:#00d4a0" title="Morski" data-i18n-title="ui.cTeal"></button>
+              <button class="accent-opt active" data-color="ff1a35" style="background:#ff1a35" title="Czerwony" data-i18n-title="ui.cRed"></button>
+              <button class="accent-opt" data-color="ff8844" style="background:#ff8844" title="Pomarańczowy" data-i18n-title="ui.cOrange"></button>
+              <button class="accent-opt" data-color="ffd060" style="background:#ffd060" title="Żółty" data-i18n-title="ui.cYellow"></button>
               <label class="accent-custom" id="accent-custom" data-i18n="settingsLbl.accentCustom" data-i18n-mode="title" title="Własny kolor">
                 <input type="color" id="accent-custom-input" value="#ff1a35">
               </label>
@@ -1339,7 +1353,7 @@
         <div id="ai-messages">
           <div class="ai-msg ai-msg-bot">
             <div class="ai-avatar"></div>
-            <div class="ai-bubble">Cześć! Jestem <strong>Wave AI</strong>. Pytaj o cokolwiek — potrafię streszczać strony, wyszukiwać, tłumaczyć i wiele więcej.</div>
+            <div class="ai-bubble" data-i18n="ui.aiHello" data-i18n-mode="html">Cześć! Jestem <strong>Wave AI</strong>. Pytaj o cokolwiek — potrafię streszczać strony, wyszukiwać, tłumaczyć i wiele więcej.</div>
           </div>
         </div>
         <div class="ai-model-badge"><svg class="ww-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 9h6v6H9zM9 2.500v2.500M15 2.500v2.500M9 19v2.500M15 19v2.500M2.500 9H5M2.500 15H5M19 9h2.500M19 15h2.500"/></svg><span>Llama 3.2 · <span data-i18n="ai.onDevice" data-i18n-mode="text">działa lokalnie</span></span></div>
@@ -1350,7 +1364,7 @@
           <button class="ai-quick-btn" id="ai-clear-chat"><svg class="ww-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg><span data-i18n="ai.clear" data-i18n-mode="text">Wyczyść</span></button>
         </div>
         <div id="ai-input-row">
-          <input id="ai-input" type="text" placeholder="Zapytaj Wave AI o cokolwiek..." />
+          <input id="ai-input" type="text" placeholder="Zapytaj Wave AI o cokolwiek..." data-i18n-placeholder="ui.aiAsk" />
           <button id="ai-send">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
           </button>
@@ -1373,10 +1387,10 @@
       <div id="notes-editor-view" class="hidden">
         <div id="notes-editor-toolbar">
           <button id="notes-back-btn" class="panel-action-btn" data-i18n="notes.back" data-i18n-mode="text">← Wstecz</button>
-          <input id="notes-title-input" type="text" placeholder="Tytuł notatki..." class="notes-title-field" />
+          <input id="notes-title-input" type="text" placeholder="Tytuł notatki..." data-i18n-placeholder="ui.noteTitle" class="notes-title-field" />
           <button id="notes-delete-btn" class="panel-action-btn" style="color:var(--red)" data-i18n="notes.delete" data-i18n-mode="text">Usuń</button>
         </div>
-        <textarea id="notes-textarea" placeholder="Napisz notatkę tutaj...&#10;&#10;Wskazówka: Notatki są zapisywane automatycznie."></textarea>
+        <textarea id="notes-textarea" data-i18n-placeholder="ui.noteBody" placeholder="Napisz notatkę tutaj...&#10;&#10;Wskazówka: Notatki są zapisywane automatycznie."></textarea>
       </div>
     </div>
 
@@ -1406,7 +1420,7 @@
         </div>
       </div>
       <div class="panel-search-wrap">
-        <input id="clipboard-search" class="panel-search" type="text" placeholder="Szukaj w historii schowka..." />
+        <input id="clipboard-search" class="panel-search" type="text" placeholder="Szukaj w historii schowka..." data-i18n-placeholder="ui.clipSearch" />
       </div>
       <div id="clipboard-list" class="panel-list"></div>
     </div>
@@ -1433,19 +1447,19 @@
             <div class="perf-chart-scale"><span>0s</span><span>60s</span><span>120s</span></div>
           </div>
           <div class="perf-chart-card">
-            <div class="perf-chart-head"><span class="perf-chart-label">Pamięć (Electron)</span><span class="perf-chart-now" id="perf-mem-now">—</span></div>
+            <div class="perf-chart-head"><span class="perf-chart-label" data-i18n="ui.pMemElectron">Pamięć (Electron)</span><span class="perf-chart-now" id="perf-mem-now">—</span></div>
             <div class="perf-chart" id="perf-mem-chart"></div>
           </div>
         </div>
 
         <div class="perf-stats-grid">
           <div class="perf-card">
-            <div class="perf-card-head"><span class="perf-card-ico">🧠</span><span class="perf-card-label">Pamięć systemu</span></div>
+            <div class="perf-card-head"><span class="perf-card-ico">🧠</span><span class="perf-card-label" data-i18n="ui.pMemSystem">Pamięć systemu</span></div>
             <div class="perf-card-value" id="perf-sys-ram">—</div>
             <div class="perf-card-bar"><div class="perf-bar-fill" id="perf-sys-ram-bar"></div></div>
           </div>
           <div class="perf-card">
-            <div class="perf-card-head"><span class="perf-card-ico">🗜️</span><span class="perf-card-label">Pamięć Electron</span></div>
+            <div class="perf-card-head"><span class="perf-card-ico">🗜️</span><span class="perf-card-label" data-i18n="ui.pMemElectron2">Pamięć Electron</span></div>
             <div class="perf-card-value" id="perf-elec-heap">—</div>
             <div class="perf-card-bar"><div class="perf-bar-fill heap" id="perf-elec-heap-bar"></div></div>
           </div>
@@ -1455,55 +1469,55 @@
             <div class="perf-card-bar"><div class="perf-bar-fill cpu" id="perf-cpu-bar"></div></div>
           </div>
           <div class="perf-card">
-            <div class="perf-card-head"><span class="perf-card-ico">🧵</span><span class="perf-card-label">Procesy</span></div>
+            <div class="perf-card-head"><span class="perf-card-ico">🧵</span><span class="perf-card-label" data-i18n="ui.pProcs">Procesy</span></div>
             <div class="perf-card-value" id="perf-cpu-cores">—</div>
           </div>
         </div>
 
         <div class="perf-section-title" data-i18n="perf.processTitle" data-i18n-mode="text">Proces Electron</div>
-        <div class="perf-detail-row"><span>Pamięć RSS</span><span id="perf-rss">—</span></div>
-        <div class="perf-detail-row"><span>Użyta pamięć sterty</span><span id="perf-heap-used">—</span></div>
-        <div class="perf-detail-row"><span>Sterta ogółem</span><span id="perf-heap-total">—</span></div>
-        <div class="perf-detail-row"><span>Zewnętrzna</span><span id="perf-external">—</span></div>
-        <div class="perf-detail-row"><span>Procesy aplikacji</span><span id="perf-procs">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pRss">Pamięć RSS</span><span id="perf-rss">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pHeapUsed">Użyta pamięć sterty</span><span id="perf-heap-used">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pHeapTotal">Sterta ogółem</span><span id="perf-heap-total">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pExternal">Zewnętrzna</span><span id="perf-external">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pAppProcs">Procesy aplikacji</span><span id="perf-procs">—</span></div>
 
         <div class="perf-section-title" data-i18n="perf.systemLoad" data-i18n-mode="text">Obciążenie systemu</div>
-        <div class="perf-detail-row"><span>Obciążenie 1 min</span><span id="perf-load1">—</span></div>
-        <div class="perf-detail-row"><span>Obciążenie 5 min</span><span id="perf-load5">—</span></div>
-        <div class="perf-detail-row"><span>Obciążenie 15 min</span><span id="perf-load15">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pLoad1">Obciążenie 1 min</span><span id="perf-load1">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pLoad5">Obciążenie 5 min</span><span id="perf-load5">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pLoad15">Obciążenie 15 min</span><span id="perf-load15">—</span></div>
 
         <div class="perf-section-title" data-i18n="perf.system" data-i18n-mode="text">System</div>
-        <div class="perf-detail-row"><span>Całkowita pamięć RAM</span><span id="perf-total-mem">—</span></div>
-        <div class="perf-detail-row"><span>Wolna pamięć RAM</span><span id="perf-free-mem">—</span></div>
-        <div class="perf-detail-row"><span>Model CPU</span><span id="perf-cpu-model" style="font-size:11px;text-align:right;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</span></div>
-        <div class="perf-detail-row"><span>Czas pracy</span><span id="perf-uptime">—</span></div>
-        <div class="perf-detail-row"><span>Platforma</span><span id="perf-platform">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pRamTotal">Całkowita pamięć RAM</span><span id="perf-total-mem">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pRamFree">Wolna pamięć RAM</span><span id="perf-free-mem">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pCpuModel">Model CPU</span><span id="perf-cpu-model" style="font-size:11px;text-align:right;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.pUptime">Czas pracy</span><span id="perf-uptime">—</span></div>
+        <div class="perf-detail-row"><span data-i18n="ui.sysPlatform">Platforma</span><span id="perf-platform">—</span></div>
       </div>
     </div>
 
     <!-- USER SCRIPTS PANEL -->
     <div id="panel-scripts" class="side-panel">
       <div class="panel-header">
-        <span class="panel-title">Skrypty użytkownika</span>
+        <span class="panel-title" data-i18n="ui.scriptsTitle">Skrypty użytkownika</span>
         <div class="panel-header-actions">
-          <button id="scripts-add-btn" class="panel-action-btn">+ Nowy</button>
+          <button id="scripts-add-btn" class="panel-action-btn" data-i18n="ui.scriptNew">+ Nowy</button>
           <button class="panel-close-btn" data-panel="scripts">✕</button>
         </div>
       </div>
       <div id="scripts-list" class="panel-list"></div>
       <div id="scripts-editor" class="hidden" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
         <div class="panel-search-wrap" style="display:flex;gap:6px;flex-wrap:wrap">
-          <input id="script-name" class="panel-search" type="text" placeholder="Nazwa skryptu..." style="flex:1;min-width:120px" />
+          <input id="script-name" class="panel-search" type="text" placeholder="Nazwa skryptu..." data-i18n-placeholder="ui.scriptName" style="flex:1;min-width:120px" />
           <select id="script-type" class="panel-search" style="width:70px;min-width:70px;flex:none">
             <option value="js">JavaScript</option>
             <option value="css">CSS</option>
           </select>
         </div>
         <div class="panel-search-wrap">
-          <input id="script-pattern" class="panel-search" type="text" placeholder="Wzorzec URL (* = dowolny znak, np. *://example.com/*)" />
+          <input id="script-pattern" class="panel-search" type="text" placeholder="Wzorzec URL (* = dowolny znak, np. *://example.com/*)" data-i18n-placeholder="ui.scriptPattern" />
         </div>
         <div style="flex:1;overflow:hidden;padding:0 0 6px">
-          <textarea id="script-code" placeholder="// Wklej tutaj swój skrypt lub CSS..." style="width:100%;height:100%;background:var(--bg-3);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px;color:var(--text-1);font-family:'Courier New',monospace;font-size:12px;resize:none;outline:none"></textarea>
+          <textarea id="script-code" placeholder="// Wklej tutaj swój skrypt lub CSS..." data-i18n-placeholder="ui.scriptCode" style="width:100%;height:100%;background:var(--bg-3);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px;color:var(--text-1);font-family:'Courier New',monospace;font-size:12px;resize:none;outline:none"></textarea>
         </div>
         <div style="padding:6px 12px;display:flex;gap:6px;border-top:1px solid var(--border)">
           <button id="scripts-save-btn" class="settings-btn" style="flex:1;background:var(--accent);color:#fff;border:none"><span data-i18n="scripts.save" data-i18n-mode="text">Zapisz</span></button>
@@ -1521,14 +1535,14 @@
           <button id="reader-font-dec">A-</button>
           <button id="reader-font-inc">A+</button>
           <select id="reader-font-family">
-            <option value="Georgia,serif">Szeryfowa</option>
-            <option value="system-ui,sans-serif">Bezszeryfowa</option>
+            <option value="Georgia,serif" data-i18n="ui.fSerif">Szeryfowa</option>
+            <option value="system-ui,sans-serif" data-i18n="ui.fSans">Bezszeryfowa</option>
             <option value="'Courier New',monospace">Monospace</option>
           </select>
           <button id="reader-theme-toggle">🌙</button>
-          <button id="reader-tts" title="Czytaj na głos">🔊</button>
-          <button id="reader-copy" title="Kopiuj tekst">📋</button>
-          <button id="reader-dl" title="Pobierz jako .txt">⬇</button>
+          <button id="reader-tts" title="Czytaj na głos" data-i18n-title="ui.readAloud">🔊</button>
+          <button id="reader-copy" title="Kopiuj tekst" data-i18n-title="ui.copyText">📋</button>
+          <button id="reader-dl" title="Pobierz jako .txt" data-i18n-title="ui.dlTxt">⬇</button>
         </div>
       </div>
       <div id="reader-meta"></div>
@@ -1540,47 +1554,10 @@
       <div id="shortcuts-backdrop"></div>
       <div id="shortcuts-modal">
         <div id="shortcuts-header">
-          <span>Skróty klawiaturowe</span>
+          <span data-i18n="shortcuts.title" data-i18n-mode="text">Skróty klawiaturowe</span>
           <button id="shortcuts-close">✕</button>
         </div>
-        <div id="shortcuts-grid">
-          <div class="sc-group"><div class="sc-group-title" data-i18n="shortcuts.navigate" data-i18n-mode="text">Nawigacja</div>
-            <div class="sc-row"><kbd>Ctrl+T</kbd><span>Nowa karta</span></div>
-            <div class="sc-row"><kbd>Ctrl+Shift+T</kbd><span>Przywróć zamkniętą kartę</span></div>
-            <div class="sc-row"><kbd>Ctrl+W</kbd><span>Zamknij kartę</span></div>
-            <div class="sc-row"><kbd>Ctrl+R / F5</kbd><span>Odśwież</span></div>
-            <div class="sc-row"><kbd>Ctrl+L</kbd><span>Przejdź do paska adresu</span></div>
-            <div class="sc-row"><kbd>Alt+←/→</kbd><span>Wstecz / Dalej</span></div>
-            <div class="sc-row"><kbd>Ctrl+1–9</kbd><span>Przełącz na kartę N</span></div>
-          </div>
-          <div class="sc-group"><div class="sc-group-title" data-i18n="shortcuts.panels" data-i18n-mode="text">Panele</div>
-            <div class="sc-row"><kbd>Ctrl+H</kbd><span>Historia</span></div>
-            <div class="sc-row"><kbd>Ctrl+B</kbd><span>Zakładki</span></div>
-            <div class="sc-row"><kbd>Ctrl+J</kbd><span>Pobieranie</span></div>
-            <div class="sc-row"><kbd>Ctrl+I</kbd><span>Wave AI</span></div>
-            <div class="sc-row"><kbd>Ctrl+M</kbd><span>Notatki</span></div>
-            <div class="sc-row"><kbd>Ctrl+Shift+M</kbd><span>Wycisz wszystkie karty</span></div>
-            <div class="sc-row"><kbd>Ctrl+Tab</kbd><span>Następna karta</span></div>
-            <div class="sc-row"><kbd>Ctrl+Shift+T</kbd><span>Przywróć kartę</span></div>
-            <div class="sc-row"><kbd>Ctrl+Shift+P</kbd><span>WavePass</span></div>
-          </div>
-          <div class="sc-group"><div class="sc-group-title" data-i18n="shortcuts.page" data-i18n-mode="text">Strona</div>
-            <div class="sc-row"><kbd>Ctrl+F</kbd><span>Szukaj na stronie</span></div>
-            <div class="sc-row"><kbd>Ctrl++/-</kbd><span>Powiększ / pomniejsz</span></div>
-            <div class="sc-row"><kbd>Ctrl+0</kbd><span>Resetuj powiększenie</span></div>
-            <div class="sc-row"><kbd>Ctrl+P</kbd><span>Drukuj</span></div>
-            <div class="sc-row"><kbd>Ctrl+Shift+R</kbd><span>Tryb czytnika</span></div>
-            <div class="sc-row"><kbd>Ctrl+Shift+S</kbd><span>Zrzut ekranu</span></div>
-            <div class="sc-row"><kbd>Ctrl+Shift+N</kbd><span>Karta incognito</span></div>
-            <div class="sc-row"><kbd>Ctrl+Shift+E</kbd><span>Sesje</span></div>
-            <div class="sc-row"><kbd>Ctrl+Shift+X</kbd><span>Rozszerzenia</span></div>
-          </div>
-          <div class="sc-group"><div class="sc-group-title" data-i18n="shortcuts.other" data-i18n-mode="text">Inne</div>
-            <div class="sc-row"><kbd>?</kbd><span>Ta pomoc</span></div>
-            <div class="sc-row"><kbd>Ctrl+D</kbd><span>Dodaj stronę do zakładek</span></div>
-            <div class="sc-row"><kbd>Ctrl+U</kbd><span>Pokaż kod źródłowy</span></div>
-          </div>
-        </div>
+        <div id="shortcuts-grid"></div>
       </div>
     </div>
 
@@ -1593,8 +1570,8 @@
           <div id="wp-save-prompt-url"></div>
         </div>
         <div id="wp-save-prompt-actions">
-          <button id="wp-save-prompt-save">Zapisz</button>
-          <button id="wp-save-prompt-ignore">Nigdy</button>
+          <button id="wp-save-prompt-save" data-i18n="common.save">Zapisz</button>
+          <button id="wp-save-prompt-ignore" data-i18n="ui.never">Nigdy</button>
           <button id="wp-save-prompt-close">✕</button>
         </div>
       </div>
@@ -1617,7 +1594,7 @@
     <div class="cmd-modal">
       <div class="cmd-search-wrap">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="cmd-icon"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="cmd-input" class="cmd-input" type="text" placeholder="Wpisz polecenie..." spellcheck="false" />
+        <input id="cmd-input" class="cmd-input" type="text" placeholder="Wpisz polecenie..." data-i18n-placeholder="ui.cmdPlaceholder" spellcheck="false" />
         <span class="cmd-hint">ESC</span>
       </div>
       <div id="cmd-results" class="cmd-results"></div>
@@ -1658,7 +1635,7 @@
   <!-- ===== TAB SEARCH ===== -->
   <div id="tab-search-overlay" class="hidden">
     <div id="tab-search-modal">
-      <input id="tab-search-input" type="text" placeholder="Szukaj otwartych kart..." autocomplete="off" spellcheck="false" />
+      <input id="tab-search-input" type="text" placeholder="Szukaj otwartych kart..." data-i18n-placeholder="ui.tabSearch" autocomplete="off" spellcheck="false" />
       <div id="tab-search-results"></div>
     </div>
   </div>
@@ -1686,7 +1663,7 @@
   <!-- QR SHARE POPUP -->
   <div id="qr-popup" class="hidden">
     <div class="qr-popup-card">
-      <button id="qr-close" title="Zamknij">✕</button>
+      <button id="qr-close" title="Zamknij" data-i18n-title="common.close">✕</button>
       <div class="qr-popup-title" data-i18n="panel.sendToPhone" data-i18n-mode="text">Wyślij na telefon</div>
       <div id="qr-canvas-wrap"><canvas id="qr-canvas" width="0" height="0"></canvas></div>
       <div class="qr-popup-url" id="qr-popup-url"></div>
@@ -1711,7 +1688,10 @@
   <script src="compare.js"></script>
   <script src="power.js"></script>
   <script src="backup.js"></script>
+  <script src="forms.js"></script>
   <script src="motion.js"></script>
+  <script src="key-combo.js"></script>
+  <script src="shortcuts.js"></script>
   <script src="app-menu.js"></script>
 </body>
 </html>

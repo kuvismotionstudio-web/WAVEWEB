@@ -194,6 +194,206 @@ document.addEventListener('wheel', (e) => {
   document.addEventListener('scroll', clear, true);
 })();
 
+// === FORM FILLING ===
+// Tells the browser UI when an empty field for a name, an address, an e-mail
+// or a phone number gets the focus, so it can offer the data saved in
+// Settings. The data arrives here only after the user clicks that offer, and
+// goes only into empty, visible fields of the same form. Until a form is
+// sent, nothing goes to the UI but the field's position and which kinds of
+// field the form has; a form being sent is reported with what was typed into
+// its name and address fields, so the UI can ask whether to keep it.
+(() => {
+  const BY_AUTOCOMPLETE = {
+    'given-name': 'firstName', 'family-name': 'lastName', name: 'fullName', email: 'email',
+    tel: 'phone', 'tel-national': 'phone', organization: 'company',
+    'street-address': 'address', 'address-line1': 'address', 'address-level2': 'city',
+    'postal-code': 'zip', country: 'country', 'country-name': 'country',
+  };
+  // Never touched: payment, identity numbers, logins, codes, search
+  // (names are read with "_", "-" and "." turned into spaces)
+  const SKIP = /card|credit|\bcc\b|cvv|cvc|karta|karty|iban|konto|account.?n|pesel|\bnip\b|regon|passw|has[lł]o|login|user.?name|u[zż]ytkownik|nick|search|szukaj|captcha|\botp\b|token|coupon|promo|rabat|voucher|message|wiadomo|comment|komentarz|uwagi|subject|temat|paczkomat|punkt\w* (odbioru|nadania)|pickup.?point|locker|\bprefix\b|prefiks|kierunkow|(area|dial|calling).?code/;
+  // the second line of an address stays empty
+  const SECOND_LINE = /(line|address|adres|street|ulica) ?[23]\b|additional|dodatk|ci[aą]g dalszy/;
+  // First match wins, so the narrower kinds come first
+  const RULES = [
+    ['email', /e.?mail/],
+    ['phone', /phone|mobile|telefon|kom[oó]rk|\btel\b|tel.?(no|num|nr)/],
+    ['company', /company|organi[sz]ation|firma|firmy/],
+    ['fullName', /full.?name|your.?name|imi[eę] i nazw/],
+    ['firstName', /first.?name|given.?name|\bfname\b|imi[eę]/],
+    ['lastName', /last.?name|family.?name|surname|\blname\b|nazwisk/],
+    ['fullName', /\bname\b|odbiorc/],
+    ['flat', /flat|apartment|\bapt\b|(nr|numer).?(lokalu|mieszkania)|lokal\b|mieszkani/],
+    ['house', /house.?(no|num|nr)|building.?(no|num)|street.?(no|num)|(nr|numer).?(domu|budynku)/],
+    ['zip', /\bzip\b|zip.?code|postal|post.?code|kod.?poczt/],
+    ['city', /city|town|locality|miasto|miejscowo/],
+    ['country', /country|\bkraj\b|pa[nń]stwo/],
+    ['street', /street|ulica|\bul\b/],
+    ['address', /address|adres/],
+  ];
+  const TEXT_TYPES = new Set(['text', 'email', 'tel', '']);
+
+  function describe(el) {
+    let label = '';
+    try { label = Array.from(el.labels || []).map(l => l.textContent).join(' '); } catch (_) {}
+    return [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), label].filter(Boolean).join(' ').toLowerCase().replace(/[_\-.[\]]+/g, ' ').slice(0, 300);
+  }
+  function kindOf(el) {
+    if (!el || el.disabled || el.readOnly) return '';
+    const tag = el.tagName;
+    if (tag === 'INPUT') { if (!TEXT_TYPES.has(el.type)) return ''; } else if (tag !== 'SELECT' && tag !== 'TEXTAREA') return '';
+    const text = describe(el);
+    const tokens = String(el.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/);
+    if (tokens.some(token => /^cc-|password|one-time-code|username|address-line[23]/.test(token)) || SKIP.test(text) || SECOND_LINE.test(text)) return '';
+    let kind = '';
+    for (const token of tokens) if (BY_AUTOCOMPLETE[token]) { kind = BY_AUTOCOMPLETE[token]; break; }
+    if (!kind) {
+      if (el.type === 'email') kind = 'email';
+      else for (const [name, pattern] of RULES) if (pattern.test(text)) { kind = name; break; }
+    }
+    if (!kind && el.type === 'tel') kind = 'phone';
+    if (tag === 'SELECT' && kind !== 'country') return '';
+    // a box for "PL", not for the country's name
+    if (kind === 'country' && tag !== 'SELECT' && /country.?code|kod.?kraju/.test(text)) return '';
+    if (tag === 'TEXTAREA' && kind !== 'address' && kind !== 'street') return '';
+    return kind;
+  }
+  // A field the user can see: not hidden, not transparent, not a speck, not off the page
+  function visible(el) {
+    try { if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false; } catch (_) {}
+    const r = el.getBoundingClientRect();
+    return r.width > 8 && r.height > 8 && r.right + window.scrollX > 0 && r.bottom + window.scrollY > 0;
+  }
+  const scopeOf = el => el.form || el.closest('form') || document;
+  function fieldsIn(scope) {
+    const found = [];
+    scope.querySelectorAll('input, select, textarea').forEach(el => {
+      const kind = kindOf(el);
+      if (kind && visible(el)) found.push({ el, kind });
+    });
+    return found;
+  }
+
+  let last = null;      // the field the offer was made for
+  let shown = false;
+  let armed = false;    // a set has been picked with the arrow keys
+  const clear = () => { armed = false; if (shown) { shown = false; ipcRenderer.sendToHost('form-field-clear'); } };
+
+  // The offer from the keyboard: arrows pick a set, Enter takes it. Enter is
+  // left alone until an arrow was used, so sending a form works as always.
+  document.addEventListener('keydown', e => {
+    if (!shown || e.target !== last || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      armed = true;
+      ipcRenderer.sendToHost('form-key', e.key === 'ArrowDown' ? 'down' : 'up');
+    } else if (e.key === 'Enter' && armed) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      ipcRenderer.sendToHost('form-key', 'enter');
+    } else if (e.key === 'Escape') clear();
+  }, true);
+
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT' || el.value) { clear(); return; }
+    const kind = kindOf(el);
+    if (!kind || !visible(el)) { clear(); return; }
+    const scope = scopeOf(el);
+    const kinds = [...new Set(fieldsIn(scope).map(field => field.kind))];
+    // one lonely field is not a form to fill; next to a password it is a login
+    const hasPassword = !!scope.querySelector('input[type="password"]');
+    if (kinds.length < 2 || (hasPassword && kinds.length < 3)) { clear(); return; }
+    last = el;
+    shown = true;
+    const r = el.getBoundingClientRect();
+    ipcRenderer.sendToHost('form-field', { x: r.left, y: r.top, w: r.width, h: r.height, kinds });
+  }, true);
+  document.addEventListener('focusout', () => setTimeout(() => { if (document.activeElement !== last) clear(); }, 0), true);
+  document.addEventListener('input', e => { if (e.target === last) clear(); }, true);
+  document.addEventListener('scroll', clear, true);
+  window.addEventListener('pagehide', clear);
+
+  function put(el, value) {
+    if (!value) return false;
+    if (el.tagName === 'SELECT') {
+      if (el.selectedIndex > 0) return false;
+      const want = value.toLowerCase();
+      const names = /^(polska|poland|pl)$/.test(want) ? ['polska', 'poland', 'pl'] : [want];
+      const option = Array.from(el.options).find(o => names.includes(o.text.trim().toLowerCase()) || names.includes(String(o.value).trim().toLowerCase()));
+      if (!option) return false;
+      el.value = option.value;
+    } else {
+      if (el.value) return false;
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      // through the element's own setter, so pages built with frameworks notice
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+
+  // A form being sent: what was typed into its name and address fields goes
+  // to the UI, which may ask whether to keep it for next time.
+  document.addEventListener('submit', e => {
+    try {
+      const form = e.target;
+      if (!form || form.tagName !== 'FORM') return;
+      const got = {};
+      fieldsIn(form).forEach(({ el, kind }) => {
+        let value = el.tagName === 'SELECT' ? (el.selectedIndex > 0 ? el.options[el.selectedIndex].text : '') : el.value;
+        value = String(value || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+        if (value && !got[kind]) got[kind] = value;
+      });
+      const data = {};
+      ['firstName', 'lastName', 'email', 'phone', 'company', 'zip', 'city', 'country'].forEach(key => { if (got[key]) data[key] = got[key]; });
+      if (got.fullName && !data.firstName && !data.lastName) {
+        const words = got.fullName.split(' ');
+        data.lastName = words.length > 1 ? words.pop() : '';
+        data.firstName = words.join(' ');
+      }
+      const line = got.street || got.address || '';
+      if (got.house) {
+        data.street = line;
+        data.house = got.house + (got.flat ? '/' + got.flat : '');
+      } else {
+        // "Długa 5/12", "Długa 5 m. 12": the number comes off the end
+        const parts = line.match(/^(.*?\D)\s+(\d+\s?[a-zA-Z]?)(?:\s*(?:\/|m\.?|lok\.?)\s*(\d+\w?))?$/);
+        if (parts) { data.street = parts[1].trim(); data.house = parts[2].replace(/\s/g, '') + (parts[3] ? '/' + parts[3] : ''); }
+        else if (line) data.street = line;
+      }
+      Object.keys(data).forEach(key => { if (!data[key]) delete data[key]; });
+      if (Object.keys(data).length >= 4) ipcRenderer.sendToHost('form-seen', data);
+    } catch (_) {}
+  }, true);
+
+  ipcRenderer.on('form-fill', (_e, data) => {
+    if (!last || !last.isConnected || !data || typeof data !== 'object') return;
+    const get = key => String(data[key] == null ? '' : data[key]).trim();
+    const fields = fieldsIn(scopeOf(last));
+    const has = kind => fields.some(field => field.kind === kind);
+    const [houseNo, flatNo] = get('house').split('/').map(part => part.trim());
+    const line = [get('street'), get('house')].filter(Boolean).join(' ');
+    const values = {
+      firstName: get('firstName'), lastName: get('lastName'),
+      fullName: [get('firstName'), get('lastName')].filter(Boolean).join(' '),
+      email: get('email'), phone: get('phone'), company: get('company'),
+      // one field for the whole line, or the street and its number apart
+      street: has('house') ? get('street') : line,
+      address: has('house') ? get('street') : line,
+      house: has('flat') ? houseNo : get('house'),
+      flat: flatNo || '',
+      zip: get('zip'), city: get('city'), country: get('country'),
+    };
+    let filled = 0;
+    fields.forEach(({ el, kind }) => { if (put(el, values[kind])) filled++; });
+    clear();
+    ipcRenderer.sendToHost('form-filled', filled);
+  });
+})();
+
 // === STEALTH: Hide Electron from websites ===
 try {
   // navigator.webdriver = false

@@ -464,6 +464,8 @@
     const s = await window.electronAPI.memoryStats();
     el.textContent = `${tp('mem.pages', s.pages, { n: s.pages })} · ${fmtBytes(s.bytes)}`;
   }
+  // first drawn before the locale is loaded
+  window.addEventListener('i18n-applied', () => { settingsStats().catch(() => {}); });
   $('setting-memory')?.addEventListener('change', e => {
     settings.memory = e.target.checked;
     window.electronAPI.settingsSet(settings);
@@ -492,7 +494,7 @@
   // ---------- entry points ----------
   $('btn-memory')?.addEventListener('click', () => openMem());
   if (typeof CMD_COMMANDS !== 'undefined' && Array.isArray(CMD_COMMANDS)) {
-    CMD_COMMANDS.push({ name: tr('mem.title', 'Pamięć przeglądania'), desc: tr('mem.cmdDesc', 'Znajdź stronę po tym, co na niej było'), icon: '🧠', shortcut: 'Ctrl+Shift+F', action: () => openMem(), cat: 'Funkcje' });
-    CMD_COMMANDS.push({ name: tr('mem.timeCmd', 'Cofnij czas strony'), desc: tr('mem.versions', 'Jak ta strona wyglądała wcześniej'), icon: '⏪', action: () => { const tab = tabs.find(x => x.id === activeTabId); if (tab?.url) openTime(cleanUrl(tab.url)); }, cat: 'Funkcje' });
+    CMD_COMMANDS.push({ get name() { return tr('mem.title', 'Pamięć przeglądania'); }, get desc() { return tr('mem.cmdDesc', 'Znajdź stronę po tym, co na niej było'); }, icon: '🧠', shortcut: 'Ctrl+Shift+F', action: () => openMem(), get cat() { return t('cmd.cat.features'); } });
+    CMD_COMMANDS.push({ get name() { return tr('mem.timeCmd', 'Cofnij czas strony'); }, get desc() { return tr('mem.versions', 'Jak ta strona wyglądała wcześniej'); }, icon: '⏪', action: () => { const tab = tabs.find(x => x.id === activeTabId); if (tab?.url) openTime(cleanUrl(tab.url)); }, get cat() { return t('cmd.cat.features'); } });
   }
 })();

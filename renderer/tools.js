@@ -765,10 +765,10 @@ $('tab-group-bar')?.addEventListener('contextmenu', e => {
    EXTRA COMMANDS
    ============================================================ */
 CMD_COMMANDS.push(
-  { name: 'Tryb skupienia', desc: 'Timer z blokadą rozpraszających stron', icon: '⏱', action: () => focusOpen(), cat: 'Funkcje' },
-  { name: 'Pogrupuj karty według stron', desc: 'Karty z tej samej witryny trafiają do jednej grupy', icon: '📑', action: () => groupBySite(), cat: 'Karty' },
-  { name: 'Pokaż powitanie jeszcze raz', desc: 'Otwórz przewodnik z pierwszego uruchomienia', icon: '⭐', action: () => { localStorage.removeItem('ww_onboarded'); startOnboarding(); }, cat: 'Funkcje' },
-  { name: 'Sprawdź aktualizacje', desc: 'Poszukaj nowszej wersji WAVEWEB', icon: '🔄', action: () => wuCheckNow(), cat: 'Funkcje' },
+  cmdDef('focusMode', 'features', { icon: '⏱', action: () => focusOpen() }),
+  cmdDef('groupBySite', 'tabs', { icon: '📑', action: () => groupBySite() }),
+  cmdDef('welcome', 'features', { icon: '⭐', action: () => { localStorage.removeItem('ww_onboarded'); startOnboarding(); } }),
+  cmdDef('checkUpdates', 'features', { icon: '🔄', action: () => wuCheckNow() }),
 );
 $('btn-check-updates')?.addEventListener('click', () => wuCheckNow());
 

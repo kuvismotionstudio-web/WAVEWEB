@@ -230,7 +230,7 @@
       const fits = (v) => 4 + COUNT_BITS.byte + bytes.length * 8 <= DATA_CODEWORDS_TOTAL[v] * 8;
       let version = 1;
       while (version < 9 && !fits(version)) version++;
-      if (!fits(version)) throw new Error('QR: tekst za długi');
+      if (!fits(version)) throw new Error(typeof t === 'function' && t('ui.qrTooLong') !== 'ui.qrTooLong' ? t('ui.qrTooLong') : 'QR: tekst za długi');
 
       // Build bitstream
       const bits = [];

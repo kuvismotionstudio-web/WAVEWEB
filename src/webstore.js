@@ -8,6 +8,8 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 
 const ID_RE = /^[a-p]{32}$/;
+// an error with its English text beside the Polish one (main.js picks by language)
+const fail = (pl, en) => Object.assign(new Error(pl), { en });
 
 let rootDir = '';
 let stateFile = '';
@@ -80,7 +82,7 @@ function idFromKey(key) {
 
 // Returns { zip, publicKey } where publicKey is the key whose hash is the id
 function parseCrx(buf, expectedId) {
-  if (buf.length < 16 || buf.toString('latin1', 0, 4) !== 'Cr24') throw new Error('To nie jest plik CRX');
+  if (buf.length < 16 || buf.toString('latin1', 0, 4) !== 'Cr24') throw fail('To nie jest plik CRX', 'This is not a CRX file');
   const version = buf.readUInt32LE(4);
   if (version === 3) {
     const headerLen = buf.readUInt32LE(8);
@@ -98,7 +100,7 @@ function parseCrx(buf, expectedId) {
     const key = buf.subarray(16, 16 + keyLen);
     return { zip: buf.subarray(16 + keyLen + sigLen), publicKey: idFromKey(key) === expectedId ? key : null };
   }
-  throw new Error('Nieobsługiwana wersja CRX: ' + version);
+  throw fail('Nieobsługiwana wersja CRX: ' + version, 'Unsupported CRX version: ' + version);
 }
 
 // ----- ZIP (stored + deflate, no zip64) -----
@@ -108,13 +110,13 @@ function unzipTo(zip, destDir) {
   for (let i = zip.length - 22; i >= Math.max(0, zip.length - 65557); i--) {
     if (zip.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new Error('Uszkodzone archiwum rozszerzenia');
+  if (eocd < 0) throw fail('Uszkodzone archiwum rozszerzenia', 'The extension archive is damaged');
   const count = zip.readUInt16LE(eocd + 10);
   let p = zip.readUInt32LE(eocd + 16);
   const root = path.resolve(destDir);
 
   for (let n = 0; n < count; n++) {
-    if (zip.readUInt32LE(p) !== 0x02014b50) throw new Error('Uszkodzone archiwum rozszerzenia');
+    if (zip.readUInt32LE(p) !== 0x02014b50) throw fail('Uszkodzone archiwum rozszerzenia', 'The extension archive is damaged');
     const method = zip.readUInt16LE(p + 10);
     const compSize = zip.readUInt32LE(p + 20);
     const nameLen = zip.readUInt16LE(p + 28);
@@ -124,7 +126,7 @@ function unzipTo(zip, destDir) {
     const name = zip.toString('utf8', p + 46, p + 46 + nameLen);
     p += 46 + nameLen + extraLen + commentLen;
 
-    if (compSize === 0xffffffff || localOff === 0xffffffff) throw new Error('Archiwum ZIP64 nie jest obsługiwane');
+    if (compSize === 0xffffffff || localOff === 0xffffffff) throw fail('Archiwum ZIP64 nie jest obsługiwane', 'ZIP64 archives are not supported');
     const target = path.resolve(root, name);
     if (target !== root && !target.startsWith(root + path.sep)) continue; // path traversal
     if (name.endsWith('/')) { fs.mkdirSync(target, { recursive: true }); continue; }
@@ -136,7 +138,7 @@ function unzipTo(zip, destDir) {
     let data;
     if (method === 0) data = raw;
     else if (method === 8) data = zlib.inflateRawSync(raw);
-    else throw new Error('Nieobsługiwana kompresja w archiwum');
+    else throw fail('Nieobsługiwana kompresja w archiwum', 'Unsupported compression in the archive');
 
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, data);
@@ -217,14 +219,14 @@ async function download(id) {
     + `&prodversion=${process.versions.chrome}&acceptformat=crx2,crx3`
     + `&x=${encodeURIComponent(`id=${id}&installsource=ondemand&uc`)}`;
   const res = await net.fetch(url);
-  if (!res.ok) throw new Error(`Chrome Web Store odpowiedział ${res.status}`);
+  if (!res.ok) throw fail(`Chrome Web Store odpowiedział ${res.status}`, `The Chrome Web Store answered ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
-  if (!buf.length) throw new Error('Rozszerzenie niedostępne (może być płatne lub usunięte)');
+  if (!buf.length) throw fail('Rozszerzenie niedostępne (może być płatne lub usunięte)', 'The extension is not available (it may be paid or removed)');
   return buf;
 }
 
 async function install(id) {
-  if (!ID_RE.test(id)) throw new Error('Nieprawidłowy identyfikator rozszerzenia');
+  if (!ID_RE.test(id)) throw fail('Nieprawidłowy identyfikator rozszerzenia', 'This is not a valid extension ID');
   const crx = await download(id);
   const { zip, publicKey } = parseCrx(crx, id);
 
