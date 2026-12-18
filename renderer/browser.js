@@ -873,6 +873,8 @@ $('accent-custom-input')?.addEventListener('input', function () {
 // Load saved accent color
 const savedAccent = localStorage.getItem('ww_accent_color');
 if (savedAccent) selectAccent(savedAccent, false);
+// the active workspace may have an accent of its own (daily.js keeps this mirror)
+if (/^[0-9a-f]{6}$/i.test(localStorage.getItem('ww_ws_accent') || '')) applyAccent(localStorage.getItem('ww_ws_accent'));
 
 // ===== APPEARANCE: theme, density, new-tab background =====
 // Themes are palettes in style.css selected by <html data-theme>; these two
@@ -1020,7 +1022,7 @@ function updateClock() {
       greetEl.dataset.part = part.toLowerCase();
       const letters = [...t('startpage.greet' + part)].map((ch, i) =>
         ch === ' ' ? ' ' : `<span style="--i:${i}">${esc(ch)}</span>`).join('');
-      greetEl.innerHTML = `<span class="greet-icon">${GREET_ICONS[part]}</span><span class="greet-body"><span class="greet-text">${letters}</span><span class="greet-sub">${esc(t('startpage.greetSub' + part))}</span></span>`;
+      greetEl.innerHTML = `<span class="greet-icon"><span class="greet-bob">${GREET_ICONS[part]}</span></span><span class="greet-body"><span class="greet-text">${letters}</span><span class="greet-sub">${esc(t('startpage.greetSub' + part))}</span></span>`;
     }
   }
   wwLook.clock(now);
@@ -1870,8 +1872,8 @@ function closeTab(id) {
   if (splitContext?.enabled && splitContext.tabId === id) exitSplit(false);
 
   // Save to recently closed (if not incognito and has URL)
-  if (tab.url && !tab.incognito) {
-    closedTabs.unshift({ url: tab.url, title: tab.title || wwT('ui.newTab', null, 'Nowa karta') });
+  if (tab.url && !tab.incognito && !tab.movedOut) {
+    closedTabs.unshift({ url: tab.url, title: tab.title || wwT('ui.newTab', null, 'Nowa karta'), at: Date.now(), icon: typeof tab.favicon === 'string' && tab.favicon.length < 2000 ? tab.favicon : '' });
     if (closedTabs.length > 30) closedTabs.length = 30;
     localStorage.setItem('ww_closed_tabs', JSON.stringify(closedTabs));
   }
@@ -1960,6 +1962,9 @@ function resolveUrl(input) {
   input = (input || '').trim();
   if (!input) return '';
   if (/^https?:\/\//i.test(input)) return input;
+  // "yt cats": a keyword followed by a query picks the search engine
+  const viaKey = typeof wwDaily !== 'undefined' ? wwDaily.keyMatch(input) : null;
+  if (viaKey) return viaKey.url;
   if (/^localhost(:\d+)?/i.test(input) || /^\d{1,3}\.\d{1,3}\.\d{1,3}/.test(input)) return 'http://' + input;
   // any number of labels (pl.wikipedia.org, www.youtube.com), optional port, then a path, query, hash or the end
   if (/^[\w-]+(\.[\w-]+)*\.[a-z][\w-]+(:\d+)?([\/?#]|$)/i.test(input) && !input.includes(' ')) return 'https://' + input;
@@ -1970,6 +1975,7 @@ function resolveUrl(input) {
 function setUrlBar(url) {
   urlBar.value = url;
   setSecurityIcon(url);
+  if (typeof wwDaily !== 'undefined') wwDaily.shareRefresh(url);
 }
 
 const PHISHING_KEYWORDS = ['login', 'signin', 'verify', 'account', 'secure', 'update', 'confirm', 'password', 'banking', 'paypal'];
@@ -3968,7 +3974,7 @@ const CMD_COMMANDS = [
 
   cmdDef('zoomIn', 'view', { icon: '🔍', shortcut: 'Ctrl++', action: () => setZoom(0.1) }),
   cmdDef('zoomOut', 'view', { icon: '🔎', shortcut: 'Ctrl+-', action: () => setZoom(-0.1) }),
-  cmdDef('zoomReset', 'view', { icon: '1️⃣', shortcut: 'Ctrl+0', action: () => { const t = tabs.find(t => t.id === activeTabId); if (t?.webview) { t.zoom = 1; t.webview.setZoomFactor(1); } } }),
+  cmdDef('zoomReset', 'view', { icon: '1️⃣', shortcut: 'Ctrl+0', action: () => { const t = tabs.find(t => t.id === activeTabId); if (t?.webview) { t.zoom = 1; t.webview.setZoomFactor(1); if (typeof wwDaily !== 'undefined') wwDaily.zoomRemember(t); } } }),
   cmdDef('fullscreen', 'view', { icon: '⛶', shortcut: 'F11', action: () => toggleFullscreen() }),
   cmdDef('verticalTabs', 'view', { icon: '📐', action: () => toggleVerticalTabs() }),
   cmdDef('bookmarksBar', 'view', { icon: '🔖', action: () => toggleBookmarksBar() }),
@@ -4977,6 +4983,7 @@ function setZoom(delta) {
   clearTimeout(_zoomTimeout);
   _zoomTimeout = setTimeout(() => zoomIndicator.classList.add('hidden'), 1500);
   updateStatusBar();
+  if (typeof wwDaily !== 'undefined') wwDaily.zoomRemember(tab);
 }
 
 document.addEventListener('wheel', (e) => {
@@ -5425,6 +5432,7 @@ function showTabContextMenu(tabId, x, y) {
     { icon: '➕', label: t('ctxMenu.newTab'), action: () => createTab() },
     { icon: '🔄', label: t('ctxMenu.reload'), action: () => tab?.webview?.reload() },
     { icon: '📋', label: t('ctxMenu.duplicateTab'), action: () => { if (tab?.url) createTab(tab.url, tab.incognito); } },
+    ...(typeof wwDaily !== 'undefined' ? [{ icon: '↗', label: t('daily.outMenu'), disabled: !wwDaily.popOutAllowed(tab), action: () => wwDaily.popOut(tabId) }] : []),
     { icon: '🔇', label: t('ctxMenu.muteTab'), action: () => muteTab(tabId) },
     { icon: '🌙', label: t('ctxMenu.sleepTab'), disabled: !tab?.webview || tabId === activeTabId, action: async () => {
       const memKB = await sleepTab(tabId, { force: true }) ? (tabs.find(x => x.id === tabId)?.sleepMemKB || 0) : -1;
@@ -5456,6 +5464,7 @@ function showTabContextMenu(tabId, x, y) {
     { icon: '✕', label: t('ctxMenu.closeTab'), action: () => closeTab(tabId) },
     { label: t('ctxMenu.closeRight'), action: () => { const idx = tabs.findIndex(t => t.id === tabId); if (idx >= 0) tabs.filter((t,i) => i > idx).forEach(t => closeTab(t.id)); } },
     { label: t('ctxMenu.closeOthers'), action: () => { tabs.filter(t => t.id !== tabId).forEach(t => closeTab(t.id)); } },
+    ...(typeof wwDaily !== 'undefined' ? [{ icon: '♻', label: t('daily.closedMenu'), action: () => wwDaily.closedMenu(document.querySelector(`.tab[data-tab-id="${CSS.escape(tabId)}"]`)) }] : []),
     { separator: true },
     { label: t('ctxMenu.copyAllUrls'), action: () => {
       const urls = tabs.filter(t => t.url && t.incognito === tab?.incognito).map(t => t.url);
@@ -5806,7 +5815,7 @@ document.addEventListener('keydown', e => {
     case '-': e.preventDefault(); setZoom(-0.1); break;
     case '0': e.preventDefault(); {
       const tab = tabs.find(t => t.id === activeTabId);
-      if (tab?.webview) { tab.zoom = 1; tab.webview.setZoomFactor(1); updateStatusBar(); showToast(t('toast.zoomReset')); }
+      if (tab?.webview) { tab.zoom = 1; tab.webview.setZoomFactor(1); updateStatusBar(); showToast(t('toast.zoomReset')); if (typeof wwDaily !== 'undefined') wwDaily.zoomRemember(tab); }
       break;
     }
     default:
@@ -5853,6 +5862,10 @@ async function buildSuggestions(query) {
 
   const items = [];
   const q = query.toLowerCase();
+
+  // A search keyword says first where Enter will take you
+  const viaKey = typeof wwDaily !== 'undefined' ? wwDaily.keyMatch(query) : null;
+  if (viaKey) items.push({ type: 'keyword', icon: '🔍', title: viaKey.name + ': ' + viaKey.query, url: viaKey.url });
 
   // Calculator - detect math expressions
   const mathResult = calcMath(query);
@@ -7508,15 +7521,18 @@ async function renderScriptsPanel() {
       await window.electronAPI.userScriptsSave(scripts);
       renderScriptsPanel();
       showToast(t('toast.scriptDeleted'));
+      if (typeof wwDaily !== 'undefined') wwDaily.scriptsChanged();
     });
   });
 }
 
 let _editScriptIdx = -1;
+let _editScriptNew = false;   // the editor holds a script that is not saved yet
 function editScript(idx, script) {
   const editor = $('scripts-editor');
   if (!editor) return;
   _editScriptIdx = idx;
+  _editScriptNew = idx < 0;
   editor.classList.remove('hidden');
   $('scripts-list').classList.add('hidden');
   $('script-name').value = script?.name || '';
@@ -7524,12 +7540,13 @@ function editScript(idx, script) {
   $('script-pattern').value = script?.pattern || '*';
   $('script-code').value = script?.code || '';
   $('script-delete-btn')?.classList.toggle('hidden', idx < 0);
-  if (script) $('script-name').focus();
+  $('script-name').focus();
   editor.scrollTop = 0;
 }
 
 function closeScriptEditor() {
   _editScriptIdx = -1;
+  _editScriptNew = false;
   $('scripts-editor')?.classList.add('hidden');
   $('scripts-list')?.classList.remove('hidden');
 }
@@ -7537,7 +7554,7 @@ function closeScriptEditor() {
 $('scripts-add-btn')?.addEventListener('click', () => editScript(-1, null));
 $('script-cancel-btn')?.addEventListener('click', closeScriptEditor);
 $('scripts-save-btn')?.addEventListener('click', async () => {
-  if (_editScriptIdx < 0) return;
+  if (_editScriptIdx < 0 && !_editScriptNew) return;
   const scripts = await window.electronAPI.userScriptsGet() || [];
   const data = {
     name: $('script-name').value.trim(),
@@ -7547,12 +7564,13 @@ $('scripts-save-btn')?.addEventListener('click', async () => {
     enabled: true,
   };
   if (!data.name) { showToast(t('toast.scriptNameReq')); return; }
-  if (_editScriptIdx >= scripts.length) scripts.push(data);
+  if (_editScriptNew || _editScriptIdx >= scripts.length) scripts.push(data);
   else scripts[_editScriptIdx] = data;
   await window.electronAPI.userScriptsSave(scripts);
   closeScriptEditor();
   renderScriptsPanel();
   showToast(t('toast.scriptSaved'));
+  if (typeof wwDaily !== 'undefined') wwDaily.scriptsChanged();
 });
 
 $('script-delete-btn')?.addEventListener('click', async () => {
@@ -7565,9 +7583,11 @@ $('script-delete-btn')?.addEventListener('click', async () => {
   closeScriptEditor();
   renderScriptsPanel();
   showToast(t('toast.scriptDeleted'));
+  if (typeof wwDaily !== 'undefined') wwDaily.scriptsChanged();
 });
 
 window.renderScriptsPanel = renderScriptsPanel;
+window.editScript = editScript;   // daily.js opens the editor for "style for this site"
   const tabPreviewEl = document.getElementById('tab-preview');
   const tabPreviewImg = document.getElementById('tab-preview-img');
   const tabPreviewTitle = document.getElementById('tab-preview-title');

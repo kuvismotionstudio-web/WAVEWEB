@@ -1,0 +1,67 @@
+/* The window of a single page pulled out of the tabs. Colours come from the
+   main window's theme at the moment the page left it (popout.js). */
+:root {
+  --bg: #0b0b13; --bar: #12121c; --field: #191926;
+  --text: #f3f3fc; --dim: #a2a2c8; --accent: #ff1a35;
+  --line: rgba(255, 255, 255, 0.08); --hover: rgba(255, 255, 255, 0.07);
+  color-scheme: dark;
+}
+:root.light { --line: rgba(0, 0, 0, 0.10); --hover: rgba(0, 0, 0, 0.06); color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text);
+  font: 13px/1.3 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  overflow: hidden; user-select: none;
+}
+#bar {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  height: 44px; padding: 0 10px;
+  background: var(--bar); border-bottom: 1px solid var(--line);
+}
+.pb {
+  flex: none; width: 30px; height: 30px; display: grid; place-items: center;
+  border: 0; border-radius: 9px; background: transparent; color: var(--dim); cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.pb:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.pb:disabled { opacity: 0.35; cursor: default; }
+.pb:focus-visible, #address:focus-visible, #return:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#address {
+  flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; gap: 7px;
+  padding: 0 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--field); color: var(--dim); font: inherit; text-align: left; cursor: pointer;
+  position: relative; overflow: hidden; white-space: nowrap;
+}
+#address:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+#favicon { flex: none; width: 15px; height: 15px; border-radius: 3px; }
+#lock { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); opacity: 0.55; }
+#lock.secure { background: #2fbf71; opacity: 0.9; }
+#lock.plain { background: #e0a030; opacity: 0.9; }
+#host { flex: none; color: var(--text); font-weight: 600; }
+#rest { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: 0.75; margin-left: -7px; }
+#copied {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  padding: 3px 9px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 600;
+}
+#copied[hidden] { display: none; }
+#return {
+  flex: none; height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text);
+  font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: background-color 0.15s;
+}
+#return:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+#progress { flex: none; height: 2px; margin-top: -2px; position: relative; z-index: 2; overflow: hidden; }
+#progress[hidden] { display: none; }
+#progress::after {
+  content: ''; position: absolute; inset: 0; width: 40%;
+  background: var(--accent); border-radius: 2px;
+  animation: slide 1.1s ease-in-out infinite;
+}
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { #progress::after { animation: none; width: 100%; opacity: 0.6; } }
+#page { flex: 1; min-height: 0; width: 100%; background: #fff; }
+@media (max-width: 620px) { #return-text { display: none; } #return { padding: 0 9px; } }

@@ -166,6 +166,9 @@ const wwLook = (function () {
     return from <= to ? now >= from && now < to : now >= from || now < to;
   }
   function shownTheme() {
+    // the active workspace's own theme comes first (daily.js keeps this mirror)
+    const own = localStorage.getItem('ww_ws_theme') || '';
+    if (/^[a-z]{3,12}$/.test(own)) return own;
     if (look.schedule.on) return isDay(look.schedule) ? look.schedule.day : look.schedule.night;
     return localStorage.getItem('ww_theme') || 'default';
   }

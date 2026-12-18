@@ -125,6 +125,8 @@ function wsApply() {
     btn.querySelector('.ws-name').textContent = current.name;
   }
   updateTabGroups();
+  // a workspace may have a theme and an accent of its own
+  if (typeof wwDaily !== 'undefined') wwDaily.wsLookApply();
 }
 
 // Called by switchTab(): showing a tab from another workspace moves there.
@@ -199,12 +201,16 @@ function wsMenu() {
       dot.style.boxShadow = `0 0 10px ${item.color}`;
       const name = wwEl('span', 'ws-row-name', item.name);
       const count = wwEl('span', 'ws-count', String(tabs.filter(tab => tab.ws === item.id).length));
+      const paint = wwEl('button', 'ws-act' + (item.look ? ' ws-act-on' : ''), '◐');
+      paint.title = t('daily.wsLookTip');
+      paint.hidden = typeof wwDaily === 'undefined';
+      paint.addEventListener('click', e => { e.stopPropagation(); wwDaily.wsLookEdit(item, $('ws-switcher')); });
       const edit = wwEl('button', 'ws-act', '✎');
       edit.title = t('ws.rename');
       const del = wwEl('button', 'ws-act', '✕');
       del.title = t('ws.delete');
       del.hidden = ws.list.length < 2;
-      row.append(dot, name, count, edit, del);
+      row.append(dot, name, count, paint, edit, del);
       row.addEventListener('click', () => { wwPopClose(); wsSwitch(item.id); });
       edit.addEventListener('click', e => {
         e.stopPropagation();
@@ -612,7 +618,10 @@ $('btn-import-open')?.addEventListener('click', importOpen);
   if (Array.isArray(saved.workspaces) && saved.workspaces.length) {
     ws.list = saved.workspaces
       .filter(item => item && item.id && item.name)
-      .map(item => ({ id: String(item.id), name: String(item.name).slice(0, 24), color: String(item.color || WS_COLORS[0]) }));
+      .map(item => ({
+        id: String(item.id), name: String(item.name).slice(0, 24), color: String(item.color || WS_COLORS[0]),
+        ...(item.look && typeof item.look === 'object' ? { look: { theme: String(item.look.theme || '').slice(0, 20), accent: String(item.look.accent || '').slice(0, 6) } } : {}),
+      }));
     if (!ws.list.length) ws.list = [{ id: 'default', name: 'Główna', color: WS_COLORS[0] }];
   } else if (saved.lang === 'en') {
     ws.list[0].name = 'Main';

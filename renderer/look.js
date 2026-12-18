@@ -127,6 +127,6 @@ function errorRefresh() {
 /* Suggestion row for the address bar: the site's icon, falling back to a line icon. */
 function wwSuggestIcon(item) {
   const fallback = wwIconHtml(item.icon);
-  if (!item.url || item.type === 'search' || item.type === 'calc') return `<span class="suggest-icon">${fallback}</span>`;
+  if (!item.url || item.type === 'search' || item.type === 'keyword' || item.type === 'calc') return `<span class="suggest-icon">${fallback}</span>`;
   return `<span class="suggest-icon suggest-fav"><img src="${esc(siteFavicon(item.url))}" alt="" draggable="false" onerror="this.remove()" /></span>`;
 }

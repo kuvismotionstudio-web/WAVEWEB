@@ -93,6 +93,10 @@ npm run dev
 # Build the Windows installer (NSIS, x64)
 npm run build:win
 
+# Then wrap it in the installer with WAVEWEB's own window (dist/WAVEWEB-Installer-<version>.exe).
+# The NSIS file above stays the one automatic updates use.
+npm run build:setup
+
 # Build for other platforms
 npm run build
 npm run build:mac

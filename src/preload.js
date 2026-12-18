@@ -189,7 +189,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // User Scripts
   userScriptsGet: () => ipcRenderer.invoke('userscripts-get'),
   userScriptsSave: (scripts) => ipcRenderer.send('userscripts-save', scripts),
-  userScriptsInject: (webviewId, url) => ipcRenderer.send('userscripts-inject', webviewId, url),
+  userScriptsInject: (webviewId, url, opts) => ipcRenderer.send('userscripts-inject', webviewId, url, opts),
+
+  // Share menu
+  shareMail: (info) => ipcRenderer.send('share-mail', info),
+
+  // A tab in its own window
+  popoutOpen: (info) => ipcRenderer.invoke('popout-open', info),
+  onPopoutClosed: (cb) => ipcRenderer.on('popout-closed', (e, info) => cb(info)),
+  onPopoutReturned: (cb) => ipcRenderer.on('popout-returned', (e, info) => cb(info)),
 
   // Tab Preview
   capturePage: (webviewId) => ipcRenderer.invoke('capture-page', webviewId),

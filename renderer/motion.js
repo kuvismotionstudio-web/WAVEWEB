@@ -254,4 +254,5 @@ document.getElementById('status-zoom')?.addEventListener('click', () => {
   tab.webview.setZoomFactor(1);
   updateStatusBar();
   showToast(t('toast.zoomReset'));
+  if (typeof wwDaily !== 'undefined') wwDaily.zoomRemember(tab);
 });

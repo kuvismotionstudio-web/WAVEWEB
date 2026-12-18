@@ -209,17 +209,52 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
 
   /* ===================== IMPORT FROM OTHER BROWSERS ===================== */
   const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const roaming = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
   const BROWSERS = [
     { id: 'chrome', name: 'Google Chrome', dir: path.join(local, 'Google', 'Chrome', 'User Data') },
     { id: 'edge', name: 'Microsoft Edge', dir: path.join(local, 'Microsoft', 'Edge', 'User Data') },
     { id: 'brave', name: 'Brave', dir: path.join(local, 'BraveSoftware', 'Brave-Browser', 'User Data') },
+    { id: 'vivaldi', name: 'Vivaldi', dir: path.join(local, 'Vivaldi', 'User Data') },
+    // Opera: older versions keep a single profile right in the folder
+    { id: 'opera', name: 'Opera', dir: path.join(roaming, 'Opera Software', 'Opera Stable'), flat: true },
+    { id: 'operagx', name: 'Opera GX', dir: path.join(roaming, 'Opera Software', 'Opera GX Stable'), flat: true },
+    // Firefox keeps bookmarks and history together in places.sqlite
+    { id: 'firefox', name: 'Mozilla Firefox', dir: path.join(roaming, 'Mozilla', 'Firefox'), firefox: true },
   ];
   let sqlite = null;
   try { sqlite = require('node:sqlite'); } catch (_) {}
 
+  // Firefox profiles are listed in profiles.ini
+  function firefoxProfiles(base) {
+    let text = '';
+    try { text = fs.readFileSync(path.join(base, 'profiles.ini'), 'utf8'); } catch (_) { return []; }
+    const found = [];
+    text.split(/\r?\n\s*\r?\n/).forEach(block => {
+      if (!/^\s*\[Profile\d+\]/m.test(block)) return;
+      const get = name => { const m = block.match(new RegExp('^' + name + '=(.*)$', 'm')); return m ? m[1].trim() : ''; };
+      const rel = get('Path');
+      if (!rel) return;
+      found.push({ key: rel, name: get('Name') || rel, dir: get('IsRelative') === '0' ? rel : path.join(base, rel) });
+    });
+    return found;
+  }
+
   function listSources() {
     const sources = [];
     for (const browser of BROWSERS) {
+      if (browser.firefox) {
+        if (!sqlite) continue;
+        for (const profile of firefoxProfiles(browser.dir)) {
+          if (!fs.existsSync(path.join(profile.dir, 'places.sqlite'))) continue;
+          sources.push({ browser: browser.id, browserName: browser.name, profile: profile.key, profileName: profile.name.slice(0, 60), hasBookmarks: true, hasHistory: true, dir: profile.dir, firefox: true });
+        }
+        continue;
+      }
+      if (browser.flat) {
+        const hasBookmarks = fs.existsSync(path.join(browser.dir, 'Bookmarks'));
+        const hasHistory = !!sqlite && fs.existsSync(path.join(browser.dir, 'History'));
+        if (hasBookmarks || hasHistory) sources.push({ browser: browser.id, browserName: browser.name, profile: '.', profileName: '', hasBookmarks, hasHistory, dir: browser.dir });
+      }
       let entries;
       try { entries = fs.readdirSync(browser.dir, { withFileTypes: true }); } catch (_) { continue; }
       let names = {};
@@ -240,6 +275,7 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
           profileName: (names[entry.name] && names[entry.name].name) || entry.name,
           hasBookmarks,
           hasHistory,
+          dir,
         });
       }
     }
@@ -279,7 +315,38 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
     }
   }
 
-  ipcMain.handle('import-sources', () => listSources());
+  // Firefox may be running and holding its database, so a copy is read; the
+  // write-ahead log goes along, because the newest entries are still in it.
+  function readFirefox(dir, want) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'waveweb-import-'));
+    try {
+      const copy = path.join(tmp, 'places.sqlite');
+      fs.copyFileSync(path.join(dir, 'places.sqlite'), copy);
+      try { fs.copyFileSync(path.join(dir, 'places.sqlite-wal'), copy + '-wal'); } catch (_) {}
+      const db = new sqlite.DatabaseSync(copy);
+      try {
+        const web = row => /^https?:/i.test(row.url || '');
+        const out = { bookmarks: [], history: [] };
+        if (want.bookmarks) {
+          out.bookmarks = db.prepare(
+            'SELECT p.url AS url, b.title AS title FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk WHERE b.type = 1 ORDER BY b.dateAdded DESC'
+          ).all().filter(web).map(row => ({ url: row.url, title: row.title || row.url }));
+        }
+        if (want.history) {
+          // microseconds since 1970, reduced to milliseconds in SQL
+          out.history = db.prepare(
+            'SELECT url, title, CAST(last_visit_date / 1000 AS INTEGER) AS t FROM moz_places WHERE hidden = 0 AND last_visit_date IS NOT NULL ORDER BY last_visit_date DESC LIMIT 3000'
+          ).all().filter(web).map(row => ({ url: row.url, title: row.title || row.url, date: new Date(Number(row.t)).toISOString() }));
+        }
+        return out;
+      } finally { db.close(); }
+    } finally {
+      try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {}
+    }
+  }
+
+  // the folder stays here: the interface gets names only
+  ipcMain.handle('import-sources', () => listSources().map(({ dir, firefox, ...shown }) => shown));
 
   ipcMain.handle('import-run', (_e, request) => {
     const result = { bookmarks: 0, history: 0, errors: [] };
@@ -287,14 +354,20 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
     // Only profiles this module found itself; never a path from the renderer
     const source = listSources().find(item => item.browser === req.browser && item.profile === req.profile);
     if (!source) { result.errors.push('source'); return result; }
-    const dir = path.join(BROWSERS.find(browser => browser.id === source.browser).dir, source.profile);
+    const dir = source.dir;
+    // Firefox: one file holds both, so it is opened once
+    let fromFirefox = null;
+    if (source.firefox) {
+      try { fromFirefox = readFirefox(dir, { bookmarks: !!req.bookmarks, history: !!req.history }); }
+      catch (_) { if (req.bookmarks) result.errors.push('bookmarks'); if (req.history) result.errors.push('history'); return result; }
+    }
 
     if (req.bookmarks && source.hasBookmarks) {
       try {
         const bookmarks = loadJSON(files.bookmarks, []);
         const known = new Set(bookmarks.map(item => item.url));
         const now = new Date().toISOString();
-        for (const item of readBookmarks(dir)) {
+        for (const item of (fromFirefox ? fromFirefox.bookmarks : readBookmarks(dir))) {
           if (known.has(item.url)) continue;
           known.add(item.url);
           bookmarks.push({ ...item, date: now });
@@ -308,7 +381,7 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
       try {
         const history = loadJSON(files.history, []);
         const known = new Set(history.map(item => item.url));
-        for (const item of readHistory(dir)) {
+        for (const item of (fromFirefox ? fromFirefox.history : readHistory(dir))) {
           if (known.has(item.url)) continue;
           known.add(item.url);
           history.push(item);

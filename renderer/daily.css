@@ -1,0 +1,128 @@
+/* ===== WAVEWEB — everyday conveniences (daily.js) and two fixes ===== */
+
+/* ---------- fix: slide-out dock next to vertical tabs ----------
+   The hidden rail is moved left by its own width, but beside vertical tabs it
+   starts 230px in, so it used to stop on top of the tab list. */
+body.vertical-tabs.dock-auto #wave-dock {
+  transition: transform 0.34s cubic-bezier(0.2, 0.85, 0.25, 1), box-shadow 0.3s ease, opacity 0.18s ease;
+}
+body.vertical-tabs.dock-auto #wave-dock:not(.peek) { opacity: 0; pointer-events: none; }
+/* A slide-out dock floats over the page and no longer pushes it, so the page
+   has to step aside for the tab column itself (it used to lie under it). */
+body.vertical-tabs.dock-auto #content-area { margin-left: 220px; }
+body.vertical-tabs.dock-auto.dock-panel-open #dock-panel { margin-left: 314px; }
+body.vertical-tabs.dock-auto.dock-panel-open #content-area { margin-left: 0; }
+
+/* ---------- fix: the greeting icon redrew the page on every frame ----------
+   Its gentle bobbing ran on the picture inside the glowing badge, which the
+   browser could not hand to the graphics card. The same motion now runs on a
+   wrapper that is a layer of its own. */
+#newtab-greet .greet-icon svg { animation: none; }
+#newtab-greet .greet-bob {
+  display: grid; place-items: center;
+  animation: greetBob 5s ease-in-out 0.8s infinite;
+  will-change: transform;
+}
+body.nt-rest #newtab-greet .greet-bob,
+body.power-save #newtab-greet .greet-bob { animation-play-state: paused; }
+html[data-motion="off"] #newtab-greet .greet-bob { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #newtab-greet .greet-bob { animation: none; }
+}
+
+/* ---------- address bar: share ---------- */
+#btn-share:disabled { opacity: 0.3; pointer-events: none; }
+
+/* ---------- tab strip: recently closed ---------- */
+#btn-closed-tabs {
+  width: 28px; height: 28px; min-width: 28px; margin-left: 2px;
+  border: none; border-radius: var(--r-sm); background: transparent; color: var(--text-3);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: color var(--anim-fast), background var(--anim-fast), transform var(--anim-bounce);
+}
+#btn-closed-tabs:hover { color: var(--text-1); background: rgba(var(--ink-rgb), 0.07); }
+#btn-closed-tabs:active { transform: scale(0.9); }
+#btn-closed-tabs:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* beside vertical tabs the list is in the tab menu and the command palette */
+#tabsbar.vertical-mode #btn-closed-tabs { display: none; }
+
+#closed-menu { width: 340px; max-width: calc(100vw - 16px); }
+.dy-closed-list { display: flex; flex-direction: column; gap: 2px; max-height: 380px; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.dy-closed-row {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 7px 8px; border: 0; border-radius: 9px; background: transparent;
+  color: var(--text-1); font: inherit; text-align: left; cursor: pointer;
+}
+.dy-closed-row:hover, .dy-closed-row:focus-visible { background: rgba(var(--ink-rgb), 0.07); outline: none; }
+.dy-closed-icon {
+  flex: none; width: 22px; height: 22px; display: grid; place-items: center;
+  border-radius: 6px; background: rgba(var(--ink-rgb), 0.08); color: var(--text-2);
+  font-size: 11px; font-weight: 700; overflow: hidden;
+}
+.dy-closed-icon img { width: 16px; height: 16px; }
+.dy-closed-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dy-closed-name, .dy-closed-site { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dy-closed-name { font-size: 12.5px; }
+.dy-closed-site { font-size: 11px; color: var(--text-2); opacity: 0.75; }
+.dy-closed-ago { flex: none; font-size: 10.5px; color: var(--text-2); opacity: 0.75; font-variant-numeric: tabular-nums; }
+.dy-pop-foot { display: flex; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.dy-pop-foot .ww-btn { flex: 1; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.dy-empty { padding: 10px 4px; color: var(--text-3); font-size: 12px; }
+
+/* ---------- workspace look ---------- */
+#ws-look { width: 340px; }
+.dy-field > span { white-space: nowrap; }
+.dy-pop-note { margin: -2px 0 10px; color: var(--text-3); font-size: 11.5px; line-height: 1.45; }
+.dy-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 12.5px; color: var(--text-2); }
+.dy-field .settings-select { max-width: 170px; }
+.dy-dots { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.dy-dot {
+  width: 20px; height: 20px; padding: 0; border-radius: 50%;
+  border: 2px solid transparent; background-clip: padding-box; cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(var(--ink-rgb), 0.16);
+}
+.dy-dot.on { box-shadow: 0 0 0 2px var(--text-1); }
+.dy-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dy-dot-auto { background: var(--bg-4); color: var(--text-2); font-size: 10px; font-weight: 700; line-height: 1; }
+.ws-act.ws-act-on { color: var(--accent); }
+.dy-note {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 10px; padding: 10px 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.35); border-radius: 12px;
+  background: rgba(var(--accent-rgb), 0.08); color: var(--text-2); font-size: 12px; line-height: 1.45;
+}
+.dy-note span { flex: 1; min-width: 0; }
+.dy-note .settings-btn { flex: none; font-size: 11.5px; }
+
+/* ---------- settings rows ---------- */
+.dy-list { display: flex; flex-direction: column; gap: 5px; width: 100%; }
+.dy-list[hidden] { display: none; }
+.dy-item {
+  display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 5px 8px 5px 10px;
+  border: 1px solid var(--border); border-radius: 10px; background: rgba(var(--ink-rgb), 0.03);
+  font-size: 12.5px;
+}
+.dy-item-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.dy-item-name { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); }
+.dy-item-sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 11.5px; }
+.dy-key {
+  flex: none; min-width: 34px; padding: 2px 7px; text-align: center;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--bg-3);
+  color: var(--text-1); font: 600 11.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+.dy-form { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.dy-input {
+  flex: 0 1 150px; min-width: 0; height: 30px; padding: 0 10px;
+  border: 1px solid var(--border); border-radius: 9px; background: var(--bg-3);
+  color: var(--text-1); font: inherit; font-size: 12.5px; outline: none;
+}
+.dy-input::placeholder { color: var(--text-3); }
+.dy-input:focus { border-color: rgba(var(--accent-rgb), 0.6); }
+.dy-input.dy-grow { flex: 1 1 200px; }
+.dy-input.dy-short { flex: 0 0 82px; }
+.dy-form .settings-btn { flex: none; font-size: 12px; }
+.dy-color {
+  flex: none; width: 30px; height: 30px; padding: 0; border-radius: 9px; cursor: pointer;
+  border: 2px solid rgba(var(--ink-rgb), 0.18); background-clip: padding-box;
+}
+.dy-color:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

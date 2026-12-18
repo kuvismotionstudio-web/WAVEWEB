@@ -704,6 +704,8 @@ function createWindow() {
     if (isMainFrame && !isInPlace) endIncognitoSession();
   });
   mainWindow.on('closed', endIncognitoSession);
+  // tab windows never outlive the main window, however it was closed
+  mainWindow.on('closed', () => closePopouts());
 
   // Hold the window open just long enough to save the session and, if the
   // user asked for it, clear browsing data; then let it close for real.
@@ -712,6 +714,7 @@ function createWindow() {
     event.preventDefault();
     if (finishingSession) return;
     finishingSession = true;
+    closePopouts();
     const win = mainWindow;
     finishSession(win).finally(() => {
       sessionFinished = true;
@@ -1428,7 +1431,9 @@ function isBrowserShortcut(input, ctrl, key) {
   return PAGE_SHORTCUTS_CTRL.has(key);
 }
 
-function configureWebview(wc) {
+// popout: the window of a page that lives outside the tabs (see "A tab in its
+// own window"); its keys stay in that window instead of going to the main UI.
+function configureWebview(wc, popout) {
   const incognito = !wc.session.isPersistent();
   // Tabs are see-through, so a local file or a plain-text document that sets
   // no background would show the dark browser UI behind black text. Give
@@ -1452,6 +1457,7 @@ function configureWebview(wc) {
   wc.on('before-input-event', (event, input) => {
     // The Ctrl+Tab switcher commits when Ctrl is released; tell the UI.
     if (input.type !== 'keyDown') return;
+    if (popout) { popoutKey(popout, wc, event, input); return; }
     const ctrl = input.control || input.meta;
     const key = (input.key || '').toLowerCase();
     const sendToUi = () => {
@@ -2842,25 +2848,228 @@ ipcMain.handle('userscripts-get', () => loadJSON(userScriptsFile, []));
 ipcMain.on('userscripts-save', (e, scripts) => {
   saveJSON(userScriptsFile, scripts);
 });
-ipcMain.on('userscripts-inject', async (e, webviewId, url) => {
-  const scripts = loadJSON(userScriptsFile, []).filter(s => s.enabled && !s.deleted);
-  const matches = scripts.filter(s => {
-    if (!s.pattern || s.pattern === '*') return true;
-    try {
-      const pattern = s.pattern.replace(/\*/g, '.*');
-      return new RegExp('^' + pattern + '$', 'i').test(url);
-    } catch (_) { return false; }
-  });
-  if (matches.length === 0) return;
+// Which saved scripts and styles belong to an address. A pattern is an address
+// with * for "anything" (https://example.com/*), or just a site name:
+// "youtube.com" covers the site and its subdomains.
+function userScriptMatches(pattern, url) {
+  pattern = String(pattern || '').trim();
+  if (!pattern || pattern === '*') return true;
   try {
-    const wc = webContents.fromId(webviewId);
-    if (!wc || !wc.session.isPersistent()) return;
-    for (const s of matches) {
-      if (s.type === 'css') {
-        wc.insertCSS(s.code).catch(() => {});
-      } else {
-        wc.executeJavaScript(s.code).catch(() => {});
-      }
+    if (!/[*/:]/.test(pattern)) {
+      const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+      const want = pattern.toLowerCase().replace(/^www\./, '');
+      return host === want || host.endsWith('.' + want);
     }
-  } catch (_) {}
+    const body = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    return new RegExp('^' + body + '$', 'i').test(url);
+  } catch (_) { return false; }
+}
+// Styles inserted into the document a page shows now, so that an edited style
+// can replace its previous version without a reload.
+const userCssKeys = new Map();
+const userCssWatched = new WeakSet();
+ipcMain.on('userscripts-inject', async (e, webviewId, url, opts) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return;
+  let wc = null;
+  try { wc = webContents.fromId(webviewId); } catch (_) {}
+  if (!wc || wc.isDestroyed() || wc.getType() !== 'webview' || !wc.session.isPersistent()) return;
+  if (typeof url !== 'string' || !/^(https?|file):\/\//i.test(url)) return;
+  const restyle = !!(opts && opts.restyle);   // styles only, in place of the ones already there
+  const scripts = loadJSON(userScriptsFile, [])
+    .filter(s => s && s.enabled !== false && !s.deleted && typeof s.code === 'string' && s.code.trim() && userScriptMatches(s.pattern, url));
+  const old = userCssKeys.get(webviewId) || [];
+  userCssKeys.delete(webviewId);
+  if (restyle) {
+    for (const key of old) { try { await wc.removeInsertedCSS(key); } catch (_) {} }
+  }
+  const keys = [];
+  for (const s of scripts) {
+    if (wc.isDestroyed()) return;
+    if (s.type === 'css') {
+      try { keys.push(await wc.insertCSS(s.code)); } catch (_) {}
+    } else if (!restyle) {
+      wc.executeJavaScript(s.code).catch(() => {});
+    }
+  }
+  if (keys.length) {
+    userCssKeys.set(webviewId, keys);
+    if (!userCssWatched.has(wc)) {
+      userCssWatched.add(wc);
+      wc.once('destroyed', () => userCssKeys.delete(webviewId));
+    }
+  }
+});
+
+// ===== SHARE =====
+// "Send by e-mail" opens the system's mail program with the title and address
+ipcMain.on('share-mail', (e, info) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents || !info) return;
+  const url = typeof info.url === 'string' && /^https?:\/\//i.test(info.url) ? info.url.slice(0, 4000) : '';
+  if (!url) return;
+  const title = typeof info.title === 'string' ? info.title.slice(0, 200) : '';
+  shell.openExternal('mailto:?subject=' + encodeURIComponent(title || url) + '&body=' + encodeURIComponent(url)).catch(() => {});
+});
+
+// ===== A TAB IN ITS OWN WINDOW =====
+// A plain window for one page: back, forward, reload, the address and a way
+// back to the tabs. It shares the normal session (logins, ad blocker). The page
+// is loaded again when it moves, because a page cannot change windows.
+const popouts = new Map();   // id of the window's own webContents -> { win, init, url, title, returned }
+const isWebUrl = url => typeof url === 'string' && /^https?:\/\//i.test(url) && url.length <= 8000;
+
+function popoutKey(win, wc, event, input) {
+  const ctrl = input.control || input.meta;
+  const key = (input.key || '').toLowerCase();
+  const take = fn => { event.preventDefault(); try { fn(); } catch (_) {} };
+  const plain = !ctrl && !input.alt && !input.shift;
+  if ((ctrl && !input.shift && !input.alt && key === 'r') || (plain && input.key === 'F5')) return take(() => wc.reload());
+  if (ctrl && !input.shift && !input.alt && key === 'w') return take(() => win.close());
+  if (input.alt && !ctrl && input.key === 'ArrowLeft') return take(() => { if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); });
+  if (input.alt && !ctrl && input.key === 'ArrowRight') return take(() => { if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); });
+  if (plain && input.key === 'F11') return take(() => win.setFullScreen(!win.isFullScreen()));
+}
+
+function popoutMenu(win, wc, params) {
+  const pl = (loadJSON(settingsFile, {}).lang || 'pl') === 'pl';
+  const L = (a, b) => (pl ? a : b);
+  const items = [];
+  if (isWebUrl(params.linkURL)) {
+    items.push(
+      { label: L('Otwórz link w głównym oknie', 'Open link in the main window'), click: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('open-link-newtab', params.linkURL, false); } },
+      { label: L('Kopiuj adres linku', 'Copy link address'), click: () => clipboard.writeText(params.linkURL) },
+      { type: 'separator' },
+    );
+  }
+  if (params.isEditable) {
+    items.push({ role: 'cut', label: L('Wytnij', 'Cut') }, { role: 'copy', label: L('Kopiuj', 'Copy') }, { role: 'paste', label: L('Wklej', 'Paste') }, { type: 'separator' });
+  } else if (params.selectionText) {
+    items.push({ role: 'copy', label: L('Kopiuj', 'Copy') }, { type: 'separator' });
+  }
+  items.push(
+    { label: L('Wstecz', 'Back'), enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() },
+    { label: L('Dalej', 'Forward'), enabled: wc.navigationHistory.canGoForward(), click: () => wc.navigationHistory.goForward() },
+    { label: L('Odśwież', 'Reload'), click: () => wc.reload() },
+    { type: 'separator' },
+    { label: L('Kopiuj adres strony', 'Copy page address'), click: () => clipboard.writeText(wc.getURL()) },
+  );
+  Menu.buildFromTemplate(items).popup({ window: win });
+}
+
+// When the main window goes, so do these; their pages land on the list of
+// recently closed tabs first.
+function closePopouts() {
+  popouts.forEach(entry => {
+    if (!entry.returned && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('popout-closed', { url: entry.url, title: entry.title });
+    }
+    entry.returned = true;
+    try { entry.win.destroy(); } catch (_) {}
+  });
+}
+
+ipcMain.handle('popout-open', (e, info) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return false;
+  if (!info || !isWebUrl(info.url) || popouts.size >= 12) return false;
+  const { screen } = require('electron');
+  const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const color = (v, fallback) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : fallback);
+  const look = info.look && typeof info.look === 'object' ? info.look : {};
+  const labels = {};
+  if (info.labels && typeof info.labels === 'object') {
+    ['back', 'forward', 'reload', 'copy', 'copied', 'ret', 'retTip'].forEach(key => { labels[key] = str(info.labels[key], 120); });
+  }
+  const init = {
+    url: info.url,
+    title: str(info.title, 300),
+    labels,
+    look: {
+      bg: color(look.bg, '#0b0b13'), bar: color(look.bar, '#12121c'), field: color(look.field, '#191926'),
+      text: color(look.text, '#f3f3fc'), dim: color(look.dim, '#a2a2c8'), accent: color(look.accent, '#ff1a35'),
+      light: !!look.light,
+    },
+  };
+  const at = Number.isFinite(info.x) && Number.isFinite(info.y) ? { x: Math.round(info.x), y: Math.round(info.y) } : screen.getCursorScreenPoint();
+  const area = screen.getDisplayNearestPoint(at).workArea;
+  const width = Math.min(1100, area.width), height = Math.min(760, area.height);
+  const win = new BrowserWindow({
+    x: Math.max(area.x, Math.min(at.x - 160, area.x + area.width - width)),
+    y: Math.max(area.y, Math.min(at.y - 20, area.y + area.height - height)),
+    width, height, minWidth: 480, minHeight: 360,
+    backgroundColor: init.look.bg,
+    title: init.title || 'WAVEWEB',
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'popout-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: true,
+      spellcheck: true,
+    },
+  });
+  win.removeMenu();
+  const id = win.webContents.id;
+  const entry = { win, init, url: init.url, title: init.title, returned: false };
+  popouts.set(id, entry);
+  win.webContents.on('will-attach-webview', (event, prefs, params) => {
+    // the one page of this window: normal session, the same page helper as a tab
+    if (params.partition) { event.preventDefault(); return; }
+    prefs.preload = path.join(__dirname, 'webview-preload.js');
+    delete prefs.preloadURL;
+    prefs.nodeIntegration = false;
+    prefs.contextIsolation = true;
+  });
+  win.webContents.on('did-attach-webview', (_event, contents) => {
+    entry.page = contents;
+    configureWebview(contents, win);
+    contents.on('context-menu', (_e, params) => popoutMenu(win, contents, params));
+  });
+  // the same keys work while the focus is on the window's bar
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !entry.page || entry.page.isDestroyed()) return;
+    popoutKey(win, entry.page, event, input);
+  });
+  // the window's own page stays what it is
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.once('ready-to-show', () => win.show());
+  win.on('closed', () => {
+    popouts.delete(id);
+    if (!entry.returned && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('popout-closed', { url: entry.url, title: entry.title });
+    }
+  });
+  win.loadFile(path.join(__dirname, '../renderer/popout.html'));
+  return true;
+});
+ipcMain.handle('popout-init', (e) => {
+  const entry = popouts.get(e.sender.id);
+  return entry ? entry.init : null;
+});
+ipcMain.on('popout-state', (e, state) => {
+  const entry = popouts.get(e.sender.id);
+  if (!entry || !state) return;
+  if (isWebUrl(state.url)) entry.url = state.url;
+  if (typeof state.title === 'string') {
+    entry.title = state.title.slice(0, 300);
+    try { entry.win.setTitle(entry.title || 'WAVEWEB'); } catch (_) {}
+  }
+});
+ipcMain.on('popout-visit', (e, visit) => {
+  if (!popouts.has(e.sender.id) || !visit || !isWebUrl(visit.url)) return;
+  const history = loadJSON(historyFile, []);
+  const title = typeof visit.title === 'string' && visit.title.trim() ? visit.title.trim().slice(0, 300) : visit.url;
+  history.unshift({ url: visit.url, title, date: new Date().toISOString() });
+  saveJSON(historyFile, history.slice(0, 5000));
+});
+ipcMain.on('popout-return', (e) => {
+  const entry = popouts.get(e.sender.id);
+  if (!entry) return;
+  entry.returned = true;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('popout-returned', { url: entry.url, title: entry.title });
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+  try { entry.win.close(); } catch (_) {}
 });
