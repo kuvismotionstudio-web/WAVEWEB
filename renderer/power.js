@@ -12,6 +12,7 @@
   let battery = null;   // { charging, level }, or null when it cannot be read
   let bound = null;     // the battery object whose events are listened to
   let active = false;
+  let calm = false;     // decoration is off: the saver, or the user's "animations" choice
   let paused = false;   // switched off by hand; comes back by itself next time
 
   const mode = () => (MODES.includes(settings.powerSaver) ? settings.powerSaver : 'low');
@@ -28,11 +29,15 @@
     const want = wanted();
     if (!want) paused = false;
     const on = want && !paused;
+    const still = on || wwLook.calm();
+    if (still !== calm) {
+      calm = still;
+      window.wwPowerSave = still;
+      document.body.classList.toggle('power-save', still);
+      window.dispatchEvent(new Event('ww-power-save'));
+    }
     if (on !== active) {
       active = on;
-      window.wwPowerSave = on;
-      document.body.classList.toggle('power-save', on);
-      window.dispatchEvent(new Event('ww-power-save'));
       if (on && !quiet) showToast(t('power.on'), 5000);
     }
     if (pill) {
@@ -77,6 +82,7 @@
   // What other parts of the browser ask: is the saver on, and how soon tabs sleep
   window.wwPower = {
     refresh,
+    sync() { apply(true); },
     get active() { return active; },
     sleepMinutes(chosen) { return active ? 5 : chosen; },
   };

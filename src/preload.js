@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
   // Window
@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // History
   historyGet: () => ipcRenderer.invoke('history-get'),
   historyAdd: (entry) => ipcRenderer.send('history-add', entry),
+  historyTitle: (info) => ipcRenderer.send('history-title', info),
   historyDelete: (url) => ipcRenderer.send('history-delete', url),
   historyClearRange: (ms) => ipcRenderer.send('history-clear-range', ms),
   historyClear: () => ipcRenderer.send('history-clear'),
@@ -192,6 +193,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Tab Preview
   capturePage: (webviewId) => ipcRenderer.invoke('capture-page', webviewId),
+  // Appearance: size of the whole interface, colour of a site icon
+  uiZoom: (factor) => { const f = Number(factor); if (f >= 0.8 && f <= 1.5) webFrame.setZoomFactor(f); },
+  faviconData: (url) => ipcRenderer.invoke('favicon-data', url),
 
   // Auto Updater
   updateCheck: () => ipcRenderer.send('update-check'),

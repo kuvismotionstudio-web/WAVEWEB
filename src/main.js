@@ -966,7 +966,22 @@ ipcMain.on('window-toggle-fullscreen', () => {
 ipcMain.handle('window-is-fullscreen', () => mainWindow?.isFullScreen() ?? false);
 
 // History
-ipcMain.handle('history-get', () => loadJSON(historyFile, []));
+// Older versions saved a page opened in a fresh tab under the tab's placeholder
+// title; such entries are shown by their address.
+const BLANK_TITLES = new Set(['Nowa karta', 'New tab', 'New Tab']);
+const hostOf = (url) => { try { return new URL(url).hostname || url; } catch (_) { return url; } };
+ipcMain.handle('history-get', () => loadJSON(historyFile, []).map(h => (h && BLANK_TITLES.has(h.title) ? { ...h, title: hostOf(h.url) } : h)));
+// The title and icon of a page arrive after its visit was saved
+ipcMain.on('history-title', (e, info) => {
+  if (!info || typeof info.url !== 'string') return;
+  const history = loadJSON(historyFile, []);
+  const entry = history.find(h => h && h.url === info.url);   // newest first
+  if (!entry || Date.now() - new Date(entry.date).getTime() > 5 * 60 * 1000) return;
+  let changed = false;
+  if (typeof info.title === 'string' && info.title && entry.title !== info.title) { entry.title = info.title.slice(0, 300); changed = true; }
+  if (typeof info.favicon === 'string' && info.favicon && info.favicon.length <= 2000 && entry.favicon !== info.favicon) { entry.favicon = info.favicon; changed = true; }
+  if (changed) saveJSON(historyFile, history);
+});
 ipcMain.on('history-add', (e, entry) => {
   const history = loadJSON(historyFile, []);
   history.unshift({ ...entry, date: new Date().toISOString() });
@@ -1594,6 +1609,26 @@ ipcMain.handle('capture-page', async (e, webviewId) => {
     if (!wc) return null;
     const image = await wc.capturePage({ x: 0, y: 0, width: 1280, height: 720 });
     return image.toDataURL({ mimeType: 'image/jpeg', quality: 0.7 });
+  } catch (_) {
+    return null;
+  }
+});
+
+// The bytes of a site icon, for the "tab colour from the site icon" option: the
+// interface cannot read the pixels of a picture from another site, so it asks
+// for them here. The icon is fetched the way the tab strip already loads it
+// (same session, so it normally comes from the cache); nothing goes anywhere else.
+ipcMain.handle('favicon-data', async (e, url) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return null;
+  if (typeof url !== 'string' || url.length > 4000 || !/^https?:\/\//i.test(url)) return null;
+  try {
+    const res = await session.defaultSession.fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!buf.length || buf.length > 1500000) return null;
+    const type = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const mime = /^image\/[a-z0-9.+-]+$/.test(type) ? type : 'image/x-icon';
+    return 'data:' + mime + ';base64,' + buf.toString('base64');
   } catch (_) {
     return null;
   }

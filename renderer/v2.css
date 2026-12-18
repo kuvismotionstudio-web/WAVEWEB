@@ -360,3 +360,53 @@ body.power-save #newtab-bg .newtab-orb { translate: none; transition: none; }
 .bk-auto-pass { margin-top: 0; }
 .bk-now { margin-top: 10px; }
 .bk-now:disabled { opacity: 0.5; cursor: default; }
+
+/* ============================================================
+   Fixes from the interface review
+   ============================================================ */
+/* Bookmarks: export / import are ordinary pill buttons, not 28px icon squares */
+#browser-body .side-panel .bm-tools { display: flex; gap: 8px; padding: 8px 0 2px; }
+
+/* Extensions: the "paste a link" field has no search icon under its text */
+#browser-body .side-panel .ws-install-wrap::before { display: none; }
+
+/* QR window: the close button belongs to the card */
+.qr-popup-card { position: relative; }
+
+/* History: the hover buttons no longer reserve a third of the row, so titles
+   and addresses get the room; on hover they take the place of the time. */
+#browser-body .side-panel #history-list .panel-item-actions {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+#browser-body .side-panel #history-list .panel-item:hover .panel-item-actions,
+#browser-body .side-panel #history-list .panel-item:focus-within .panel-item-actions { pointer-events: auto; opacity: 1; }
+#browser-body .side-panel #history-list .hist-time { transition: opacity var(--anim-fast, 0.12s); }
+#browser-body .side-panel #history-list .panel-item:hover .hist-time,
+#browser-body .side-panel #history-list .panel-item:focus-within .hist-time { opacity: 0; }
+#browser-body .side-panel #history-list .panel-item:hover .panel-item-info,
+#browser-body .side-panel #history-list .panel-item:focus-within .panel-item-info {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent calc(100% - 20px));
+  mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent calc(100% - 20px));
+}
+
+/* Check boxes in the small windows follow the dark interface instead of being white squares */
+.imp-check input[type="checkbox"], #focus-modal input[type="checkbox"], #forms-modal input[type="checkbox"], #backup-modal input[type="checkbox"] {
+  accent-color: var(--accent);
+  color-scheme: dark;
+}
+[data-theme="light"] :is(.imp-check, #focus-modal, #forms-modal, #backup-modal) input[type="checkbox"] { color-scheme: light; }
+
+/* Settings: rows with a long explanation and a wide list put the list underneath */
+#browser-body .side-panel .settings-row:has(> #setting-ai-provider),
+#browser-body .side-panel .settings-row:has(> #setting-ai-local-model) { flex-wrap: wrap; row-gap: 10px; }
+#browser-body .side-panel .settings-row:has(> #setting-ai-provider) > .settings-label,
+#browser-body .side-panel .settings-row:has(> #setting-ai-local-model) > .settings-label { flex: 1 1 100%; }
+#browser-body .side-panel #setting-ai-provider,
+#browser-body .side-panel #setting-ai-local-model { max-width: none; width: 100%; }
+
+/* Downloads: the line under a file name wraps instead of being cut */
+#browser-body .side-panel .dl-meta { white-space: normal; overflow: visible; text-overflow: clip; }

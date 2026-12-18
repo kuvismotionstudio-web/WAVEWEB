@@ -828,6 +828,7 @@ const ACCENT_SECONDARY = {
   'ff1a35': 'ff4444',
   'ff8844': 'ffd060',
   'ffd060': 'ff8844',
+  'ff2bd1': '2bd9ff',
 };
 function hexToRgbTriplet(hex) {
   const n = parseInt(hex, 16);
@@ -876,22 +877,20 @@ if (savedAccent) selectAccent(savedAccent, false);
 // ===== APPEARANCE: theme, density, new-tab background =====
 // Themes are palettes in style.css selected by <html data-theme>; these two
 // also bring their own accent when picked.
-const THEME_ACCENT = { default: 'ff1a35', ocean: '0078d4', sunset: 'ff7a3d', forest: '2fbf71', lavender: '9b7bff' };
-const THEMES = ['default', 'ocean', 'sunset', 'forest', 'lavender', 'graphite', 'amoled', 'light', 'system'];
+const THEME_ACCENT = { default: 'ff1a35', ocean: '0078d4', sunset: 'ff7a3d', forest: '2fbf71', lavender: '9b7bff', fjord: '7fb2d9', mocha: 'd9a36a', neon: 'ff2bd1', paper: 'c2552d' };
+const THEMES = ['default', 'ocean', 'sunset', 'forest', 'lavender', 'graphite', 'amoled', 'fjord', 'mocha', 'neon', 'light', 'paper', 'custom', 'system'];
 const systemLightQuery = matchMedia('(prefers-color-scheme: light)');
 
 function applyTheme(theme) {
   if (!THEMES.includes(theme)) theme = 'default';
-  const resolved = theme === 'system' ? (systemLightQuery.matches ? 'light' : 'default') : theme;
-  if (resolved === 'default') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = resolved;
   // Mirrored to localStorage so the next start paints the right theme
   // before the settings file has loaded.
   localStorage.setItem('ww_theme', theme);
+  // appearance.js paints it: the chosen theme, the one for this time of day,
+  // or the user's own colours
+  wwLook.paintTheme();
 }
-systemLightQuery.addEventListener('change', () => {
-  if (localStorage.getItem('ww_theme') === 'system') applyTheme('system');
-});
+systemLightQuery.addEventListener('change', () => wwLook.paintTheme());
 
 function applyDensity(compact) {
   if (compact) document.documentElement.dataset.density = 'compact';
@@ -927,18 +926,24 @@ function setWallpaperBlob(blob) {
 function applyNewtabBackground() {
   let effect = settings.bgEffect || 'gradient';
   if (effect === 'none') effect = 'solid'; // legacy value
-  if (!['gradient', 'solid', 'image'].includes(effect)) effect = 'gradient';
+  if (!['gradient', 'solid', 'image', 'preset'].includes(effect)) effect = 'gradient';
   const dim = Number.isFinite(settings.bgDim) ? settings.bgDim : 35;
   const blur = Number.isFinite(settings.bgBlur) ? settings.bgBlur : 0;
   const root = document.documentElement;
   root.style.setProperty('--nt-dim', String(dim / 100));
   root.style.setProperty('--nt-blur', blur + 'px');
+  // A background from the gallery is drawn by the layer that shows a custom image
+  const preset = effect === 'preset' ? wwLook.preset() : null;
+  if (preset) { root.dataset.ntpreset = preset.id; root.style.setProperty('--nt-preset', preset.css); }
+  else { delete root.dataset.ntpreset; root.style.removeProperty('--nt-preset'); }
   // "Custom image" without an image yet keeps the animated gradient
-  root.dataset.ntbg = (effect === 'image' && !_wallpaperUrl) ? 'gradient' : effect;
+  root.dataset.ntbg = preset ? 'image' : (effect === 'image' && !_wallpaperUrl) ? 'gradient' : effect;
   if ($('setting-bg-effect')) $('setting-bg-effect').value = effect;
   if ($('setting-bg-dim')) $('setting-bg-dim').value = dim;
   if ($('setting-bg-blur')) $('setting-bg-blur').value = blur;
-  if ($('wallpaper-settings')) $('wallpaper-settings').hidden = effect !== 'image';
+  if ($('wallpaper-settings')) $('wallpaper-settings').hidden = effect !== 'image' && effect !== 'preset';
+  if ($('wallpaper-file-row')) $('wallpaper-file-row').hidden = effect !== 'image';
+  if ($('bg-gallery')) $('bg-gallery').hidden = effect !== 'preset';
   const status = $('wallpaper-status');
   if (status) {
     status.dataset.i18n = _wallpaperUrl ? 'settingsLbl.wallpaperSet' : 'settingsLbl.wallpaperNone';
@@ -1018,6 +1023,7 @@ function updateClock() {
       greetEl.innerHTML = `<span class="greet-icon">${GREET_ICONS[part]}</span><span class="greet-body"><span class="greet-text">${letters}</span><span class="greet-sub">${esc(t('startpage.greetSub' + part))}</span></span>`;
     }
   }
+  wwLook.clock(now);
 }
 updateClock();
 setInterval(updateClock, 1000);
@@ -1519,6 +1525,12 @@ function openPanel(name) {
   if (name === 'bookmarks') loadBookmarksPanel();
   if (name === 'downloads') { renderActiveSection(); _refreshDlSummary(); loadDownloadsHistory(); }
   if (name === 'passwords') loadPasswordsPanel();
+  // these were drawn only by their toolbar buttons, so the command palette opened them empty
+  if (name === 'notes') renderNotesList();
+  if (name === 'sessions') renderSessionsList();
+  if (name === 'scripts') renderScriptsPanel();
+  if (name === 'extensions') renderExtensionsList();
+  if (name === 'privacy' && typeof renderPrivacyPanel === 'function') renderPrivacyPanel();
   if (name === 'ai-sidebar') {
     if (aiPipeline) $('ai-api-setup').classList.add('hidden');
     else $('ai-api-setup').classList.remove('hidden');
@@ -1697,6 +1709,8 @@ function attachWebview(tab, url) {
   wv.addEventListener('did-start-loading', () => onStartLoading(tab.id));
   wv.addEventListener('did-stop-loading', () => {
     onStopLoading(tab.id);
+    // a page that never announced a title
+    if (!tab.pageFresh) { try { const got = wv.getTitle(); if (got) pageTitleArrived(tab, got); } catch (_) {} }
     applyDarkMode(wv, getHost(tab.url));
   });
   if (typeof memoryHook === 'function') memoryHook(tab, wv);
@@ -1707,11 +1721,14 @@ function attachWebview(tab, url) {
   });
   wv.addEventListener('page-title-updated', e => {
     setTabTitle(tab.id, e.title);
+    pageTitleArrived(tab, e.title);
   });
   wv.addEventListener('page-favicon-updated', e => {
-    if (e.favicons?.[0]) setTabFavicon(tab.id, e.favicons[0]);
+    if (e.favicons?.[0]) { setTabFavicon(tab.id, e.favicons[0]); pageIconArrived(tab, e.favicons[0]); }
   });
   wv.addEventListener('did-navigate', e => {
+    // a new document: the tab still carries the title and icon of the previous one
+    tab.pageFresh = false;
     onNavigated(tab.id, e.url);
     if (e.url && !e.url.startsWith('about:')) {
       if (!tab.incognito) {
@@ -1772,12 +1789,18 @@ function attachWebview(tab, url) {
   if (typeof wwTabWebviewAttached === 'function') wwTabWebviewAttached(tab, wv);
 }
 
+// The new tab page is one element shared by all tabs, so the text typed in its
+// search field is kept per tab: a new tab starts empty, and an unfinished
+// query comes back when you return to the tab it was typed in.
+function newtabDraftShow(tab) { $('newtab-input').value = (tab && tab.ntDraft) || ''; }
+
 function switchTab(id) {
   if (typeof closePeek === 'function') closePeek(true);
   if (splitContext?.enabled && splitContext.tabId !== id) exitSplit();
   // Tab sleeping measures idle time from the moment a tab was last on screen
   const prevTab = tabs.find(t => t.id === activeTabId);
   if (prevTab) prevTab.lastActive = Date.now();
+  if (prevTab && prevTab.id !== id) prevTab.ntDraft = (prevTab.webview || prevTab.url) ? '' : $('newtab-input').value;
   if (prevTab && prevTab.id !== id && typeof canvasRememberTab === 'function') canvasRememberTab(prevTab);
   activeTabId = id;
 
@@ -1798,8 +1821,8 @@ function switchTab(id) {
   // A sleeping tab gets its page back the moment it is shown again
   if (tab.sleeping && !tab.webview && tab.url) attachWebview(tab, tab.url);
   updateStatusBar();
-  if (newtabPage.classList.contains('incognito') !== tab.incognito) $('newtab-input').value = '';
   newtabPage.classList.toggle('incognito', tab.incognito);
+  document.body.classList.toggle('incog-view', !!tab.incognito);
   hideSuggestions();
 
   if (typeof ambientRefresh === 'function') ambientRefresh();
@@ -1824,6 +1847,7 @@ function switchTab(id) {
     btnBack.disabled = true;
     btnForward.disabled = true;
     btnBookmarkPage.classList.remove('bookmarked');
+    if (!prevTab || prevTab.id !== id) newtabDraftShow(tab);
     newtabPage.querySelector('#newtab-input')?.focus();
     renderTopSites();
     renderNewtabQuote();
@@ -1905,6 +1929,7 @@ function setTabFavicon(id, url) {
     el.src = url;
     el.onerror = () => { el.src = defaultFavicon(); };
   }
+  if (tab) wwLook.favicon(tab);
 }
 
 // ===== NAVIGATION =====
@@ -1920,6 +1945,9 @@ function navigate(url, tabId = null) {
     tab.webview.src = resolved;
   } else {
     attachWebview(tab, resolved);
+    // leaving the new tab page: the query has been used
+    tab.ntDraft = '';
+    if (id === activeTabId) $('newtab-input').value = '';
     newtabPage.classList.remove('active');
     tab.webview.style.display = 'flex';
     tab.webview.classList.add('active');
@@ -2009,12 +2037,61 @@ function updateNavButtons(tab) {
   }
 }
 
+// A navigation is recorded (history, recent pages, top sites) before the new
+// page has said what it is called, so those records used to keep the title of
+// the previous page, or "New tab". They are now completed when the title and
+// the icon arrive.
+function historyComplete(tab, patch) {
+  if (tab.histPending !== tab.url || Date.now() - (tab.histAt || 0) > 20000) return;
+  tab.histPatch = Object.assign(tab.histPatch || { url: tab.url }, patch);
+  clearTimeout(tab.histTimer);
+  tab.histTimer = setTimeout(() => historyFlush(tab), 700);
+}
+function historyFlush(tab) {
+  clearTimeout(tab.histTimer);
+  const patch = tab.histPatch;
+  tab.histPatch = null;
+  if (patch) window.electronAPI.historyTitle(patch);
+}
+function pageTitleArrived(tab, title) {
+  if (!tab) return;
+  tab.pageFresh = true;
+  const url = tab.url;
+  if (!title || tab.incognito || !url || url.startsWith('about:') || url.startsWith('chrome')) return;
+  historyComplete(tab, { title });
+  try {
+    const recent = JSON.parse(localStorage.getItem('ww_search_history') || '[]');
+    const hit = recent.find(h => h.url === url);
+    if (hit && hit.title !== title) { hit.title = title; localStorage.setItem('ww_search_history', JSON.stringify(recent)); }
+  } catch (_) {}
+  try {
+    const host = new URL(url).hostname;
+    const sites = JSON.parse(localStorage.getItem('ww_topsites') || '{}');
+    if (sites[host] && sites[host].title !== title) { sites[host].title = title; localStorage.setItem('ww_topsites', JSON.stringify(sites)); }
+  } catch (_) {}
+}
+function pageIconArrived(tab, favicon) {
+  if (!tab || tab.incognito || !favicon || favicon.length > 2000 || !tab.url || tab.url.startsWith('about:')) return;
+  historyComplete(tab, { favicon });
+  try {
+    const host = new URL(tab.url).hostname;
+    const sites = JSON.parse(localStorage.getItem('ww_topsites') || '{}');
+    if (sites[host] && sites[host].favicon !== favicon) { sites[host].favicon = favicon; localStorage.setItem('ww_topsites', JSON.stringify(sites)); }
+  } catch (_) {}
+}
+// Titles that older versions wrote for a page opened in a fresh tab
+const WW_BLANK_TITLES = new Set(['Nowa karta', 'New tab', 'New Tab']);
+
 function onNavigated(id, url, saveToHistory = true) {
   const tab = tabs.find(t => t.id === id);
   if (!tab) return;
   // Chromium's internal error document is not an address anyone visited
   if (String(url).startsWith('chrome-error:')) return;
+  if (tab.histPatch) historyFlush(tab);
   tab.url = url;
+  // what is known about the page right now: nothing yet after a real navigation
+  const navTitle = (tab.pageFresh && tab.title) || '';
+  const navIcon = (tab.pageFresh && tab.favicon) || '';
   if (typeof focusRefresh === 'function') focusRefresh();
   if (typeof selHide === 'function') selHide();
 
@@ -2026,7 +2103,7 @@ function onNavigated(id, url, saveToHistory = true) {
 
   // Save to search history for newtab widget
   if (tab.url && !tab.incognito && !tab.url.startsWith('chrome://') && !tab.url.startsWith('about:')) {
-    saveSearchHistory(tab.url, tab.title);
+    saveSearchHistory(tab.url, navTitle);
   }
 
   // A new page in the tab being translated locally ends that translation
@@ -2042,14 +2119,16 @@ function onNavigated(id, url, saveToHistory = true) {
   if (saveToHistory && settings.saveHistory && !tab.incognito && url && !url.startsWith('about:')) {
     window.electronAPI.historyAdd({
       url,
-      title: tab.title || url,
-      favicon: tab.favicon || '',
+      title: navTitle || url,
+      favicon: navIcon,
     });
+    tab.histPending = url;
+    tab.histAt = Date.now();
   }
 
   // Track top sites
   if (!tab.incognito && url && !url.startsWith('about:')) {
-    trackTopSite(url, tab.title || url, tab.favicon);
+    trackTopSite(url, navTitle, navIcon);
   }
 }
 
@@ -2138,6 +2217,8 @@ btnHome.addEventListener('click', () => {
       newtabPage.classList.add('active');
       hideSafetyScreen();
       urlBar.value = '';
+      tab.ntDraft = '';
+      newtabDraftShow(tab);
     }
   } else {
     navigate(hp);
@@ -2157,6 +2238,8 @@ function goHome() {
       newtabPage.classList.add('active');
       hideSafetyScreen();
       urlBar.value = '';
+      tab.ntDraft = '';
+      newtabDraftShow(tab);
     }
   } else {
     navigate(hp);
@@ -4149,7 +4232,7 @@ async function weatherPlace(city) {
 
 async function loadWeatherWidget() {
   const w = document.querySelector('#newtop-widgets .widget-weather');
-  if (!w) return;
+  if (!w || wwLook.hidden('weather')) return;
   const sub = w.querySelector('.widget-sub');
   const fail = key => {
     w.querySelector('.widget-value').textContent = '--°C';
@@ -4255,10 +4338,11 @@ function renderSearchHistory() {
   if (!history.length) { list.innerHTML = ''; return; }
   list.innerHTML = history.slice(0, 6).map(h => {
     const host = getHost(h.url);
-    const initial = (h.title || host || '?').trim().charAt(0).toUpperCase() || '🌐';
-    const title = (h.title || h.url || '').replace(/^(https?:\/\/)/i, '').replace(/\/$/, '');
+    const known = WW_BLANK_TITLES.has(h.title) ? '' : h.title;
+    const initial = (known || host || '?').trim().charAt(0).toUpperCase() || '🌐';
+    const title = (known || h.url || '').replace(/^(https?:\/\/)/i, '').replace(/\/$/, '');
     return `
-      <div class="newtab-recent-item" role="button" tabindex="0" data-url="${esc(h.url)}" title="${esc(h.title || title)}" data-initial="${esc(initial)}">
+      <div class="newtab-recent-item" role="button" tabindex="0" data-url="${esc(h.url)}" title="${esc(known || title)}" data-initial="${esc(initial)}">
         <div class="newtab-recent-card">
           <img class="newtab-recent-fav" alt="" src="${esc(siteFavicon(h.url))}" onerror="this.style.display='none';this.parentNode.querySelector('.newtab-recent-initial').style.display='flex'">
           <span class="newtab-recent-initial">${esc(initial)}</span>
@@ -6467,8 +6551,6 @@ attachWebview = function(tab, url) {
 
 // ===== READER MODE =====
 let readerActive = false;
-let readerFontSize = 16;
-let readerLightMode = false;
 
 async function toggleReaderMode() {
   const tab = tabs.find(t => t.id === activeTabId);
@@ -6555,8 +6637,7 @@ async function toggleReaderMode() {
       });
     });
     // Reset styles for this page
-    $('reader-content').style.fontFamily = 'Georgia,serif';
-    $('reader-content').style.fontSize = readerFontSize + 'px';
+    wwLook.readerApply();
     overlay.classList.remove('hidden');
     readerActive = true;
     $('btn-reader').classList.add('active');
@@ -6597,22 +6678,12 @@ $('reader-close').addEventListener('click', () => {
   $('btn-reader').classList.remove('active');
 });
 
-$('reader-font-inc').addEventListener('click', () => {
-  readerFontSize = Math.min(28, readerFontSize + 2);
-  $('reader-content').style.fontSize = readerFontSize + 'px';
-});
-$('reader-font-dec').addEventListener('click', () => {
-  readerFontSize = Math.max(12, readerFontSize - 2);
-  $('reader-content').style.fontSize = readerFontSize + 'px';
-});
-$('reader-font-family').addEventListener('change', function() {
-  $('reader-content').style.fontFamily = this.value;
-});
-$('reader-theme-toggle').addEventListener('click', () => {
-  readerLightMode = !readerLightMode;
-  $('reader-overlay').classList.toggle('reader-light', readerLightMode);
-  $('reader-theme-toggle').textContent = readerLightMode ? '🌑' : '🌙';
-});
+$('reader-font-inc').addEventListener('click', () => wwLook.reader('size', 2));
+$('reader-font-dec').addEventListener('click', () => wwLook.reader('size', -2));
+$('reader-font-family').addEventListener('change', function() { wwLook.reader('font', this.value); });
+$('reader-theme-toggle').addEventListener('click', () => wwLook.reader('theme'));
+$('reader-width')?.addEventListener('click', () => wwLook.reader('width'));
+$('reader-line')?.addEventListener('click', () => wwLook.reader('line'));
 
 // Text-to-Speech with pause/resume and chunking
 let ttsSpeaking = false;
@@ -7507,6 +7578,9 @@ window.renderScriptsPanel = renderScriptsPanel;
     const tab = tabs.find(t => t.id === id);
     if (!tab || id === activeTabId) return;
     if (!tab.webview && !tab.sleeping) return;
+    const mode = wwLook.get('tabPreview');
+    if (mode === 'off') return;
+    tabPreviewEl.classList.toggle('tp-text', mode === 'text');
     activePreviewTab = id;
 
     // Position below the tab
@@ -7531,6 +7605,8 @@ window.renderScriptsPanel = renderScriptsPanel;
       tabPreviewEl.classList.remove('hidden');
       return;
     }
+
+    if (mode === 'text') { tabPreviewEl.classList.remove('hidden'); return; }
 
     // Show loading dots, hide image
     tabPreviewImg.style.opacity = '0';

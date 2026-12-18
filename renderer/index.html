@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="motion.css" />
   <link rel="stylesheet" href="canvas.css" />
   <link rel="stylesheet" href="v2.css" />
+  <link rel="stylesheet" href="appearance.css" />
   <script>
     // Paint the saved theme and accent before the first frame, so the intro
     // does not flash the default colours.
@@ -621,9 +622,9 @@
       </div>
       <div class="panel-search-wrap">
         <input id="bookmarks-search" class="panel-search" type="text" placeholder="Szukaj w zakładkach..." data-i18n="search.bookmarks" data-i18n-mode="placeholder" / >
-        <div style="display:flex;gap:4px;padding:4px 0">
-          <button id="bm-export-btn" class="panel-item-btn" data-i18n="ui.bmExport" data-i18n-title="ui.bmExportTip" title="Wyeksportuj zakładki (HTML)" style="font-size:10px;padding:3px 8px">↗ Eksportuj</button>
-          <button id="bm-import-btn" class="panel-item-btn" data-i18n="ui.bmImport" data-i18n-title="ui.bmImportTip" title="Importuj zakładki (HTML)" style="font-size:10px;padding:3px 8px">↙ Importuj</button>
+        <div class="bm-tools">
+          <button id="bm-export-btn" class="panel-action-btn" data-i18n="ui.bmExport" data-i18n-title="ui.bmExportTip" title="Wyeksportuj zakładki (HTML)">↗ Eksportuj</button>
+          <button id="bm-import-btn" class="panel-action-btn" data-i18n="ui.bmImport" data-i18n-title="ui.bmImportTip" title="Importuj zakładki (HTML)">↙ Importuj</button>
         </div>
       </div>
       <div id="reading-list" class="panel-list" style="border-bottom:1px solid var(--border);max-height:200px;overflow-y:auto"></div>
@@ -1197,7 +1198,12 @@
               <option value="lavender" data-i18n="settingsLbl.themeLavender" data-i18n-mode="text">Lawenda</option>
               <option value="graphite" data-i18n="settingsLbl.themeGraphite" data-i18n-mode="text">Grafit</option>
               <option value="amoled" data-i18n="settingsLbl.themeAmoled" data-i18n-mode="text">AMOLED (czysta czerń)</option>
+              <option value="fjord" data-i18n="settingsLbl.themeFjord" data-i18n-mode="text">Fiord</option>
+              <option value="mocha" data-i18n="settingsLbl.themeMocha" data-i18n-mode="text">Mokka</option>
+              <option value="neon" data-i18n="settingsLbl.themeNeon" data-i18n-mode="text">Neon</option>
               <option value="light" data-i18n="settingsLbl.themeLight" data-i18n-mode="text">Jasny</option>
+              <option value="paper" data-i18n="settingsLbl.themePaper" data-i18n-mode="text">Papier (ciepły jasny)</option>
+              <option value="custom" data-i18n="settingsLbl.themeCustom" data-i18n-mode="text">Własny</option>
               <option value="system" data-i18n="settingsLbl.themeSystem" data-i18n-mode="text">Jak w systemie</option>
             </select>
           </div>
@@ -1256,11 +1262,13 @@
             <select id="setting-bg-effect" class="settings-select">
               <option value="gradient" data-i18n="settingsLbl.bgGradient" data-i18n-mode="text">Animowany gradient</option>
               <option value="solid" data-i18n="settingsLbl.bgSolid" data-i18n-mode="text">Jednolite</option>
+              <option value="preset" data-i18n="settingsLbl.bgPreset" data-i18n-mode="text">Galeria</option>
               <option value="image" data-i18n="settingsLbl.bgImage" data-i18n-mode="text">Własny obraz</option>
             </select>
           </div>
           <div id="wallpaper-settings" hidden>
-            <div class="settings-row">
+            <div id="bg-gallery" class="bg-gallery" hidden></div>
+            <div class="settings-row" id="wallpaper-file-row">
               <div class="settings-label">
                 <span data-i18n="settingsLbl.wallpaper" data-i18n-mode="text">Tapeta</span>
                 <small id="wallpaper-status" data-i18n="settingsLbl.wallpaperNone" data-i18n-mode="text">Nie wybrano obrazu</small>
@@ -1540,6 +1548,8 @@
             <option value="'Courier New',monospace">Monospace</option>
           </select>
           <button id="reader-theme-toggle">🌙</button>
+          <button id="reader-width" title="Szerokość kolumny" data-i18n-title="look.rWidthTip">↔</button>
+          <button id="reader-line" title="Odstęp między liniami" data-i18n-title="look.rLineTip">≡</button>
           <button id="reader-tts" title="Czytaj na głos" data-i18n-title="ui.readAloud">🔊</button>
           <button id="reader-copy" title="Kopiuj tekst" data-i18n-title="ui.copyText">📋</button>
           <button id="reader-dl" title="Pobierz jako .txt" data-i18n-title="ui.dlTxt">⬇</button>
@@ -1554,7 +1564,7 @@
       <div id="shortcuts-backdrop"></div>
       <div id="shortcuts-modal">
         <div id="shortcuts-header">
-          <span data-i18n="shortcuts.title" data-i18n-mode="text">Skróty klawiaturowe</span>
+          <span data-i18n="shortcuts.title" data-i18n-mode="text">Skróty klawiszowe</span>
           <button id="shortcuts-close">✕</button>
         </div>
         <div id="shortcuts-grid"></div>
@@ -1674,6 +1684,7 @@
   <script src="qr.js"></script>
   <script src="polish.js"></script>
   <script src="look.js"></script>
+  <script src="appearance.js"></script>
   <script src="security.js"></script>
   <script src="intro.js"></script>
   <script src="browser.js"></script>
