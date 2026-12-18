@@ -37,7 +37,10 @@
       const latest = releases[0];
       if (!latest) return;
 
-      const exe = (latest.assets || []).find(isExe);
+      // the installer with its own window when the release has one (2.4.0 and later),
+      // otherwise the regular one, which is also the file automatic updates use
+      const exes = (latest.assets || []).filter(isExe);
+      const exe = exes.find(a => /-Installer-/i.test(a.name)) || exes[0];
       const version = String(latest.tag_name || '').replace(/^v/, '');
       if (exe) $$('[data-download]').forEach(a => { a.href = exe.browser_download_url; });
       if (version) {
