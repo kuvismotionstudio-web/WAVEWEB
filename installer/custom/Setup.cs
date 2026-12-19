@@ -44,6 +44,58 @@ namespace WaveSetup
         public string ExePath;
         public long Offset, Size, Installed;
         public string Sha256 = "", Version = "", Guid = "", Exe = "", Folder = "", Name = "";
+        // An update: the browser has already downloaded and checked the regular installer and
+        // hands over its path; nothing is carried in this file then.
+        public bool Update;
+        public string UpdateDir = "";
+
+        // What this build installs (id, file and folder names), written in at build time
+        static Dictionary<string, string> Defaults()
+        {
+            var values = new Dictionary<string, string>();
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Defaults.txt"))
+            {
+                if (stream == null) return values;
+                using (var reader = new StreamReader(stream, Encoding.UTF8))
+                {
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        int eq = line.IndexOf('=');
+                        if (eq > 0) values[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+                    }
+                }
+            }
+            return values;
+        }
+
+        bool LooksRight()
+        {
+            // every value ends up in a path or a command line, so each has to look right
+            if (!Regex.IsMatch(Version, @"^[0-9A-Za-z.+-]{1,40}$")) return false;
+            if (!Regex.IsMatch(Guid, "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")) return false;
+            if (!Regex.IsMatch(Name, @"^[0-9A-Za-z][0-9A-Za-z _.-]{0,39}$")) return false;
+            if (!Regex.IsMatch(Folder, @"^[0-9A-Za-z][0-9A-Za-z _.-]{0,39}$")) return false;
+            if (!Regex.IsMatch(Exe, @"^[0-9A-Za-z][0-9A-Za-z _.-]{0,59}\.exe$")) return false;
+            return true;
+        }
+
+        public static Payload ForUpdate(string file, string version, string dir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(file) || string.IsNullOrEmpty(dir)) return null;
+                file = System.IO.Path.GetFullPath(file);
+                dir = System.IO.Path.GetFullPath(dir).TrimEnd('\\');
+                if (!file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(file) || !Directory.Exists(dir)) return null;
+                var known = Defaults();
+                string guid, exe, folder, name;
+                if (!known.TryGetValue("guid", out guid) || !known.TryGetValue("exe", out exe) || !known.TryGetValue("folder", out folder) || !known.TryGetValue("name", out name)) return null;
+                var p = new Payload { ExePath = file, Update = true, UpdateDir = dir, Version = version ?? "", Guid = guid.ToLowerInvariant(), Exe = exe, Folder = folder, Name = name, Size = new FileInfo(file).Length };
+                return p.LooksRight() ? p : null;
+            }
+            catch { return null; }
+        }
 
         static void ReadFull(Stream s, byte[] buffer, int count)
         {
@@ -89,15 +141,9 @@ namespace WaveSetup
                         else if (key == "name") p.Name = value;
                     }
                     p.Offset = fs.Length - 12 - notes - p.Size;
-                    // every value ends up in a path or a command line, so each has to look right
                     if (p.Size <= 0 || p.Offset <= 0) return null;
                     if (!Regex.IsMatch(p.Sha256, "^[0-9a-f]{64}$")) return null;
-                    if (!Regex.IsMatch(p.Version, @"^[0-9A-Za-z.+-]{1,40}$")) return null;
-                    if (!Regex.IsMatch(p.Guid, "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")) return null;
-                    if (!Regex.IsMatch(p.Name, @"^[0-9A-Za-z][0-9A-Za-z _.-]{0,39}$")) return null;
-                    if (!Regex.IsMatch(p.Folder, @"^[0-9A-Za-z][0-9A-Za-z _.-]{0,39}$")) return null;
-                    if (!Regex.IsMatch(p.Exe, @"^[0-9A-Za-z][0-9A-Za-z _.-]{0,59}\.exe$")) return null;
-                    return p;
+                    return p.LooksRight() ? p : null;
                 }
             }
             catch { return null; }
@@ -111,6 +157,7 @@ namespace WaveSetup
     sealed class Existing
     {
         public bool AllUsers;
+        public bool Registered = true;
         public string Dir = "", Version = "";
 
         static Existing Look(RegistryHive hive, RegistryView view, string guid)
@@ -132,6 +179,15 @@ namespace WaveSetup
                 }
             }
             catch { return null; }
+        }
+
+        // The installation an update is for: the folder the browser ran from. It is for all
+        // users only when the registry says so for this very folder.
+        public static Existing ForUpdate(Payload payload)
+        {
+            var found = Find(payload.Guid);
+            bool same = found != null && string.Equals(found.Dir.TrimEnd('\\'), payload.UpdateDir, StringComparison.OrdinalIgnoreCase);
+            return new Existing { Dir = payload.UpdateDir, AllUsers = same && found.AllUsers, Version = same ? found.Version : "", Registered = same };
         }
 
         public static Existing Find(string guid)
@@ -159,6 +215,7 @@ namespace WaveSetup
         static readonly Dictionary<string, string[]> All = new Dictionary<string, string[]>
         {
             { "window",        new[] { "Instalator WAVEWEB", "WAVEWEB Setup" } },
+            { "windowUpdate",  new[] { "Aktualizacja WAVEWEB", "WAVEWEB Update" } },
             { "version",       new[] { "Wersja {0}", "Version {0}" } },
             { "otherLang",     new[] { "English", "Polski" } },
             { "minimize",      new[] { "Minimalizuj", "Minimize" } },
@@ -183,6 +240,11 @@ namespace WaveSetup
             { "again",         new[] { "Zainstaluj ponownie", "Reinstall" } },
             { "classic",       new[] { "Instalator klasyczny", "Classic installer" } },
             { "installing",    new[] { "Instaluję WAVEWEB", "Installing WAVEWEB" } },
+            { "updating",      new[] { "Aktualizuję WAVEWEB do wersji {0}", "Updating WAVEWEB to version {0}" } },
+            { "stClose",       new[] { "Zamykam WAVEWEB…", "Closing WAVEWEB…" } },
+            { "doneUpdated",   new[] { "WAVEWEB jest zaktualizowany do wersji {0} i właśnie się uruchamia.", "WAVEWEB is updated to version {0} and is starting now." } },
+            { "doneUpdatedIdle", new[] { "WAVEWEB jest zaktualizowany do wersji {0}.", "WAVEWEB is updated to version {0}." } },
+            { "errUpdateTitle", new[] { "Aktualizacja się nie udała", "The update failed" } },
             { "stPrepare",     new[] { "Przygotowuję pliki…", "Preparing files…" } },
             { "stAdmin",       new[] { "Czekam na zgodę administratora…", "Waiting for administrator approval…" } },
             { "stRemove",      new[] { "Usuwam poprzednią wersję…", "Removing the previous version…" } },
@@ -211,6 +273,7 @@ namespace WaveSetup
         };
 
         public static string Lang = "en";
+        public static string Asked;    // the language the browser is set to, when it starts an update
 
         public static string T(string key, params object[] args)
         {
@@ -303,12 +366,18 @@ namespace WaveSetup
             userDefault = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", folderName);
             allDefault = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), folderName);
 
-            Texts.Lang = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pl" ? "pl" : "en";
+            Texts.Lang = Texts.Asked ?? (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pl" ? "pl" : "en");
             var forced = Environment.GetEnvironmentVariable("WAVEWEB_SETUP_LANG");
             if (forced == "pl" || forced == "en") Texts.Lang = forced;
 
             Wire();
-            if (payload == null)
+            if (payload != null && payload.Update)
+            {
+                page = Page.Install;
+                statusKey = "stClose";
+                busy = true;
+            }
+            else if (payload == null)
             {
                 errorKey = "errCorrupt";
                 errorCanRetry = false;
@@ -337,7 +406,16 @@ namespace WaveSetup
 
             SourceInitialized += (s, e) => Native.Dress(new WindowInteropHelper(this).Handle);
             Loaded += (s, e) => Started();
-            Closing += (s, e) => { if (busy) e.Cancel = true; };
+            Closing += (s, e) =>
+            {
+                if (busy) { e.Cancel = true; return; }
+                // an update that did not go through: the browser was closed for it, so it comes back
+                if (payload != null && payload.Update && !launched && !Running(existing.Dir))
+                {
+                    installedExe = System.IO.Path.Combine(existing.Dir, payload.Exe);
+                    if (File.Exists(installedExe)) Launch();
+                }
+            };
             StateChanged += (s, e) =>
             {
                 // nothing moves while nobody can see it
@@ -386,7 +464,12 @@ namespace WaveSetup
             Get<Button>("BtnInstall").Click += (s, e) => Install();
             Get<Button>("BtnClassic").Click += (s, e) => Classic();
             Get<Button>("BtnErrClassic").Click += (s, e) => Classic();
-            Get<Button>("BtnRetry").Click += (s, e) => { if (errorCanRetry) Show(Page.Welcome, true); else Close(); };
+            Get<Button>("BtnRetry").Click += (s, e) =>
+            {
+                if (!errorCanRetry) Close();
+                else if (payload.Update) UpdateNow();
+                else Show(Page.Welcome, true);
+            };
             Get<Button>("BtnRun").Click += (s, e) => { Launch(); Close(); };
             Get<Button>("BtnDoneClose").Click += (s, e) => Close();
 
@@ -424,6 +507,7 @@ namespace WaveSetup
                 if (page == Page.Install) shine.Begin(root, true);
             }
 
+            if (payload != null && payload.Update) UpdateNow();
             if (still) { if (page == Page.Welcome) Get<Button>("BtnInstall").Focus(); return; }
 
             // the logo draws itself once
@@ -459,7 +543,7 @@ namespace WaveSetup
 
         void Apply()
         {
-            Title = Texts.T("window");
+            Title = Texts.T(payload != null && payload.Update ? "windowUpdate" : "window");
             Get<Button>("BtnLang").Content = Texts.T("otherLang");
             Get<Button>("BtnMin").ToolTip = Texts.T("minimize");
             Get<Button>("BtnClose").ToolTip = Texts.T("close");
@@ -503,16 +587,18 @@ namespace WaveSetup
             problem.Text = problemKey != null ? Texts.T(problemKey, problemArgs) : "";
             problem.Visibility = problemKey != null ? Visibility.Visible : Visibility.Collapsed;
 
-            Get<TextBlock>("TxtInstalling").Text = Texts.T("installing");
+            Get<TextBlock>("TxtInstalling").Text = payload != null && payload.Update ? Texts.T("updating", payload.Version) : Texts.T("installing");
             Get<TextBlock>("TxtStatus").Text = Texts.T(statusKey);
             Get<TextBlock>("TxtTip").Text = Texts.T("tip" + (tip % 5 + 1));
 
             Get<TextBlock>("TxtDoneTitle").Text = Texts.T("doneTitle");
-            Get<TextBlock>("TxtDoneSub").Text = payload != null ? Texts.T(launched ? "doneStarting" : "doneSub", payload.Version) : "";
+            Get<TextBlock>("TxtDoneSub").Text = payload == null ? ""
+                : payload.Update ? Texts.T(launched ? "doneUpdated" : "doneUpdatedIdle", payload.Version)
+                : Texts.T(launched ? "doneStarting" : "doneSub", payload.Version);
             Get<Button>("BtnRun").Content = Texts.T("run");
             Get<Button>("BtnDoneClose").Content = Texts.T("close");
 
-            Get<TextBlock>("TxtErrTitle").Text = Texts.T("errTitle");
+            Get<TextBlock>("TxtErrTitle").Text = Texts.T(payload != null && payload.Update ? "errUpdateTitle" : "errTitle");
             Get<TextBlock>("TxtErrText").Text = Texts.T(errorKey, errorArgs);
             Get<Button>("BtnRetry").Content = Texts.T(errorCanRetry ? "retry" : "close");
         }
@@ -814,6 +900,7 @@ namespace WaveSetup
                     long expected = payload.Installed;
                     long first = FolderSize(watch), low = first;
                     bool filling = expected <= 0 || first < expected * 0.2;
+                    double copyFrom = filling ? 0.14 : 0.45;
                     var clock = Stopwatch.StartNew();
                     while (!process.WaitForExit(350))
                     {
@@ -831,15 +918,19 @@ namespace WaveSetup
                         }
                         else if (!filling)
                         {
-                            value = 0.10 + 0.12 * (first > 0 ? Math.Min(1.0, (first - size) / (double)first) : 0);
+                            double gone = first > 0 ? Math.Min(1.0, (first - size) / (double)first) : 0;
+                            value = 0.10 + 0.35 * gone;
+                            // the installer unpacks its files before it touches the folder, so for the
+                            // first seconds nothing shrinks: time moves the bar a little meanwhile
+                            value = Math.Max(value, 0.10 + 0.22 * (1 - Math.Exp(-seconds / 6)));
                             // an installer that replaces files in place never shows the folder shrink
                             if (seconds > 10) value = Math.Max(value, 0.10 + 0.70 * (1 - Math.Exp(-(seconds - 10) / 45)));
-                            status = "stRemove";
+                            status = gone > 0.02 ? "stRemove" : "stPrepare";
                         }
                         else
                         {
                             double part = Math.Min(1.0, (size - low) / (double)Math.Max(1, expected - low));
-                            value = 0.22 + 0.74 * part;
+                            value = copyFrom + (0.96 - copyFrom) * part;
                             status = part > 0.985 ? "stFinish" : "stCopy";
                         }
                         Report(value, status);
@@ -926,6 +1017,67 @@ namespace WaveSetup
             }
         }
 
+        // An update started by the browser: no questions, the installation it runs from is replaced
+        async void UpdateNow()
+        {
+            busy = true;
+            target = 0;
+            shown = 0;
+            statusKey = "stClose";
+            launched = false;
+            Apply();
+            Show(Page.Install, false);
+            string folder = existing.Dir;
+            bool allUsers = existing.AllUsers;
+            // "--updated" keeps shortcuts and settings as they are, as the regular update does
+            string arguments = "--updated /S " + (allUsers ? "/allusers" : "/currentuser");
+            if (!existing.Registered) arguments += " /D=" + folder;
+            try
+            {
+                // the browser is closing itself: give it a moment before the installer steps in
+                await Task.Run(() =>
+                {
+                    var clock = Stopwatch.StartNew();
+                    while (Running(folder) && clock.Elapsed.TotalSeconds < 15)
+                    {
+                        Report(0.10 * clock.Elapsed.TotalSeconds / 15, "stClose");
+                        Thread.Sleep(250);
+                    }
+                    // the new version takes about as much room as the one it replaces
+                    long now = FolderSize(folder);
+                    if (now > (50L << 20)) payload.Installed = now;
+                });
+                Report(0.10, allUsers ? "stAdmin" : "stPrepare");
+                int code = await Task.Run(() => RunQuiet(payload.ExePath, arguments, allUsers, folder));
+                string exe = System.IO.Path.Combine(folder, payload.Exe);
+                if (code != 0) throw new SetupProblem("errCode", code);
+                if (!File.Exists(exe)) throw new SetupProblem("errMissing", folder);
+                installedExe = exe;
+                Report(1, "stFinish");
+                await Task.Delay(700);
+                busy = false;
+                launched = Launch();
+                Apply();
+                Show(Page.Done, true);
+                if (launched)
+                {
+                    // the browser is back: this window has nothing more to say
+                    await Task.Delay(1800);
+                    Close();
+                }
+            }
+            catch (SetupProblem problem)
+            {
+                busy = false;
+                Fail(problem.Key, problem.Args);
+            }
+            catch (Exception e)
+            {
+                busy = false;
+                Fail("errUnexpected", e.Message);
+            }
+        }
+
         void Fail(string key, params object[] args)
         {
             errorKey = key;
@@ -939,6 +1091,8 @@ namespace WaveSetup
         bool Launch()
         {
             if (launched || installedExe == null) return launched;
+            // automated tests with a real copy of the browser: it must not open on the screen
+            if (Environment.GetEnvironmentVariable("WAVEWEB_SETUP_TEST_NOLAUNCH") == "1") { launched = true; return true; }
             try
             {
                 Process.Start(new ProcessStartInfo(installedExe) { WorkingDirectory = System.IO.Path.GetDirectoryName(installedExe), UseShellExecute = true });
@@ -961,17 +1115,19 @@ namespace WaveSetup
             string file = null;
             try
             {
-                file = await Task.Run(() => Extract(done => Report(done, "stClassic")));
+                bool update = payload.Update;
+                file = update ? payload.ExePath : await Task.Run(() => Extract(done => Report(done, "stClassic")));
                 string run = file;
                 Process process;
                 using (new FileStream(run, FileMode.Open, FileAccess.Read, FileShare.Read))
                 {
-                    process = Process.Start(new ProcessStartInfo(run) { WorkingDirectory = System.IO.Path.GetDirectoryName(run), UseShellExecute = true });
+                    process = Process.Start(new ProcessStartInfo(run, update ? "--updated --force-run" : "") { WorkingDirectory = System.IO.Path.GetDirectoryName(run), UseShellExecute = true });
                 }
                 Hide();
                 await Task.Run(() => { using (process) process.WaitForExit(); });
                 busy = false;
-                await Task.Run(() => RemoveFolder(System.IO.Path.GetDirectoryName(run)));
+                // the downloaded update stays where the browser keeps it; only our own copy is removed
+                if (!update) await Task.Run(() => RemoveFolder(System.IO.Path.GetDirectoryName(run)));
                 Close();
             }
             catch (SetupProblem problem)
@@ -984,9 +1140,9 @@ namespace WaveSetup
             {
                 busy = false;
                 Show();
-                if (file != null) { string leftover = file; var _ = Task.Run(() => RemoveFolder(System.IO.Path.GetDirectoryName(leftover))); }
+                if (file != null && !payload.Update) { string leftover = file; var _ = Task.Run(() => RemoveFolder(System.IO.Path.GetDirectoryName(leftover))); }
                 var native = e as Win32Exception;
-                if (native != null && native.NativeErrorCode == 1223) { Show(Page.Welcome, true); return; }
+                if (native != null && native.NativeErrorCode == 1223) { if (payload.Update) Fail("errUac"); else Show(Page.Welcome, true); return; }
                 Fail("errUnexpected", e.Message);
             }
         }
@@ -1045,11 +1201,18 @@ namespace WaveSetup
         static int Main()
         {
             string self = Assembly.GetExecutingAssembly().Location;
-            var payload = Payload.Read(self);
+            // "--update <installer> --version <v> --dir <folder> [--lang pl|en]": started by the browser
+            // to put in an update it has downloaded
+            var args = Environment.GetCommandLineArgs();
+            Func<string, string> arg = name => { int i = Array.IndexOf(args, name); return i > 0 && i + 1 < args.Length ? args[i + 1] : null; };
+            bool update = Array.IndexOf(args, "--update") > 0;
+            var payload = update ? Payload.ForUpdate(arg("--update"), arg("--version"), arg("--dir")) : Payload.Read(self);
+            string lang = arg("--lang");
+            if (lang == "pl" || lang == "en") Texts.Asked = lang;
 
             // one installer window at a time
             bool first;
-            using (var only = new Mutex(true, "Local\\WAVEWEB-Setup-Window", out first))
+            using (var only = new Mutex(true, update ? "Local\\WAVEWEB-Update-Window" : "Local\\WAVEWEB-Setup-Window", out first))
             {
                 if (!first)
                 {
@@ -1065,7 +1228,7 @@ namespace WaveSetup
                     return 0;
                 }
 
-                var existing = payload != null ? Existing.Find(payload.Guid) : null;
+                var existing = payload == null ? null : payload.Update ? Existing.ForUpdate(payload) : Existing.Find(payload.Guid);
                 var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
                 app.DispatcherUnhandledException += (s, e) =>
                 {

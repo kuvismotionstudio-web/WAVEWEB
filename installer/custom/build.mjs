@@ -16,7 +16,10 @@
 //   --out <file>         where to write (default: dist/<name>-Installer-<version>.exe)
 //   --installed <bytes>  size of the installed program (default: size of dist/win-unpacked)
 //   --set key=value      overrides a note: version, guid, exe, folder, name
-//   --window-only        compile the window and stop
+//   --window-only        compile the window and stop. That file is also the updater the browser
+//                        ships with (resources/WAVEWEB-Update.exe): started with
+//                        --update <installer> --version <v> --dir <folder> it puts in an update
+//                        the browser has downloaded, with the same window.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -86,6 +89,15 @@ function compileWindow(out) {
       '[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6.2")]',
       '',
     ].join('\r\n'));
+    // what this build installs; the updater mode has no notes at the end of the file to read it from
+    const defaults = path.join(tmp, 'Defaults.txt');
+    fs.writeFileSync(defaults, [
+      `guid=${sets.guid || installId()}`,
+      `exe=${sets.exe || product + '.exe'}`,
+      `folder=${sets.folder || product}`,
+      `name=${sets.name || product}`,
+      '',
+    ].join('\n'));
     const ref = name => '/r:' + path.join(framework, name);
     execFileSync(path.join(framework, 'csc.exe'), [
       '/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', '/warnaserror-', '/utf8output',
@@ -93,6 +105,7 @@ function compileWindow(out) {
       '/win32icon:' + path.join(here, 'setup.ico'),
       '/win32manifest:' + path.join(here, 'app.manifest'),
       '/resource:' + path.join(here, 'Window.xaml') + ',Window.xaml',
+      '/resource:' + defaults + ',Defaults.txt',
       ref('System.dll'), ref('System.Core.dll'), ref('System.Xaml.dll'), ref('System.Windows.Forms.dll'),
       ref(path.join('WPF', 'WindowsBase.dll')), ref(path.join('WPF', 'PresentationCore.dll')), ref(path.join('WPF', 'PresentationFramework.dll')),
       path.join(here, 'Setup.cs'), info,

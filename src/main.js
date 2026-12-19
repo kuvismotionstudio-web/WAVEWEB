@@ -15,6 +15,7 @@ let mainWindow;
 // browser starts: the first check waits until the window is up.
 const bootedAt = Date.now();
 let _autoUpdater = null;
+let downloadedUpdateVersion = '';
 const updaterFail = (err) => {
   console.error('[updater] check failed:', err && err.stack ? err.stack : err);
   if (mainWindow) mainWindow.webContents.send('update-error', (err && err.message) || 'Nieznany błąd aktualizacji');
@@ -52,6 +53,7 @@ function loadUpdater() {
   });
 
   autoUpdater.on('update-downloaded', (info) => {
+    downloadedUpdateVersion = info.version;
     if (mainWindow) mainWindow.webContents.send('update-downloaded', {
       version: info.version,
       releaseDate: info.releaseDate,
@@ -950,8 +952,43 @@ ipcMain.on('update-check', () => {
 ipcMain.on('update-download', () => {
   withUpdater(u => u.downloadUpdate().catch(updaterFail));
 });
+// "Install the update": our own window puts it in (src/update-window.js). When that is not
+// possible, the downloaded installer runs with its classic window, as before.
+let updateInstallStarted = false;
 ipcMain.on('update-install', () => {
-  withUpdater(u => u.quitAndInstall(false, true));
+  if (updateInstallStarted) return;
+  updateInstallStarted = true;
+  withUpdater(async (u) => {
+    let own = false;
+    try {
+      // an update that brings a separate package file is left to the regular way
+      const plain = !(u.downloadedUpdateHelper && u.downloadedUpdateHelper.packageFile);
+      own = app.isPackaged && plain && await require('./update-window').start({
+        installer: u.installerPath,
+        resourcesDir: process.resourcesPath,
+        tempDir: app.getPath('temp'),
+        version: downloadedUpdateVersion,
+        appDir: path.dirname(process.execPath),
+        lang: uiPl() ? 'pl' : 'en',
+      });
+    } catch (err) {
+      console.error('[updater] own window failed:', err);
+    }
+    try {
+      if (own) {
+        // the window runs the installer itself: the updater must not run it again on quit
+        u.autoInstallOnAppQuit = false;
+        u.quitAndInstallCalled = true;
+        app.quit();
+      } else {
+        updateInstallStarted = false;
+        u.quitAndInstall(false, true);
+      }
+    } catch (err) {
+      updateInstallStarted = false;
+      updaterFail(err);
+    }
+  });
 });
 
 // Window controls

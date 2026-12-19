@@ -90,7 +90,8 @@ npm run dev
 ## 🏗️ Building a Release
 
 ```bash
-# Build the Windows installer (NSIS, x64)
+# Build the Windows installer (NSIS, x64). This first compiles the small window program
+# from installer/custom (it ships inside the browser and shows the progress of updates).
 npm run build:win
 
 # Then wrap it in the installer with WAVEWEB's own window (dist/WAVEWEB-Installer-<version>.exe).

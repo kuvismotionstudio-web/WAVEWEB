@@ -7,7 +7,8 @@
     "start": "electron .",
     "dev": "electron . --dev",
     "build": "electron-builder",
-    "build:win": "electron-builder --win",
+    "build:updater": "node installer/custom/build.mjs --window-only --out installer/custom/out/WAVEWEB-Update.exe",
+    "build:win": "npm run build:updater && electron-builder --win",
     "build:setup": "node installer/custom/build.mjs",
     "build:mac": "electron-builder --mac",
     "build:linux": "electron-builder --linux",
@@ -32,6 +33,12 @@
     "directories": {
       "output": "dist"
     },
+    "extraResources": [
+      {
+        "from": "installer/custom/out/WAVEWEB-Update.exe",
+        "to": "WAVEWEB-Update.exe"
+      }
+    ],
     "files": [
       "src/**/*",
       "renderer/**/*",
