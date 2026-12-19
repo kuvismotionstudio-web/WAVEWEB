@@ -499,6 +499,8 @@ function dockWebview(app) {
       hasVideo: !!p.hasVideoContents,
       misspelledWord: p.misspelledWord || '',
       dictionarySuggestions: p.dictionarySuggestions || [],
+      isEditable: !!p.isEditable,
+      editFlags: p.editFlags || {},
     });
   });
   $('dock-view').appendChild(wv);

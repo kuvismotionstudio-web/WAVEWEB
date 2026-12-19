@@ -220,6 +220,7 @@
     "clipboardCleared": "Clipboard cleared",
     "clipboardClearConfirm": "Clear clipboard history?",
     "scriptSaved": "Script saved",
+    "scriptSavedReload": "Script saved. Reload the page for it to run.",
     "scriptDeleted": "Script deleted",
     "scriptNameReq": "Give the script a name",
     "barVisible": "Bookmarks bar visible",
@@ -808,7 +809,17 @@
     "unnamed": "Untitled",
     "disabled": "Disabled",
     "save": "Save",
-    "add": "+ New"
+    "add": "+ New",
+    "sites": ["{n} address from the header", "{n} addresses from the header"],
+    "atLine": "(line {n})",
+    "error": "Error: {msg}",
+    "libFailed": "Could not fetch the script's library",
+    "libWaiting": "Fetching the script's libraries…",
+    "runsHere": "Running on the open page",
+    "reloadToRun": "Matches the open page — reload it",
+    "unsupported": "Not available: {list}",
+    "hintSites": ["The script's header names its own site. The pattern can stay *.", "The script's header has its own list of sites ({n}). The pattern can stay *."],
+    "hintHeader": "A Tampermonkey script — it runs where the pattern says."
   },
   "quotes": [
     "Nobody is coming to do it for you. Get up.",
@@ -1744,7 +1755,12 @@
     "search": "Search for “{q}…”",
     "saveVideo": "Save video as…",
     "saveMedia": "Save media as…",
-    "shiftClick": "⇧+click"
+    "shiftClick": "⇧+click",
+    "undo": "Undo",
+    "redo": "Redo",
+    "cut": "Cut",
+    "paste": "Paste",
+    "pastePlain": "Paste as plain text"
   },
   "look": {
     "secTheme": "Themes",

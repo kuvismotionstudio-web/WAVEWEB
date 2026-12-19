@@ -220,6 +220,7 @@
     "clipboardCleared": "Wyczyszczono schowek",
     "clipboardClearConfirm": "Wyczyścić historię schowka?",
     "scriptSaved": "Zapisano skrypt",
+    "scriptSavedReload": "Zapisano skrypt. Odśwież stronę, żeby zadziałał.",
     "scriptDeleted": "Usunięto skrypt",
     "scriptNameReq": "Podaj nazwę skryptu",
     "barVisible": "Pasek zakładek widoczny",
@@ -816,7 +817,17 @@
     "unnamed": "Bez nazwy",
     "disabled": "Wyłączony",
     "save": "Zapisz",
-    "add": "+ Nowy"
+    "add": "+ Nowy",
+    "sites": ["{n} adres z nagłówka", "{n} adresy z nagłówka", "{n} adresów z nagłówka"],
+    "atLine": "(wiersz {n})",
+    "error": "Błąd: {msg}",
+    "libFailed": "Nie udało się pobrać biblioteki skryptu",
+    "libWaiting": "Pobieram biblioteki skryptu…",
+    "runsHere": "Działa na otwartej stronie",
+    "reloadToRun": "Pasuje do otwartej strony — odśwież ją",
+    "unsupported": "Niedostępne: {list}",
+    "hintSites": ["Skrypt ma w nagłówku własny adres strony. Wzorzec może zostać *.", "Skrypt ma w nagłówku własną listę stron ({n}). Wzorzec może zostać *.", "Skrypt ma w nagłówku własną listę stron ({n}). Wzorzec może zostać *."],
+    "hintHeader": "Skrypt w formacie Tampermonkey — działa tam, gdzie wskazuje wzorzec."
   },
   "quotes": [
     "Nikt nie przyjdzie zrobić tego za ciebie. Wstawaj.",
@@ -1763,7 +1774,12 @@
     "search": "Szukaj „{q}…”",
     "saveVideo": "Zapisz wideo jako…",
     "saveMedia": "Zapisz media jako…",
-    "shiftClick": "⇧+klik"
+    "shiftClick": "⇧+klik",
+    "undo": "Cofnij",
+    "redo": "Ponów",
+    "cut": "Wytnij",
+    "paste": "Wklej",
+    "pastePlain": "Wklej jako zwykły tekst"
   },
   "look": {
     "secTheme": "Motywy",

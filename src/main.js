@@ -1289,11 +1289,36 @@ ipcMain.on('show-context-menu', (e, params) => {
     );
   }
 
+  // ===== MISSPELLED WORD =====
+  if (params.misspelledWord && params.dictionarySuggestions && params.dictionarySuggestions.length > 0) {
+    params.dictionarySuggestions.slice(0, 4).forEach(word => {
+      items.push({ label: word, icon: '✓', action: 'replace-text', arg: { target: params.misspelledWord, replacement: word } });
+    });
+    items.push({ separator: true });
+  }
+
+  // ===== TEXT FIELD =====
+  // What can be done right now comes from Chromium (editFlags); the commands
+  // themselves run in the page, see 'edit-command' in the renderer.
+  if (params.isEditable) {
+    const can = params.editFlags || {};
+    items.push(
+      { label: 'Cofnij', key: 'undo', icon: '♻', action: 'edit-command', arg: 'undo', disabled: can.canUndo === false, shortcut: 'Ctrl+Z' },
+      { label: 'Ponów', key: 'redo', action: 'edit-command', arg: 'redo', disabled: can.canRedo === false, shortcut: 'Ctrl+Y' },
+      { separator: true },
+      { label: 'Wytnij', key: 'cut', action: 'edit-command', arg: 'cut', disabled: can.canCut === false, shortcut: 'Ctrl+X' },
+      { label: 'Kopiuj', key: 'copy', icon: '📋', action: 'edit-command', arg: 'copy', disabled: can.canCopy === false, shortcut: 'Ctrl+C' },
+      { label: 'Wklej', key: 'paste', action: 'edit-command', arg: 'paste', disabled: can.canPaste === false, shortcut: 'Ctrl+V' },
+      ...(can.canEditRichly ? [{ label: 'Wklej jako zwykły tekst', key: 'pastePlain', action: 'edit-command', arg: 'pasteAndMatchStyle', disabled: can.canPaste === false, shortcut: 'Ctrl+⇧+V' }] : []),
+      { separator: true }
+    );
+  }
+
   // ===== SELECTION =====
   if (sel) {
     const preview = sel.replace(/\s+/g, ' ').trim().substring(0, 28);
     items.push(
-      { label: 'Kopiuj', key: 'copy', icon: '📋', action: 'copy-text', arg: sel, shortcut: 'Ctrl+C' },
+      ...(params.isEditable ? [] : [{ label: 'Kopiuj', key: 'copy', icon: '📋', action: 'copy-text', arg: sel, shortcut: 'Ctrl+C' }]),
       { label: 'Szukaj „' + preview + '…”', key: 'search', q: preview, icon: '🔎', action: 'search-selection', arg: sel },
       { label: 'Tłumacz na polski', key: 'translatePl', icon: '🌐', action: 'translate-selection', arg: sel },
       { label: 'Udostępnij wybrane…', key: 'share', icon: '💬', action: 'share-selection', arg: sel },
@@ -1320,14 +1345,6 @@ ipcMain.on('show-context-menu', (e, params) => {
     );
   }
 
-  // ===== MISSPELLED WORD =====
-  if (params.misspelledWord && params.dictionarySuggestions && params.dictionarySuggestions.length > 0) {
-    params.dictionarySuggestions.slice(0, 4).forEach(word => {
-      items.push({ label: word, icon: '✓', action: 'replace-text', arg: { target: params.misspelledWord, replacement: word } });
-    });
-    items.push({ separator: true });
-  }
-
   // ===== PAGE NAVIGATION =====
   items.push(
     { label: 'Wstecz', key: 'back', icon: '◀', action: 'nav-back', disabled: params.canGoBack === false, shortcut: 'Alt+←' },
@@ -1338,7 +1355,7 @@ ipcMain.on('show-context-menu', (e, params) => {
 
   // ===== PAGE ACTIONS =====
   items.push(
-    { label: 'Zaznacz wszystko', key: 'selectAll', icon: '⌘', action: 'select-all', disabled: !sel && !linkURL && !srcURL, shortcut: 'Ctrl+A' },
+    { label: 'Zaznacz wszystko', key: 'selectAll', icon: '⌘', action: 'select-all', shortcut: 'Ctrl+A' },
     { label: 'Szukaj na stronie…', key: 'find', icon: '🔍', action: 'open-find', shortcut: 'Ctrl+F' },
     { separator: true },
     { label: 'Dodaj stronę do zakładek', key: 'bookmarkPage', icon: '⭐', action: 'bookmark-page', arg: pageURL, shortcut: 'Ctrl+D' },
@@ -1377,20 +1394,40 @@ ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
         if (data && data.byteLength) {
           const nativeImage = require('electron').nativeImage.createFromBuffer(Buffer.from(data));
           clipboard.writeImage(nativeImage);
-          mainWindow.webContents.send('context-toast', 'Skopiowano obraz do schowka');
+          mainWindow.webContents.send('context-toast', L('Skopiowano obraz do schowka', 'Image copied to the clipboard'));
           return;
         }
       } catch (_) {}
       if (!source.isDestroyed()) source.downloadURL(String(arg));
       return;
     }
+    // The page as it is open now goes to the place picked in the dialog: with
+    // its pictures and styles in a folder beside it, or as one .mhtml file.
     case 'save-page': {
+      if (source === e.sender || source.isDestroyed()) return;
+      const name = String(source.getTitle() || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+        || L('strona', 'page');
       const result = await dialog.showSaveDialog(mainWindow, {
-        defaultPath: 'page.html',
-        filters: [{ name: 'HTML', extensions: ['html'] }, { name: 'Web Page, Complete', extensions: ['htm', 'html'] }]
+        title: L('Zapisz stronę jako', 'Save page as'),
+        defaultPath: path.join(app.getPath('downloads'), name + '.html'),
+        filters: [
+          { name: L('Strona internetowa, kompletna', 'Web page, complete'), extensions: ['html', 'htm'] },
+          { name: L('Strona internetowa, jeden plik', 'Web page, single file'), extensions: ['mhtml'] },
+        ],
       });
-      if (!result.canceled && result.filePath && arg && !source.isDestroyed()) {
-        source.downloadURL(String(arg));
+      if (result.canceled || !result.filePath || source.isDestroyed()) return;
+      let saved = false;
+      try {
+        const file = path.normalize(result.filePath);
+        await source.savePage(file, /\.mhtml?$/i.test(file) ? 'MHTML' : 'HTMLComplete');
+        saved = true;
+      } catch (err) {
+        console.error('[save-page]', err);
+      }
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('context-toast', saved
+          ? L('Zapisano stronę', 'Page saved')
+          : L('Nie udało się zapisać strony', 'The page could not be saved'));
       }
       return;
     }
@@ -1426,13 +1463,29 @@ ipcMain.on('context-menu-action', async (e, action, arg, webviewId) => {
       e.sender.send(action, webviewId, incognito);
       return;
 
-    // ---- everything else runs in the renderer ----
+    // A spelling suggestion: the renderer hands the page its focus back first
+    // (see 'replace-text' there), so it needs to know which page it was.
     case 'replace-text':
+      if (source !== e.sender && arg && typeof arg.replacement === 'string') {
+        mainWindow.webContents.send('replace-text', { target: String(arg.target || ''), replacement: arg.replacement }, webviewId);
+      }
+      return;
+
+    // Undo, cut, paste and the like, in the page the menu was opened on.
+    case 'edit-command':
+      if (source !== e.sender && ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle'].includes(arg)) {
+        mainWindow.webContents.send('edit-command', arg, webviewId);
+      }
+      return;
+    case 'select-all':
+      mainWindow.webContents.send('select-all', webviewId);
+      return;
+
+    // ---- everything else runs in the renderer ----
     case 'open-link-incognito':
     case 'bookmark-url':
     case 'bookmark-page':
     case 'open-find':
-    case 'select-all':
     case 'nav-back':
     case 'nav-forward':
     case 'nav-reload':
@@ -2051,7 +2104,8 @@ ipcMain.handle('webstore-remove', async (e, id) => {
     title: L('Usuń rozszerzenie', 'Remove extension'), message: uiPl() ? `Usunąć „${webstore.nameOf(id)}”?` : `Remove “${webstore.nameOf(id)}”?`,
   });
   if (response !== 0) return false;
-  return webstore.remove(id);
+  try { return await webstore.remove(id); }
+  catch (err) { console.error('[webstore] remove failed:', err); return false; }
 });
 
 ipcMain.handle('webstore-popup', (e, id, anchor) => {
@@ -2881,26 +2935,23 @@ ipcMain.handle('perf-get-stats', () => collectPerfStats());
 ipcMain.handle('perf-get-history', () => _perfHistory);
 
 // ===== USER SCRIPTS =====
+// Scripts (plain snippets and the Tampermonkey / Greasemonkey format) are put
+// into pages by src/webview-preload.js with what src/userscripts.js gives it;
+// styles are inserted below.
+const userScripts = require('./userscripts')({
+  app, ipcMain, net, clipboard, userDataPath, loadJSON, saveJSON,
+  scriptsFile: userScriptsFile,
+  onChange: () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('userscripts-status');
+  },
+});
+const fromMainWindow = e => !!mainWindow && e.sender === mainWindow.webContents;
 ipcMain.handle('userscripts-get', () => loadJSON(userScriptsFile, []));
 ipcMain.on('userscripts-save', (e, scripts) => {
-  saveJSON(userScriptsFile, scripts);
+  if (!fromMainWindow(e) || !Array.isArray(scripts)) return;
+  userScripts.reload(scripts);
 });
-// Which saved scripts and styles belong to an address. A pattern is an address
-// with * for "anything" (https://example.com/*), or just a site name:
-// "youtube.com" covers the site and its subdomains.
-function userScriptMatches(pattern, url) {
-  pattern = String(pattern || '').trim();
-  if (!pattern || pattern === '*') return true;
-  try {
-    if (!/[*/:]/.test(pattern)) {
-      const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
-      const want = pattern.toLowerCase().replace(/^www\./, '');
-      return host === want || host.endsWith('.' + want);
-    }
-    const body = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-    return new RegExp('^' + body + '$', 'i').test(url);
-  } catch (_) { return false; }
-}
+ipcMain.handle('userscripts-status', (e, url) => (fromMainWindow(e) ? userScripts.status(typeof url === 'string' ? url : '') : {}));
 // Styles inserted into the document a page shows now, so that an edited style
 // can replace its previous version without a reload.
 const userCssKeys = new Map();
@@ -2911,9 +2962,9 @@ ipcMain.on('userscripts-inject', async (e, webviewId, url, opts) => {
   try { wc = webContents.fromId(webviewId); } catch (_) {}
   if (!wc || wc.isDestroyed() || wc.getType() !== 'webview' || !wc.session.isPersistent()) return;
   if (typeof url !== 'string' || !/^(https?|file):\/\//i.test(url)) return;
-  const restyle = !!(opts && opts.restyle);   // styles only, in place of the ones already there
+  const restyle = !!(opts && opts.restyle);   // in place of the styles already there
   const scripts = loadJSON(userScriptsFile, [])
-    .filter(s => s && s.enabled !== false && !s.deleted && typeof s.code === 'string' && s.code.trim() && userScriptMatches(s.pattern, url));
+    .filter(s => s && s.type === 'css' && s.enabled !== false && !s.deleted && typeof s.code === 'string' && s.code.trim() && userScripts.matches(s, url));
   const old = userCssKeys.get(webviewId) || [];
   userCssKeys.delete(webviewId);
   if (restyle) {
@@ -2922,11 +2973,7 @@ ipcMain.on('userscripts-inject', async (e, webviewId, url, opts) => {
   const keys = [];
   for (const s of scripts) {
     if (wc.isDestroyed()) return;
-    if (s.type === 'css') {
-      try { keys.push(await wc.insertCSS(s.code)); } catch (_) {}
-    } else if (!restyle) {
-      wc.executeJavaScript(s.code).catch(() => {});
-    }
+    try { keys.push(await wc.insertCSS(s.code)); } catch (_) {}
   }
   if (keys.length) {
     userCssKeys.set(webviewId, keys);
@@ -2978,6 +3025,9 @@ function popoutMenu(win, wc, params) {
     );
   }
   if (params.isEditable) {
+    const words = params.misspelledWord ? (params.dictionarySuggestions || []).slice(0, 4) : [];
+    words.forEach(word => items.push({ label: word, click: () => { if (!wc.isDestroyed()) wc.replaceMisspelling(word); } }));
+    if (words.length) items.push({ type: 'separator' });
     items.push({ role: 'cut', label: L('Wytnij', 'Cut') }, { role: 'copy', label: L('Kopiuj', 'Copy') }, { role: 'paste', label: L('Wklej', 'Paste') }, { type: 'separator' });
   } else if (params.selectionText) {
     items.push({ role: 'copy', label: L('Kopiuj', 'Copy') }, { type: 'separator' });

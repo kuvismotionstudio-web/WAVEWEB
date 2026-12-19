@@ -507,7 +507,9 @@
 #panel-extensions .ws-item { align-items: flex-start; }
 #panel-extensions .ws-item .ext-icon img { width: 24px; height: 24px; object-fit: contain; }
 #panel-extensions .ws-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
-#panel-extensions .ws-act {
+/* "ext-act", not "ws-act": that name belongs to the workspace rows, whose
+   buttons are 22px squares that stay invisible until their row is hovered */
+#panel-extensions .ext-act {
   border: 1px solid var(--p-line, rgba(255,255,255,.1));
   background: transparent;
   color: var(--text-2);
@@ -516,8 +518,9 @@
   font: inherit; font-size: 11px;
   cursor: pointer;
 }
-#panel-extensions .ws-act:hover { background: var(--p-fill, rgba(255,255,255,.06)); color: var(--text-1); }
-#panel-extensions .ws-act.danger:hover { color: #ff5a6a; border-color: rgba(255,90,106,.4); }
+#panel-extensions .ext-act:hover { background: var(--p-fill, rgba(255,255,255,.06)); color: var(--text-1); }
+#panel-extensions .ext-act.danger:hover { color: #ff5a6a; border-color: rgba(255,90,106,.4); }
+#panel-extensions .ext-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #panel-extensions .ws-section {
   margin: 10px 4px 4px;
   font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase;

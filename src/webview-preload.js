@@ -134,6 +134,320 @@ function wwFingerprintShield(seedText) {
   if ('deviceMemory' in Navigator.prototype) getter(Navigator.prototype, 'deviceMemory', 8);
 }
 
+// === USER SCRIPTS ===
+// Scripts saved in the "User scripts" panel, in the Tampermonkey / Greasemonkey
+// format or as plain snippets (src/userscripts.js picks the ones for this page).
+// Each runs in the page's own world, inside a function that receives the GM
+// functions as arguments: the page never sees them as globals. The functions
+// reach this file through a one-time door: a property with a random name that
+// answers only to a random token written into the script's wrapper.
+(() => {
+  if (!/^(https?|file):$/.test(location.protocol)) return;
+  let pack = null;
+  try { pack = ipcRenderer.sendSync('userscripts-for', location.href); } catch (_) {}
+  if (!pack || !Array.isArray(pack.scripts) || !pack.scripts.length) return;
+  let webFrame = null;
+  try { webFrame = require('electron').webFrame; } catch (_) {}
+  if (!webFrame || !contextBridge.exposeInMainWorld) return;
+
+  const random = () => {
+    const a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+  };
+  const door = '__ww' + random().slice(0, 12);
+  const waiting = new Map();   // token -> what the script may call
+  try {
+    contextBridge.exposeInMainWorld(door, token => {
+      const api = waiting.get(token);
+      waiting.delete(token);
+      return api || null;
+    });
+  } catch (_) { return; }
+
+  const apiFor = s => ({
+    ran: () => ipcRenderer.send('us-ran', s.id),
+    failed: msg => ipcRenderer.send('us-error', s.id, String(msg).slice(0, 2000)),
+    setValue: (key, json) => ipcRenderer.send('us-value', s.id, 'set', String(key), String(json)),
+    deleteValue: key => ipcRenderer.send('us-value', s.id, 'delete', String(key)),
+    values: () => ipcRenderer.invoke('us-values', s.id),
+    xhr: (reqId, details) => ipcRenderer.invoke('us-xhr', s.id, String(reqId), details),
+    abort: reqId => ipcRenderer.send('us-xhr-abort', String(reqId)),
+    clipboard: text => ipcRenderer.send('us-clipboard', s.id, String(text)),
+    css: text => { try { webFrame.insertCSS(String(text)); } catch (_) {} },
+    notify: (title, text) => ipcRenderer.sendToHost('us-notify', String(title).slice(0, 80), String(text).slice(0, 300)),
+  });
+  const PARAMS = 'GM, GM_info, GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_addValueChangeListener, '
+    + 'GM_removeValueChangeListener, GM_addStyle, GM_addElement, GM_xmlhttpRequest, GM_openInTab, GM_setClipboard, '
+    + 'GM_notification, GM_registerMenuCommand, GM_unregisterMenuCommand, GM_getResourceText, GM_getResourceURL, GM_log, unsafeWindow';
+
+  const start = s => {
+    const token = random();
+    const src = 'userscript-' + s.id + '.js';
+    waiting.set(token, apiFor(s));
+    // The script's own text comes first, so that the line numbers in its errors
+    // are its own: after the opening line and its libraries.
+    const libs = (s.requires || []).map(r => r + '\n;\n').join('');
+    const data = JSON.stringify({ info: s.info, values: s.values, resources: s.resources, runAt: s.runAt, src, offset: 1 + libs.split('\n').length - 1 });
+    const code = '{ const run = ' + (s.async ? 'async ' : '') + 'function (' + PARAMS + ') {\n' + libs + s.code + '\n};\n('
+      + wwUserScriptShim.toString() + ')(window[' + JSON.stringify(door) + '](' + JSON.stringify(token) + '), JSON.parse('
+      + JSON.stringify(data) + '), run); }\n//# sourceURL=' + src;
+    webFrame.executeJavaScript(code).catch(err => {
+      // it did not even start (a library that does not parse, for example)
+      waiting.delete(token);
+      ipcRenderer.send('us-error', s.id, String((err && err.message) || err).slice(0, 2000));
+    });
+  };
+  for (const s of pack.scripts) {
+    if (s && typeof s.code === 'string' && /^[0-9a-f]{16}$/.test(String(s.id))) start(s);
+  }
+})();
+
+// Runs in the page world: must not use anything from this file's scope.
+function wwUserScriptShim(api, data, run) {
+  if (!api) return;
+  var win = window, doc = document;
+  var info = data.info, name = info.script.name;
+  var own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  var parse = function (t, d) { if (typeof t !== 'string') return d; try { return JSON.parse(t); } catch (_) { return d; } };
+  // what went wrong, with the line of the script's own text where it did
+  var fail = function (e) {
+    var msg = 'error', line = 0;
+    try {
+      var stack = String((e && e.stack) || '');
+      msg = String((e && e.name && e.message !== undefined) ? e.name + ': ' + e.message : e);
+      var at = stack.indexOf(data.src + ':');
+      if (at >= 0) line = parseInt(stack.slice(at + data.src.length + 1), 10) - data.offset;
+    } catch (_) {}
+    api.failed(msg + (line > 0 ? ' (line ' + line + ')' : ''));
+    try { console.error('[WAVEWEB] user script "' + name + '":', e); } catch (_) {}
+  };
+
+  // --- stored values: a copy here for the functions that answer at once
+  var values = data.values || {};
+  var watchers = [];
+  var tell = function (key, oldT, newT, remote) {
+    for (var i = 0; i < watchers.length; i++) {
+      var w = watchers[i];
+      if (w && w.key === key) { try { w.fn(key, parse(oldT), parse(newT), remote); } catch (_) {} }
+    }
+  };
+  var fresh = function () {
+    return api.values().then(function (v) {
+      if (!v) return;
+      var old = values, k;
+      values = v;
+      if (!watchers.length) return;
+      for (k in v) if (own(v, k) && old[k] !== v[k]) tell(k, own(old, k) ? old[k] : undefined, v[k], true);
+      for (k in old) if (own(old, k) && !own(v, k)) tell(k, old[k], undefined, true);
+    }, function () {});
+  };
+  var GM_getValue = function (key, def) { key = String(key); return own(values, key) ? parse(values[key], def) : def; };
+  var GM_setValue = function (key, value) {
+    key = String(key);
+    var t = JSON.stringify(value), old = own(values, key) ? values[key] : undefined;
+    if (t === undefined) { delete values[key]; api.deleteValue(key); }
+    else { values[key] = t; api.setValue(key, t); }
+    if (old !== t) tell(key, old, t, false);
+  };
+  var GM_deleteValue = function (key) {
+    key = String(key);
+    var old = own(values, key) ? values[key] : undefined;
+    delete values[key];
+    api.deleteValue(key);
+    if (old !== undefined) tell(key, old, undefined, false);
+  };
+  var GM_listValues = function () { var out = [], k; for (k in values) if (own(values, k)) out.push(k); return out; };
+  var GM_addValueChangeListener = function (key, fn) { watchers.push({ key: String(key), fn: fn }); return watchers.length - 1; };
+  var GM_removeValueChangeListener = function (id) { watchers[id] = null; };
+  // another tab may have stored something meanwhile
+  doc.addEventListener('visibilitychange', function () { if (!doc.hidden) fresh(); });
+
+  // --- the page
+  var put = function (el, parent) {
+    var where = parent || doc.head || doc.documentElement;
+    if (where) { where.appendChild(el); return el; }
+    var mo = new MutationObserver(function () {
+      if (!doc.documentElement) return;
+      mo.disconnect();
+      (doc.head || doc.documentElement).appendChild(el);
+    });
+    mo.observe(doc, { childList: true });
+    return el;
+  };
+  var GM_addStyle = function (css) {
+    var el = doc.createElement('style');
+    el.textContent = String(css);
+    put(el);
+    // a page whose own rules forbid inline styles: the browser inserts the style itself
+    if (el.isConnected && !el.sheet) api.css(String(css));
+    return el;
+  };
+  var GM_addElement = function (a, b, c) {
+    var parent = typeof a === 'string' ? null : a, tag = typeof a === 'string' ? a : b, attrs = (typeof a === 'string' ? b : c) || {};
+    var el = doc.createElement(String(tag)), k;
+    for (k in attrs) if (own(attrs, k)) { if (k === 'textContent') el.textContent = attrs[k]; else el.setAttribute(k, attrs[k]); }
+    return put(el, parent || (String(tag).toLowerCase() === 'script' || String(tag).toLowerCase() === 'style' ? null : doc.body));
+  };
+  var GM_openInTab = function (u) {
+    var w = null;
+    try { w = win.open(new URL(String(u), location.href).href, '_blank'); } catch (_) {}
+    return { close: function () { try { if (w) w.close(); } catch (_) {} }, get closed() { try { return !w || w.closed; } catch (_) { return true; } }, onclose: null };
+  };
+  var GM_setClipboard = function (text) { api.clipboard(String(text)); };
+  var GM_notification = function (d, title) {
+    var o = d && typeof d === 'object' ? d : {};
+    api.notify(String(o.title || title || name), String(typeof d === 'string' ? d : o.text || ''));
+    if (typeof o.ondone === 'function') setTimeout(o.ondone, 0);
+  };
+  // menu commands have nowhere to appear: accepted, never offered
+  var GM_registerMenuCommand = function () { return 'menu-' + Math.random().toString(36).slice(2, 8); };
+  var GM_unregisterMenuCommand = function () {};
+  var resources = data.resources || {};
+  var GM_getResourceText = function (n) { return own(resources, n) ? resources[n].text : null; };
+  var GM_getResourceURL = function (n) { return own(resources, n) ? resources[n].url : null; };
+  var GM_log = function () { try { console.log.apply(console, arguments); } catch (_) {} };
+
+  // --- requests that the page itself could not make
+  var b64 = function (buf) {
+    var u = new Uint8Array(buf), s = '', i = 0;
+    for (; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
+  var bytes = function (t) {
+    var s = atob(t), u = new Uint8Array(s.length), i = 0;
+    for (; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return u;
+  };
+  var seq = 0;
+  var GM_xmlhttpRequest = function (d) {
+    d = d || {};
+    var id = (++seq) + '-' + Math.random().toString(36).slice(2, 10);
+    var over = false, sent = false, stopped = false;
+    var type = String(d.responseType || '').toLowerCase();
+    var binary = type === 'arraybuffer' || type === 'blob';
+    var url = String(d.url || '');
+    try { url = new URL(url, location.href).href; } catch (_) {}
+    var cb = function (n, arg) { if (typeof d[n] === 'function') { try { d[n](arg); } catch (e) { fail(e); } } };
+    var bad = function (kind, message) {
+      if (over) return;
+      over = true;
+      var r = { readyState: 4, status: 0, statusText: '', responseHeaders: '', responseText: '', response: null, finalUrl: url, error: message || kind || 'error', context: d.context };
+      cb(kind === 'timeout' ? 'ontimeout' : kind === 'abort' ? 'onabort' : 'onerror', r);
+      cb('onloadend', r);
+    };
+    var good = function (r) {
+      if (over) return;
+      over = true;
+      var res = { readyState: 4, status: r.status, statusText: r.statusText, responseHeaders: r.headers, finalUrl: r.finalUrl, context: d.context, responseText: '', response: null };
+      if (binary) {
+        var u = bytes(r.b64 || '');
+        res.response = type === 'blob' ? new Blob([u], { type: r.type || '' }) : u.buffer;
+      } else {
+        res.responseText = r.text || '';
+        res.response = type === 'json' ? parse(res.responseText, null) : res.responseText;
+        if (type === 'document') {
+          try {
+            res.response = new DOMParser().parseFromString(res.responseText, /xml/i.test(r.type) && !/html/i.test(r.type) ? 'text/xml' : 'text/html');
+            res.responseXML = res.response;
+          } catch (_) {}
+        }
+      }
+      cb('onreadystatechange', res);
+      cb('onload', res);
+      cb('onloadend', res);
+    };
+    var headers = {}, k;
+    if (d.headers) for (k in d.headers) if (own(d.headers, k)) headers[k] = String(d.headers[k]);
+    var send = function (body, isB64) {
+      if (stopped) return;
+      sent = true;
+      api.xhr(id, {
+        url: url, method: String(d.method || 'GET'), headers: headers, body: body, bodyB64: !!isB64,
+        timeout: Number(d.timeout) || 0, anonymous: !!d.anonymous, binary: binary,
+        overrideMimeType: d.overrideMimeType ? String(d.overrideMimeType) : '', redirect: d.redirect ? String(d.redirect) : '',
+      }).then(function (r) { if (!r || r.error) bad(r && r.error, r && r.message); else good(r); }, function (e) { bad('error', String(e)); });
+    };
+    var body = d.data;
+    if (body == null) send(null);
+    else if (typeof body === 'string') send(body);
+    else {
+      try {
+        var wrapped = new Response(body), ct = wrapped.headers.get('content-type'), has = false;
+        for (k in headers) if (k.toLowerCase() === 'content-type') has = true;
+        if (ct && !has) headers['Content-Type'] = ct;
+        wrapped.arrayBuffer().then(function (buf) { send(b64(buf), true); }, function () { bad('error', 'cannot read the request body'); });
+      } catch (_) { send(String(body)); }
+    }
+    return { abort: function () { if (over) return; stopped = true; if (sent) api.abort(id); bad('abort'); } };
+  };
+
+  // --- the same again in the newer style, where everything answers with a promise
+  var soon = function (v) { return Promise.resolve(v); };
+  var GM = {
+    info: info,
+    log: GM_log,
+    getValue: function (key, def) { return fresh().then(function () { return GM_getValue(key, def); }); },
+    setValue: function (key, value) { GM_setValue(key, value); return soon(); },
+    deleteValue: function (key) { GM_deleteValue(key); return soon(); },
+    listValues: function () { return fresh().then(GM_listValues); },
+    addStyle: function (css) { return soon(GM_addStyle(css)); },
+    addElement: function (a, b, c) { return soon(GM_addElement(a, b, c)); },
+    openInTab: function (u) { return soon(GM_openInTab(u)); },
+    setClipboard: function (text) { GM_setClipboard(text); return soon(); },
+    notification: function (d, title) { GM_notification(d, title); return soon(); },
+    registerMenuCommand: function () { return soon(GM_registerMenuCommand()); },
+    unregisterMenuCommand: function () { return soon(); },
+    getResourceText: function (n) { return soon(GM_getResourceText(n)); },
+    getResourceUrl: function (n) { return soon(GM_getResourceURL(n)); },
+    getResourceURL: function (n) { return soon(GM_getResourceURL(n)); },
+    xmlHttpRequest: function (d) {
+      d = d || {};
+      var handle = null;
+      var p = new Promise(function (resolve, reject) {
+        var o = {}, k;
+        for (k in d) if (own(d, k)) o[k] = d[k];
+        var pass = function (n, settle) { o[n] = function (r) { if (typeof d[n] === 'function') d[n](r); settle(r); }; };
+        pass('onload', resolve); pass('onerror', reject); pass('ontimeout', reject); pass('onabort', reject);
+        handle = GM_xmlhttpRequest(o);
+      });
+      p.abort = function () { if (handle) handle.abort(); };
+      return p;
+    },
+  };
+  GM.xmlhttpRequest = GM.xmlHttpRequest;
+
+  // --- errors that happen later, in the script's own callbacks
+  win.addEventListener('error', function (ev) { if (ev && ev.filename === data.src) fail(ev.error || ev.message); });
+  win.addEventListener('unhandledrejection', function (ev) {
+    var r = ev && ev.reason;
+    if (r && typeof r.stack === 'string' && r.stack.indexOf(data.src) >= 0) fail(r);
+  });
+
+  var go = function () {
+    api.ran();
+    try {
+      var out = run(GM, info, GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_addValueChangeListener,
+        GM_removeValueChangeListener, GM_addStyle, GM_addElement, GM_xmlhttpRequest, GM_openInTab, GM_setClipboard,
+        GM_notification, GM_registerMenuCommand, GM_unregisterMenuCommand, GM_getResourceText, GM_getResourceURL, GM_log, win);
+      if (out && typeof out.then === 'function') out.then(null, fail);
+    } catch (e) { fail(e); }
+  };
+  var at = data.runAt;
+  if (at === 'document-start') go();
+  else if (at === 'document-body') {
+    if (doc.body) go();
+    else {
+      var seen = new MutationObserver(function () { if (doc.body) { seen.disconnect(); go(); } });
+      seen.observe(doc, { childList: true, subtree: true });
+    }
+  } else {
+    var later = function () { if (at === 'document-end') go(); else setTimeout(go, 0); };
+    if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', later, { once: true });
+    else later();
+  }
+}
+
 // === MOUSE NAV ===
 document.addEventListener('mouseup', (e) => {
   if (e.button === 3 || e.button === 4) {

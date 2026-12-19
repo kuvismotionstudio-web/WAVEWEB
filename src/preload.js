@@ -190,6 +190,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   userScriptsGet: () => ipcRenderer.invoke('userscripts-get'),
   userScriptsSave: (scripts) => ipcRenderer.send('userscripts-save', scripts),
   userScriptsInject: (webviewId, url, opts) => ipcRenderer.send('userscripts-inject', webviewId, url, opts),
+  userScriptsStatus: (url) => ipcRenderer.invoke('userscripts-status', url),
+  onUserScriptsStatus: (cb) => ipcRenderer.on('userscripts-status', () => cb()),
 
   // Share menu
   shareMail: (info) => ipcRenderer.send('share-mail', info),
@@ -216,6 +218,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
       'download-started', 'download-progress', 'download-completed', 'download-failed',
       'open-link', 'open-link-newtab', 'open-link-background', 'open-link-incognito', 'search-selection', 'link-peek', 'nav-back', 'nav-forward', 'nav-reload',
       'save-page', 'print-page', 'view-source', 'inspect-element', 'save-image',
+      // the rest of the page menu: without these names here the items did nothing
+      'replace-text', 'edit-command', 'select-all', 'open-find', 'bookmark-url', 'bookmark-page', 'context-toast',
       'before-quit-save', 'ad-blocked', 'extensions-reloaded', 'save-to-reading-list', 'show-context-menu-renderer', 'fullscreen-changed',
       'clipboard-new-entry',
       'adblock-subs-changed', 'adblock-sub-status',

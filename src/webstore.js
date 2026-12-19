@@ -21,7 +21,19 @@ function init(userDataPath, ses) {
   stateFile = path.join(userDataPath, 'webstore-extensions.json');
   targetSession = ses;
   fs.mkdirSync(rootDir, { recursive: true });
-  try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) { state = {}; }
+  let read = false;
+  try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; read = true; } catch (_) { state = {}; }
+  // Folders nobody knows about any more: an extension that was removed while
+  // Windows still held some of its files, or an installation that was cut
+  // short. Only when the list itself was read: without it nothing is deleted.
+  if (read) {
+    try {
+      for (const name of fs.readdirSync(rootDir)) {
+        const left = (ID_RE.test(name) && !state[name]) || /^\.[a-p]{32}-\d+$/.test(name);
+        if (left) fs.rm(path.join(rootDir, name), { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }, () => {});
+      }
+    } catch (_) {}
+  }
 }
 
 function saveState() {
@@ -287,12 +299,16 @@ async function setEnabled(id, enabled) {
   return true;
 }
 
+// The extension is forgotten first, so it is gone even when Windows still
+// holds one of its files for a moment; what could not be deleted now is
+// deleted at the next start (see init).
 function remove(id) {
   if (!ID_RE.test(id)) return false;
-  unloadOne(id);
-  fs.rmSync(path.join(rootDir, id), { recursive: true, force: true });
+  try { unloadOne(id); } catch (_) {}
   delete state[id];
   saveState();
+  fs.promises.rm(path.join(rootDir, id), { recursive: true, force: true, maxRetries: 5, retryDelay: 150 })
+    .catch(e => console.warn(`[webstore] ${id}: files left for the next start:`, e.message));
   return true;
 }
 

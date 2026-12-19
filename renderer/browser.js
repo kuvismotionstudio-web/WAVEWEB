@@ -1697,6 +1697,15 @@ function attachWebview(tab, url) {
     if (typeof selOnMessage === 'function') selOnMessage(tab, wv, e);
     if (typeof formOnMessage === 'function') formOnMessage(tab, wv, e);
     if (e.channel === 'link-peek' && typeof openPeek === 'function') openPeek(e.args[0], tab.incognito);
+    if (e.channel === 'us-notify') {
+      // a user script's GM_notification; at most one every two seconds per tab
+      const now = Date.now();
+      if (now - (tab._scriptNoteAt || 0) > 2000) {
+        tab._scriptNoteAt = now;
+        const head = String(e.args[0] || '').slice(0, 80), text = String(e.args[1] || '').slice(0, 300);
+        showToast(text ? `${head}: ${text}` : head);
+      }
+    }
     if (e.channel === 'mouse-nav') {
       const btn = e.args[0];
       if (btn === 3 && tab.webview?.canGoBack()) tab.webview.goBack();
@@ -1784,6 +1793,8 @@ function attachWebview(tab, url) {
       hasVideo: !!p.hasVideoContents,
       misspelledWord: p.misspelledWord || '',
       dictionarySuggestions: p.dictionarySuggestions || [],
+      isEditable: !!p.isEditable,
+      editFlags: p.editFlags || {},
     });
   });
 
@@ -2701,8 +2712,10 @@ function loadBookmarksBar() {
   if (!show) return;
 
   window.electronAPI.bookmarksGet().then(bookmarks => {
+    _bbAll = bookmarks;
     if (!bookmarks.length) {
       listEl.innerHTML = `<span class="bb-drop-hint">${t('panel.bbDropHint')}</span>`;
+      updateBbMore();
       return;
     }
     listEl.innerHTML = bookmarks.slice(0, 30).map(b => `
@@ -2728,8 +2741,51 @@ function loadBookmarksBar() {
         if (e.button === 1) { e.preventDefault(); createTab(el.dataset.url); }
       });
     });
+    updateBbMore();
   });
 }
+
+// Bookmarks that do not fit on the bar. The wheel moves the bar sideways, and
+// the button at its end lists the ones that are out of sight (the bar itself
+// shows the first 30).
+let _bbAll = [];
+const bbScroll = $('bookmarks-bar-scroll');
+const bbMoreBtn = $('bb-more-btn');
+function bbOutOfSight() {
+  const view = bbScroll.getBoundingClientRect();
+  const onBar = [...bbScroll.querySelectorAll('.bb-item')];
+  const seen = new Set(onBar.filter(el => {
+    const r = el.getBoundingClientRect();
+    return r.left >= view.left - 1 && r.right <= view.right + 1;
+  }).map(el => el.dataset.url));
+  return _bbAll.filter(b => !seen.has(b.url));
+}
+function updateBbMore() {
+  // measured against the room the bar has without the button, so that showing
+  // the button cannot be the reason it stays
+  const shown = !bbMoreBtn.classList.contains('hidden');
+  const room = bbScroll.clientWidth + (shown ? bbMoreBtn.offsetWidth + 2 : 0);
+  const over = _bbAll.length > 0 && (bbScroll.scrollWidth > room + 1 || _bbAll.length > 30);
+  bbMoreBtn.classList.toggle('hidden', !over);
+}
+bbScroll.addEventListener('wheel', e => {
+  if (e.ctrlKey || bbScroll.scrollWidth <= bbScroll.clientWidth) return;
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; // a sideways gesture scrolls by itself
+  e.preventDefault();
+  bbScroll.scrollLeft += e.deltaY;
+}, { passive: false });
+new ResizeObserver(updateBbMore).observe(bbScroll);
+bbMoreBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  const items = bbOutOfSight().map(b => ({
+    label: String(b.title || b.url).replace(/(.{60}).+/, '$1…'),
+    icon: '🔖',
+    action: () => navigate(b.url),
+  }));
+  if (!items.length) return;
+  const r = bbMoreBtn.getBoundingClientRect();
+  createContextMenu(items, Math.max(8, r.right - 240), r.bottom + 4);
+});
 
 // Drag URLs onto bookmarks bar to save
 const bookmarksBar = $('bookmarks-bar');
@@ -5639,9 +5695,33 @@ window.electronAPI.on('open-link-background', (url, incognito) => {
   const id = createTab(url, incognito);
   if (id && activeBefore !== undefined) switchTab(activeBefore);
 });
-window.electronAPI.on('select-all', () => {
-  const tab = tabs.find(t => t.id === activeTabId);
-  tab?.webview?.executeJavaScript('window.getSelection().selectAllChildren(document.body); document.execCommand("selectAll");').catch(() => {});
+// The page menu belongs to the browser, so a click in it takes the focus away
+// from the page, and a page without focus does not let its text be changed or
+// selected. These give the page (the one the menu was opened on) its focus
+// back before anything is done in it.
+function wwPageById(webviewId) {
+  return [...document.querySelectorAll('webview')].find(w => { try { return w.getWebContentsId() === webviewId; } catch (_) { return false; } })
+    || tabs.find(t => t.id === activeTabId)?.webview || null;
+}
+async function wwRefocusPage(wv) {
+  wv.focus();
+  for (let i = 0; i < 20; i++) {
+    if (await wv.executeJavaScript('document.hasFocus()')) return;
+    await new Promise(r => setTimeout(r, 25));
+  }
+}
+// What Ctrl+A would select: the text of the field being edited, otherwise the whole page.
+window.electronAPI.on('select-all', async (webviewId) => {
+  const wv = wwPageById(webviewId);
+  if (!wv) return;
+  try { await wwRefocusPage(wv); wv.selectAll(); } catch (_) {}
+});
+// Undo, redo, cut, copy and paste from the menu of a text field.
+window.electronAPI.on('edit-command', async (command, webviewId) => {
+  if (!['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle'].includes(command)) return;
+  const wv = wwPageById(webviewId);
+  if (!wv) return;
+  try { await wwRefocusPage(wv); wv[command](); } catch (_) {}
 });
 window.electronAPI.on('open-find', () => openFindBar());
 window.electronAPI.on('bookmark-url', async (data) => {
@@ -5671,14 +5751,38 @@ window.electronAPI.on('bookmark-page', async (url) => {
   if (activePanel === 'bookmarks') loadBookmarksPanel();
   loadBookmarksBar();
 });
-window.electronAPI.on('replace-text', (arg) => {
-  const tab = tabs.find(t => t.id === activeTabId);
-  if (!tab?.webview) return;
-  const target = JSON.stringify(String(arg?.target || ''));
-  const replacement = JSON.stringify(String(arg?.replacement || ''));
-  tab.webview.executeJavaScript(`(() => { const el = document.activeElement || document.body; const doc = el.ownerDocument || document; const s = window.getSelection(); if (s.toString().trim()) { document.execCommand('insertText', false, ${replacement}); return true; } if (el.value !== undefined) { el.value = el.value.replace(${target}, ${replacement}); } else { el.textContent = (el.textContent||'').replace(${target}, ${replacement}); } return true; })()`).catch(() => {});
+// A spelling suggestion picked from the page menu. That menu belongs to the
+// browser, so the click took the focus away from the page, and a page without
+// focus does not let its text be changed. The page gets the focus back first.
+// Right-clicking a marked word selects it, so the suggestion is then typed over
+// that selection, the way the keyboard would do it: the page sees ordinary
+// input and its own undo keeps working. Chromium's own replacement is the
+// fallback (a field inside a frame); on its own it is not enough, because a
+// single-line field drops its spelling marks the moment it loses focus.
+window.electronAPI.on('replace-text', async (arg, webviewId) => {
+  const word = arg && typeof arg.replacement === 'string' ? arg.replacement : '';
+  const target = arg && typeof arg.target === 'string' ? arg.target : '';
+  if (!word) return;
+  const wv = wwPageById(webviewId);
+  if (!wv) return;
+  try {
+    await wwRefocusPage(wv);
+    const selected = await wv.executeJavaScript(`(() => {
+      let el = document.activeElement;
+      while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+      if (!el || el.tagName === 'IFRAME' || el.tagName === 'FRAME') return null;
+      try { if (typeof el.value === 'string' && typeof el.selectionStart === 'number') return el.value.slice(el.selectionStart, el.selectionEnd); } catch (_) {}
+      return String(window.getSelection() || '');
+    })()`).catch(() => null);
+    if (target && selected === target) await wv.insertText(word);
+    else wv.replaceMisspelling(word);
+  } catch (_) {}
 });
 window.electronAPI.on('context-toast', (msg) => showToast(msg));
+// Something was copied while the clipboard panel is open: the list follows.
+window.electronAPI.on('clipboard-new-entry', () => {
+  if (activePanel === 'clipboard' && typeof window.renderClipboardPanel === 'function') window.renderClipboardPanel();
+});
 window.electronAPI.on('search-selection', (text, incognito) => {
   const url = (SEARCH_ENGINES[settings.searchEngine] || SEARCH_ENGINES.google) + encodeURIComponent(text);
   createTab(url, incognito);
@@ -6190,10 +6294,10 @@ function renderExtensionsList() {
           <div class="ext-name">${esc(ext.name)}<span class="ext-ver">v${esc(ext.version)}</span></div>
           <div class="ext-desc" title="${esc(ext.description)}">${esc(ext.description) || 'Chrome Web Store'}</div>
           <div class="ws-actions">
-            ${ext.hasPopup ? '<button class="ws-act" data-ws="popup">' + esc(wwT('common.open')) + '</button>' : ''}
-            ${ext.hasOptions ? '<button class="ws-act" data-ws="options">' + esc(wwT('ui.extOptions')) + '</button>' : ''}
-            <button class="ws-act" data-ws="update">${esc(wwT('ui.extUpdate'))}</button>
-            <button class="ws-act danger" data-ws="remove">${esc(wwT('common.delete'))}</button>
+            ${ext.hasPopup ? '<button class="ext-act" data-ws="popup">' + esc(wwT('common.open')) + '</button>' : ''}
+            ${ext.hasOptions ? '<button class="ext-act" data-ws="options">' + esc(wwT('ui.extOptions')) + '</button>' : ''}
+            <button class="ext-act" data-ws="update">${esc(wwT('ui.extUpdate'))}</button>
+            <button class="ext-act danger" data-ws="remove">${esc(wwT('common.delete'))}</button>
           </div>
         </div>
         <label class="toggle">
@@ -6236,7 +6340,7 @@ function renderExtensionsList() {
         showToast(this.checked ? t('extensions.enabled') : t('extensions.disabled'));
         renderExtToolbar();
       });
-      item.querySelectorAll('.ws-act').forEach(btn => btn.addEventListener('click', async (e) => {
+      item.querySelectorAll('.ext-act').forEach(btn => btn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const act = btn.dataset.ws;
         if (act === 'popup') {
@@ -6247,7 +6351,9 @@ function renderExtensionsList() {
         } else if (act === 'update') {
           webstoreInstall(id, item.querySelector('.ext-name').firstChild.textContent);
         } else if (act === 'remove') {
-          if (await window.electronAPI.webstoreRemove(id)) { showToast(wwT('ui.extRemoved')); renderExtensionsList(); }
+          let gone = false;
+          try { gone = await window.electronAPI.webstoreRemove(id); } catch (_) {}
+          if (gone) { showToast(wwT('ui.extRemoved')); renderExtensionsList(); }
         }
       }));
     });
@@ -7494,12 +7600,29 @@ async function renderScriptsPanel() {
     list.innerHTML = `<div class="panel-empty"><div class="panel-empty-icon">${wwIconHtml('📜')}</div><span>${t('scripts.empty')}</span></div>`;
     return;
   }
+  let status = {};
+  try { status = (await window.electronAPI.userScriptsStatus(tabs.find(x => x.id === activeTabId)?.url || '')) || {}; } catch (_) {}
+  // where a script runs: its own list of sites (a Tampermonkey header) or the pattern field
+  const where = (s, st) => (st && st.sites && (!s.pattern || s.pattern === '*') ? tp('scripts.sites', st.sites, { n: st.sites }) : esc(s.pattern || '*'));
+  // how it is doing: an error, a missing library, running on the page in front
+  const state = st => {
+    if (!st) return '';
+    const first = String(st.error || '').split('\n')[0].replace(/\(line (\d+)\)$/, (m, n) => t('scripts.atLine', { n }));
+    if (first) return `<div class="script-state bad" title="${esc(st.error)}">${t('scripts.error', { msg: esc(first) })}</div>`;
+    if (st.assetError) return `<div class="script-state bad" title="${esc(st.assetError)}">${t('scripts.libFailed')}</div>`;
+    if (st.waiting) return `<div class="script-state">${t('scripts.libWaiting')}</div>`;
+    const lines = [];
+    if (st.here) lines.push(`<div class="script-state good">${t(st.runs ? 'scripts.runsHere' : 'scripts.reloadToRun')}</div>`);
+    if (st.unsupported && st.unsupported.length) lines.push(`<div class="script-state" title="${esc(st.unsupported.join(', '))}">${t('scripts.unsupported', { list: esc(st.unsupported.slice(0, 3).join(', ')) })}</div>`);
+    return lines.join('');
+  };
   list.innerHTML = scripts.map((s, i) => `
     <div class="panel-item script-item" data-index="${i}">
       <div class="panel-item-icon" style="font-size:12px;">${s.type === 'css' ? '🎨' : '📜'}</div>
       <div class="panel-item-info">
         <div class="panel-item-title">${esc(s.name || t('scripts.unnamed'))}</div>
-        <div class="panel-item-sub">${esc(s.pattern || '*')} • ${s.type || 'js'}${s.enabled !== false ? '' : ' • ' + t('scripts.disabled')}</div>
+        <div class="panel-item-sub">${where(s, status[s.id])} • ${s.type || 'js'}${s.enabled !== false ? '' : ' • ' + t('scripts.disabled')}</div>
+        ${state(status[s.id])}
       </div>
       <div class="panel-item-actions">
         <button class="panel-item-btn" data-action="edit" title="${t('common.edit')}">✏️</button>
@@ -7542,7 +7665,26 @@ function editScript(idx, script) {
   $('script-delete-btn')?.classList.toggle('hidden', idx < 0);
   $('script-name').focus();
   editor.scrollTop = 0;
+  scriptHeaderHint(false);
 }
+
+// What a Tampermonkey / Greasemonkey header (// ==UserScript== …) says about a script
+function scriptHeader(code) {
+  const m = /^[ \t]*\/\/[ \t]*==UserScript==[ \t]*\r?\n([\s\S]*?)^[ \t]*\/\/[ \t]*==\/UserScript==/m.exec(String(code || ''));
+  if (!m) return null;
+  const all = key => [...m[1].matchAll(new RegExp('^[ \\t]*//[ \\t]*@' + key + '[ \\t]+(.+?)[ \\t]*$', 'gm'))].map(x => x[1]);
+  return { name: all('name')[0] || '', sites: all('match').length + all('include').length };
+}
+function scriptHeaderHint(fill) {
+  const hint = $('script-hint');
+  if (!hint) return;
+  const head = $('script-type').value === 'css' ? null : scriptHeader($('script-code').value);
+  if (head && fill && !$('script-name').value.trim() && head.name) $('script-name').value = head.name.slice(0, 120);
+  hint.textContent = head ? (head.sites ? tp('scripts.hintSites', head.sites, { n: head.sites }) : t('scripts.hintHeader')) : '';
+  hint.classList.toggle('hidden', !head);
+}
+$('script-code')?.addEventListener('input', () => scriptHeaderHint(true));
+$('script-type')?.addEventListener('change', () => scriptHeaderHint(false));
 
 function closeScriptEditor() {
   _editScriptIdx = -1;
@@ -7565,11 +7707,16 @@ $('scripts-save-btn')?.addEventListener('click', async () => {
   };
   if (!data.name) { showToast(t('toast.scriptNameReq')); return; }
   if (_editScriptNew || _editScriptIdx >= scripts.length) scripts.push(data);
-  else scripts[_editScriptIdx] = data;
+  else {
+    // what a script has stored is kept under its id: an edit must not lose it
+    if (scripts[_editScriptIdx] && scripts[_editScriptIdx].id) data.id = scripts[_editScriptIdx].id;
+    scripts[_editScriptIdx] = data;
+  }
   await window.electronAPI.userScriptsSave(scripts);
   closeScriptEditor();
   renderScriptsPanel();
-  showToast(t('toast.scriptSaved'));
+  // a script starts with the page: the pages already open need a reload
+  showToast(t(data.type === 'css' ? 'toast.scriptSaved' : 'toast.scriptSavedReload'));
   if (typeof wwDaily !== 'undefined') wwDaily.scriptsChanged();
 });
 
@@ -7588,6 +7735,10 @@ $('script-delete-btn')?.addEventListener('click', async () => {
 
 window.renderScriptsPanel = renderScriptsPanel;
 window.editScript = editScript;   // daily.js opens the editor for "style for this site"
+// a script ran, failed or got its library: the open list shows it
+window.electronAPI.onUserScriptsStatus?.(() => {
+  if ($('panel-scripts')?.classList.contains('open') && !$('scripts-list')?.classList.contains('hidden')) renderScriptsPanel();
+});
   const tabPreviewEl = document.getElementById('tab-preview');
   const tabPreviewImg = document.getElementById('tab-preview-img');
   const tabPreviewTitle = document.getElementById('tab-preview-title');

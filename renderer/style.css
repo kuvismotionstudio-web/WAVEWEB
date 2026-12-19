@@ -4620,6 +4620,12 @@ kbd {
   transition: opacity var(--transition);
 }
 .script-item:hover .script-item-actions { opacity: 1; }
+/* how a script is doing, under its name in the list */
+.script-state { font-size: 11px; color: var(--text-3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.script-state.bad { color: var(--red); }
+.script-state.good { color: var(--green); }
+/* under the pattern field: the script brings its own list of sites */
+.script-hint { font-size: 11px; line-height: 1.4; color: var(--text-3); padding: 6px 2px 0; }
 
 .panel-empty .panel-empty-icon { font-size: 32px; }
 
