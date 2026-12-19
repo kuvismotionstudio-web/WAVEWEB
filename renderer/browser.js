@@ -5349,12 +5349,10 @@ function createContextMenu(items, x, y, opts = {}) {
         buildItems(subEl, item.submenu);
         document.body.appendChild(subEl);
         requestAnimationFrame(() => {
-          const rr = subEl.getBoundingClientRect();
+          // sizes from the layout, not from the box on screen: the menu may still be growing in
+          const rr = { width: subEl.offsetWidth, height: subEl.offsetHeight };
           subEl.style.left = Math.min((r.right + 4), window.innerWidth - rr.width - 8) + 'px';
-          subEl.style.top = Math.min(r.top, window.innerHeight - rr.height - 8) + 'px';
-          if (subEl.getBoundingClientRect().bottom > window.innerHeight) {
-            subEl.style.top = (window.innerHeight - subEl.getBoundingClientRect().height - 8) + 'px';
-          }
+          subEl.style.top = Math.max(8, Math.min(r.top, window.innerHeight - rr.height - 8)) + 'px';
         });
       }
       function hideSub() {
@@ -5412,7 +5410,9 @@ function createContextMenu(items, x, y, opts = {}) {
 
   document.body.appendChild(menu);
   requestAnimationFrame(() => {
-    const r = menu.getBoundingClientRect();
+    // sizes from the layout, not from the box on screen: the menu may still be growing in
+    const r = { left: menu.offsetLeft, top: menu.offsetTop, width: menu.offsetWidth, height: menu.offsetHeight };
+    r.right = r.left + r.width; r.bottom = r.top + r.height;
     if (r.right > window.innerWidth) menu.style.left = (window.innerWidth - r.width - 8) + 'px';
     if (r.bottom > window.innerHeight) menu.style.top = (window.innerHeight - r.height - 8) + 'px';
     if (r.left < 0) menu.style.left = '8px';

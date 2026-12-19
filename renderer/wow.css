@@ -1,0 +1,233 @@
+/* ============================================================
+   WAVEWEB — the lively layer
+   Ripples under every click, pages that slide in from the side
+   of the tab they belong to, a light that travels between tabs,
+   menus and panels that unfold row by row, tiles that lean
+   towards the pointer.
+
+   Everything here is on only while <html> carries "ww-wow"
+   (wow.js: Animations set to Full, no reduced-motion wish from
+   the system, no power saving). Only transform and opacity are
+   animated, nothing loops, and every helper element removes
+   itself when its animation ends.
+   ============================================================ */
+
+/* ---------- The layer the effects are drawn on ---------- */
+#ww-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+/* ---------- Ripple under a click ---------- */
+.ww-ripple-clip {
+  position: absolute;
+  overflow: hidden;
+  contain: strict;
+}
+.ww-ripple-clip > i {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.42) 0%, rgba(var(--accent-rgb), 0.20) 38%, rgba(var(--accent-rgb), 0) 68%);
+  transform: scale(0);
+  animation: wwRipple 0.62s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+@keyframes wwRipple {
+  0% { transform: scale(0); opacity: 1; }
+  55% { opacity: 0.6; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+/* ---------- Sparks (a page was bookmarked) ---------- */
+.ww-spark {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent), 0 0 4px #fff;
+  animation: wwSpark 0.8s cubic-bezier(0.12, 0.75, 0.2, 1) forwards;
+}
+.ww-spark:nth-child(3n) { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: #fff; box-shadow: 0 0 10px #fff; }
+.ww-spark:nth-child(4n) { animation-duration: 0.95s; }
+@keyframes wwSpark {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
+  25% { transform: translate(calc(var(--sx) * 0.62), calc(var(--sy) * 0.62)) scale(1.15); opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translate(var(--sx), var(--sy)) scale(0); opacity: 0; }
+}
+.ww-ring {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.7), inset 0 0 12px rgba(var(--accent-rgb), 0.5);
+  animation: wwRing 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+@keyframes wwRing {
+  from { transform: scale(0.2); opacity: 0.9; }
+  to { transform: scale(1.7); opacity: 0; }
+}
+
+/* ---------- A band of light crosses the bars when a page has loaded ---------- */
+.ww-sweep {
+  position: absolute;
+  overflow: hidden;
+  contain: strict;
+}
+.ww-sweep > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 34%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(var(--accent-rgb), 0.14) 30%, rgba(255, 255, 255, 0.24) 50%, rgba(var(--accent-rgb), 0.14) 70%, rgba(255, 255, 255, 0) 100%);
+  transform: translateX(-110%);
+  animation: wwSweep 0.85s cubic-bezier(0.3, 0.6, 0.3, 1) forwards;
+}
+@keyframes wwSweep {
+  0% { transform: translateX(-110%); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateX(400%); opacity: 0; }
+}
+
+/* ---------- Switching tabs: the page arrives from the side of its tab ---------- */
+html.ww-wow[data-tab-dir="next"] #webview-container webview.active,
+html.ww-wow[data-tab-dir="next"] #newtab-page.active { animation: wwViewNext 0.36s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+html.ww-wow[data-tab-dir="prev"] #webview-container webview.active,
+html.ww-wow[data-tab-dir="prev"] #newtab-page.active { animation: wwViewPrev 0.36s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+html.ww-wow[data-tab-dir="down"] #webview-container webview.active,
+html.ww-wow[data-tab-dir="down"] #newtab-page.active { animation: wwViewDown 0.36s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+html.ww-wow[data-tab-dir="up"] #webview-container webview.active,
+html.ww-wow[data-tab-dir="up"] #newtab-page.active { animation: wwViewUp 0.36s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+@keyframes wwViewNext { from { opacity: 0; transform: translateX(56px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes wwViewPrev { from { opacity: 0; transform: translateX(-56px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes wwViewDown { from { opacity: 0; transform: translateY(44px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes wwViewUp { from { opacity: 0; transform: translateY(-44px) scale(0.985); } to { opacity: 1; transform: none; } }
+
+/* ---------- The light that travels from tab to tab ---------- */
+#ww-tab-ink { display: none; }
+html.ww-wow #tabs-scroll { position: relative; }
+html.ww-wow #ww-tab-ink.on {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100px;
+  height: 2px;
+  z-index: 5;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent), 0 0 20px rgba(var(--accent-rgb), 0.65);
+  transform-origin: 0 50%;
+  pointer-events: none;
+  transition: transform 0.42s cubic-bezier(0.3, 1.25, 0.4, 1);
+}
+html.ww-wow #ww-tab-ink.on.snap { transition: none; }
+/* each tab's own line gives way to the travelling one */
+html.ww-wow #tabs-container.ww-inked .tab.active::after { opacity: 0; }
+
+/* ---------- Menus unfold from the pointer, row after row ---------- */
+html.ww-wow .ctx-menu:not(.closing) {
+  transform-origin: 0 0;
+  animation: wwPop 0.3s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+html.ww-wow .ctx-submenu { transform-origin: 0 0; animation: wwPop 0.24s cubic-bezier(0.22, 1.3, 0.36, 1) both; }
+html.ww-wow :is(.ss-menu, .group-menu, .group-picker) { animation: wwPop 0.28s cubic-bezier(0.22, 1.3, 0.36, 1) both; }
+@keyframes wwPop {
+  from { opacity: 0; transform: scale(0.82) translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+html.ww-wow .ctx-menu:not(.closing) > .ctx-item,
+html.ww-wow .ctx-submenu > .ctx-item { animation: wwRow 0.3s cubic-bezier(0.2, 0.8, 0.25, 1) backwards; }
+@keyframes wwRow {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: none; }
+}
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(1) { animation-delay: 30ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(2) { animation-delay: 48ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(3) { animation-delay: 66ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(4) { animation-delay: 84ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(5) { animation-delay: 102ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(6) { animation-delay: 120ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(7) { animation-delay: 138ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(8) { animation-delay: 156ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(9) { animation-delay: 174ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(10) { animation-delay: 192ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(11) { animation-delay: 210ms; }
+html.ww-wow :is(.ctx-menu, .ctx-submenu):not(.closing) > .ctx-item:nth-child(n+12) { animation-delay: 226ms; }
+
+/* ---------- Side panels swing in; their rows follow (only right after opening) ---------- */
+html.ww-wow #browser-body .side-panel.open {
+  transform-origin: 100% 50%;
+  animation: wwPanelIn 0.46s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+}
+@keyframes wwPanelIn {
+  from { opacity: 0; transform: perspective(1200px) translateX(46px) rotateY(-9deg); }
+  to { opacity: 1; transform: none; }
+}
+/* The rows always come in this way while the layer is on; the opening only adds
+   the delays. (A second animation name for the opening would start the rows
+   again the moment it is taken away.) */
+html.ww-wow #browser-body .side-panel.open :is(.panel-list, #settings-content, #adblock-content, #perf-content) > * {
+  animation: wwRise 0.42s cubic-bezier(0.2, 0.85, 0.25, 1) backwards;
+}
+@keyframes wwRise {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+html.ww-wow #browser-body .side-panel.ww-opening :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(1) { animation-delay: 70ms; }
+html.ww-wow #browser-body .side-panel.ww-opening :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(2) { animation-delay: 100ms; }
+html.ww-wow #browser-body .side-panel.ww-opening :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(3) { animation-delay: 130ms; }
+html.ww-wow #browser-body .side-panel.ww-opening :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(4) { animation-delay: 160ms; }
+html.ww-wow #browser-body .side-panel.ww-opening :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(5) { animation-delay: 190ms; }
+html.ww-wow #browser-body .side-panel.ww-opening :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(6) { animation-delay: 220ms; }
+html.ww-wow #browser-body .side-panel.ww-opening :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(7) { animation-delay: 250ms; }
+html.ww-wow #browser-body .side-panel.ww-opening :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(8) { animation-delay: 280ms; }
+html.ww-wow #browser-body .side-panel.ww-opening :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(9) { animation-delay: 310ms; }
+html.ww-wow #browser-body .side-panel.ww-opening :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(n+10) { animation-delay: 335ms; }
+/* rows far down a long list are out of sight: they do not animate */
+html.ww-wow #browser-body .side-panel.open :is(.panel-list, #settings-content, #adblock-content, #perf-content) > :nth-child(n+26) { animation: none; }
+
+/* ---------- Windows that open in the middle drop into place ---------- */
+html.ww-wow :is(.cmd-modal, .qs-modal, #tab-search-modal, .qr-popup-card, .ww-modal-card) {
+  animation: wwDrop 0.4s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+}
+@keyframes wwDrop {
+  from { opacity: 0; transform: perspective(900px) translateY(-26px) scale(0.92) rotateX(10deg); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Messages spring up ---------- */
+html.ww-wow .toast:not(.closing) { animation: wwToast 0.5s cubic-bezier(0.2, 1.4, 0.35, 1) backwards; }
+@keyframes wwToast {
+  from { opacity: 0; transform: translateY(26px) scale(0.86); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Toolbar icons answer a click ---------- */
+html.ww-wow .ww-kick-spin > svg { animation: wwSpin 0.6s cubic-bezier(0.3, 0.9, 0.3, 1); }
+html.ww-wow .ww-kick-left > svg { animation: wwNudgeLeft 0.42s cubic-bezier(0.3, 1.4, 0.4, 1); }
+html.ww-wow .ww-kick-right > svg { animation: wwNudgeRight 0.42s cubic-bezier(0.3, 1.4, 0.4, 1); }
+html.ww-wow .ww-kick-hop > svg { animation: wwHop 0.5s cubic-bezier(0.3, 1.4, 0.4, 1); }
+html.ww-wow .ww-kick-turn > svg { animation: wwTurn 0.5s cubic-bezier(0.3, 1.3, 0.4, 1); }
+@keyframes wwSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes wwNudgeLeft { 0% { transform: none; } 40% { transform: translateX(-6px); } 100% { transform: none; } }
+@keyframes wwNudgeRight { 0% { transform: none; } 40% { transform: translateX(6px); } 100% { transform: none; } }
+@keyframes wwHop { 0% { transform: none; } 35% { transform: translateY(-5px) scale(1.12); } 70% { transform: translateY(1px) scale(0.96); } 100% { transform: none; } }
+@keyframes wwTurn { 0% { transform: none; } 55% { transform: rotate(140deg) scale(1.2); } 100% { transform: rotate(90deg); } }
+
+/* ---------- New tab tiles lean towards the pointer ---------- */
+html.ww-wow #newtab-page .top-site.ww-tilted { animation: none; }
+html.ww-wow #newtab-page .top-site.ww-tilt,
+html.ww-wow #newtab-page .top-site.ww-tilt:hover {
+  transition: transform 0.16s ease-out, background 0.2s, box-shadow 0.2s, border-color 0.2s;
+  transform: perspective(620px) rotateX(calc(var(--ty, 0) * -13deg)) rotateY(calc(var(--tx, 0) * 15deg)) translateY(-4px) scale(1.06);
+}
