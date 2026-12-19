@@ -1,6 +1,6 @@
 {
   "name": "waveweb",
-  "version": "2.4.2",
+  "version": "2.4.3",
   "description": "WAVEWEB - Modern Chromium Browser with AI",
   "main": "src/main.js",
   "scripts": {
