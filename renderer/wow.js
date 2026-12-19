@@ -26,25 +26,40 @@
   }
 
   /* ---------- Ripple under a click ---------- */
-  // Drawn on the layer above the interface, cut to the shape of what was
-  // clicked, so no button has to change the way it is laid out.
-  const RIPPLE = 'button, .tab, .panel-item, .top-site, .bb-item, .set-cat, .nt-chip, .dock-app, .session-item, .settings-row label, [role="button"]';
-  // things that vanish on the click (menus, lists of results) would leave the ripple hanging in the air
+  // It is put inside what was clicked, so it moves, shrinks, scrolls and gets
+  // covered together with it (a ripple drawn on a layer above stayed behind when
+  // the button gave under the press or its panel slid away).
+  const RIPPLE = 'button, .tab, .panel-item, .top-site, .bb-item, .set-cat, .nt-chip, .dock-app, .session-item';
+  // things that vanish on the click (menus, lists of results) have no use for one
   const NO_RIPPLE = '.ctx-menu, .ctx-submenu, .cmd-modal, .qs-modal, #url-suggestions, #tab-search-modal, #window-controls, .tab-close';
   document.addEventListener('pointerdown', e => {
-    if (!isOn() || e.button !== 0 || fx.childElementCount > 14) return;
+    if (!isOn() || e.button !== 0) return;
     const el = e.target.closest && e.target.closest(RIPPLE);
     if (!el || el.disabled || el.closest(NO_RIPPLE)) return;
     const r = el.getBoundingClientRect();
     if (r.width < 16 || r.height < 16 || r.width > 900 || r.height > 400) return;
-    const far = Math.hypot(Math.max(e.clientX - r.left, r.right - e.clientX), Math.max(e.clientY - r.top, r.bottom - e.clientY));
-    const clip = document.createElement('div');
-    clip.className = 'ww-ripple-clip';
-    clip.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${getComputedStyle(el).borderRadius}`;
+    if (el.querySelectorAll(':scope > ww-rip').length > 1) return;
+    // the click in the element's own measure: it may be drawn larger or smaller than it is laid out
+    const w = el.offsetWidth || r.width;
+    const h = el.offsetHeight || r.height;
+    const x = (e.clientX - r.left) * (w / r.width);
+    const y = (e.clientY - r.top) * (h / r.height);
+    const far = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+    const rip = document.createElement('ww-rip');
     const dot = document.createElement('i');
-    dot.style.cssText = `left:${e.clientX - r.left - far}px;top:${e.clientY - r.top - far}px;width:${far * 2}px;height:${far * 2}px`;
-    clip.appendChild(dot);
-    fx.appendChild(selfRemoving(clip, 900));
+    dot.style.cssText = `left:${(x - far).toFixed(1)}px;top:${(y - far).toFixed(1)}px;width:${(far * 2).toFixed(1)}px;height:${(far * 2).toFixed(1)}px`;
+    rip.appendChild(dot);
+    if (getComputedStyle(el).position === 'static') el.classList.add('ww-rip-host');
+    el.appendChild(rip);
+    let gone = false;
+    const drop = () => {
+      if (gone) return;
+      gone = true;
+      rip.remove();
+      if (!el.querySelector(':scope > ww-rip')) el.classList.remove('ww-rip-host');
+    };
+    dot.addEventListener('animationend', drop);
+    setTimeout(drop, 800);
   }, { capture: true, passive: true });
 
   /* ---------- Sparks ---------- */
@@ -146,40 +161,61 @@
   const tabsEl = byId('tabs-container');
   const scroller = byId('tabs-scroll');
   let ink = null;
+  let inkTimer = 0;
   let lastActive = null;
   let lastIndex = -1;
   const vertical = () => !!tabsbar && tabsbar.classList.contains('vertical-mode');
 
-  function placeInk(snap) {
-    if (!ink) return;
-    const a = isOn() && !vertical() && tabsEl.querySelector('.tab.active:not(.closing)');
-    if (!a) { ink.classList.remove('on'); tabsEl.classList.remove('ww-inked'); return; }
-    const host = scroller.getBoundingClientRect();
-    const r = a.getBoundingClientRect();
-    if (!r.width) return;
-    const x = r.left - host.left + scroller.scrollLeft + r.width * 0.22;
-    const y = r.bottom - host.top + scroller.scrollTop - 2;
-    if (snap || !ink.classList.contains('on')) {
-      ink.classList.add('snap');
-      requestAnimationFrame(() => requestAnimationFrame(() => ink.classList.remove('snap')));
-    }
-    ink.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scaleX(${(r.width * 0.56 / 100).toFixed(4)})`;
-    ink.classList.add('on');
-    tabsEl.classList.add('ww-inked');
+  function endTravel() {
+    clearTimeout(inkTimer);
+    if (ink) ink.classList.remove('on', 'snap', 'out');
+    if (tabsEl) tabsEl.classList.remove('ww-inked');
   }
-  let inkQueued = false;
-  function queueInk(snap) {
-    if (inkQueued) return;
-    inkQueued = true;
-    requestAnimationFrame(() => { inkQueued = false; placeInk(snap); });
+  // The light exists only for the trip from the tab that was active to the one
+  // that is now, so nothing has to be kept in step with tabs that resize, scroll
+  // or get dragged about. Where the look gives the active tab a line of its own,
+  // the light takes that line's size and colours and hands over to it on arrival;
+  // where it does not, the light fades out once it is there.
+  function travel(from, to) {
+    endTravel();
+    if (!ink || !isOn() || vertical() || !from || !from.isConnected || from.classList.contains('closing')) return;
+    if (to.getAnimations().some(a => a.animationName === 'tabOpen' && a.playState === 'running')) return;   // a tab that is still arriving
+    const a = from.getBoundingClientRect();
+    const b = to.getBoundingClientRect();
+    if (a.width < 30 || b.width < 30) return;
+    const line = getComputedStyle(to, '::after');
+    const px = v => (/px$/.test(v) ? parseFloat(v) : NaN);
+    const own = !!line && line.content !== 'none' && line.display !== 'none' && px(line.width) > 0 && px(line.height) > 0;
+    const host = scroller.getBoundingClientRect();
+    const lineH = own ? px(line.height) : 2;
+    const kLeft = own ? (px(line.left) || 0) / b.width : 0.22;
+    const kWidth = own ? px(line.width) / b.width : 0.56;
+    const drop = (own ? px(line.bottom) || 0 : 0) + lineH;
+    const at = r => `translate3d(${(r.left - host.left + scroller.scrollLeft + r.width * kLeft).toFixed(1)}px, ${(r.bottom - host.top + scroller.scrollTop - drop).toFixed(1)}px, 0) scaleX(${(r.width * kWidth / 100).toFixed(4)})`;
+    ink.style.height = lineH + 'px';
+    ink.style.background = own ? (line.backgroundImage !== 'none' ? line.backgroundImage : line.backgroundColor) : '';
+    ink.style.boxShadow = own ? line.boxShadow : '';
+    ink.style.borderRadius = own ? line.borderRadius : '';
+    ink.classList.add('on', 'snap');
+    ink.style.transform = at(a);
+    void ink.offsetWidth;                 // the starting place counts before the trip begins
+    ink.classList.remove('snap');
+    ink.style.transform = at(b);
+    if (own) {
+      tabsEl.classList.add('ww-inked');
+      inkTimer = setTimeout(endTravel, 420);
+    } else {
+      inkTimer = setTimeout(() => { ink.classList.add('out'); inkTimer = setTimeout(endTravel, 260); }, 400);
+    }
   }
 
   if (tabsEl && scroller) {
     ink = document.createElement('div');
     ink.id = 'ww-tab-ink';
+    ink.setAttribute('aria-hidden', 'true');
     scroller.appendChild(ink);
 
-    new MutationObserver(records => {
+    new MutationObserver(() => {
       const list = [...tabsEl.querySelectorAll('.tab:not(.closing)')];
       const active = list.find(t => t.classList.contains('active')) || null;
       const index = active ? list.indexOf(active) : -1;
@@ -190,36 +226,16 @@
           const dir = gone ? (index < lastIndex ? 'prev' : 'next') : (index > lastIndex ? 'next' : 'prev');
           root.dataset.tabDir = vertical() ? (dir === 'next' ? 'down' : 'up') : dir;
         }
+        const from = lastActive;
         lastActive = active;
         lastIndex = index;
-        queueInk(false);
+        travel(from, active);
       } else if (active) {
         lastIndex = index;
       }
-      // tabs came or went: the others change width for a moment, the light follows
-      if (records.some(m => m.type === 'childList')) {
-        queueInk(false);
-        setTimeout(() => queueInk(false), 200);
-        setTimeout(() => queueInk(false), 420);
-      }
     }).observe(tabsEl, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
-
-    new ResizeObserver(() => queueInk(true)).observe(tabsEl);
-    if (tabsbar) new MutationObserver(() => queueInk(true)).observe(tabsbar, { attributeFilter: ['class'] });
-    window.addEventListener('resize', () => queueInk(true));
+    tabsEl.addEventListener('dragstart', endTravel, true);
   }
-
-  /* ---------- Rows of a side panel follow it in, only right after it opens ---------- */
-  document.querySelectorAll('.side-panel').forEach(panel => {
-    let timer = 0;
-    new MutationObserver(records => {
-      const opened = records.some(m => !/(^|\s)open(\s|$)/.test(m.oldValue || '')) && panel.classList.contains('open');
-      if (!opened || !isOn()) return;
-      panel.classList.add('ww-opening');
-      clearTimeout(timer);
-      timer = setTimeout(() => panel.classList.remove('ww-opening'), 900);
-    }).observe(panel, { attributeFilter: ['class'], attributeOldValue: true });
-  });
 
   /* ---------- New tab tiles lean towards the pointer ---------- */
   const page = byId('newtab-page');
@@ -230,7 +246,7 @@
     let py = 0;
     const rest = () => { if (tile) { tile.classList.remove('ww-tilt'); tile = null; } };
     page.addEventListener('pointermove', e => {
-      if (!isOn() || e.buttons) { rest(); return; }
+      if (!isOn()) { rest(); return; }
       const t = e.target.closest ? e.target.closest('.top-site') : null;
       if (t !== tile) { rest(); tile = t; }
       if (!tile) return;
@@ -240,23 +256,29 @@
       requestAnimationFrame(() => {
         queued = false;
         if (!tile) return;
+        // measured where the tile is laid out, not where the lean has put it: the
+        // lean must not feed back into itself
         const r = tile.getBoundingClientRect();
-        if (!r.width) return;
-        tile.style.setProperty('--tx', (((px - r.left) / r.width) * 2 - 1).toFixed(3));
-        tile.style.setProperty('--ty', (((py - r.top) / r.height) * 2 - 1).toFixed(3));
-        tile.classList.add('ww-tilted', 'ww-tilt');
+        const w = tile.offsetWidth;
+        const h = tile.offsetHeight;
+        if (!w || !h) return;
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const clamp = v => Math.max(-1, Math.min(1, v));
+        tile.style.setProperty('--tx', clamp((px - cx) / (w / 2)).toFixed(2));
+        tile.style.setProperty('--ty', clamp((py - cy) / (h / 2)).toFixed(2));
+        tile.classList.add('ww-tilt');
       });
     }, { passive: true });
     page.addEventListener('pointerleave', rest);
-    page.addEventListener('pointerdown', rest, { passive: true });
+    page.addEventListener('dragstart', rest, true);
   }
 
   /* ---------- On or off ---------- */
   function sync() {
     const on = !reduced.matches && (root.dataset.motion || 'full') === 'full' && !window.wwPowerSave;
     root.classList.toggle('ww-wow', on);
-    if (!on) { fx.replaceChildren(); delete root.dataset.tabDir; }
-    queueInk(true);
+    if (!on) { fx.replaceChildren(); delete root.dataset.tabDir; endTravel(); document.querySelectorAll('ww-rip').forEach(n => n.remove()); }
   }
   reduced.addEventListener('change', sync);
   new MutationObserver(sync).observe(root, { attributeFilter: ['data-motion'] });

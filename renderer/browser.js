@@ -5417,6 +5417,10 @@ function createContextMenu(items, x, y, opts = {}) {
     if (r.bottom > window.innerHeight) menu.style.top = (window.innerHeight - r.height - 8) + 'px';
     if (r.left < 0) menu.style.left = '8px';
     if (r.top < 0) menu.style.top = '8px';
+    // the menu grows out of the point that was clicked, wherever it had to be moved to
+    const ox = Math.max(0, Math.min(r.width, x - menu.offsetLeft));
+    const oy = Math.max(0, Math.min(r.height, y - menu.offsetTop));
+    menu.style.transformOrigin = `${Math.round(ox)}px ${Math.round(oy)}px`;
   });
 
   function closeMenu(instant) {
