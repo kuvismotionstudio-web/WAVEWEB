@@ -70,6 +70,16 @@ html.ww-wow #panel-lyrics #lyrics-now.swap > #lyrics-names { animation-delay: 0.
   color: var(--accent-hi, var(--accent));
   overflow-wrap: anywhere;
 }
+/* in memory: a small candle after the name of an artist who has died; it does not move */
+#panel-lyrics .ly-memorial {
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: -2px;
+  line-height: 0;
+  color: var(--text-2);
+  filter: drop-shadow(0 0 4px rgba(255, 184, 96, 0.6));
+  cursor: default;
+}
 #panel-lyrics #lyrics-edit {
   flex: none;
   width: 30px;

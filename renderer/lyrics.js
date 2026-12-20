@@ -69,6 +69,7 @@
     holdUntil: 0,       // the reader scrolled: leave the list alone for a moment
     editing: false,     // the reader opened the field for correcting the names
     art: '',
+    channel: '',        // the name the page gives its player (on YouTube: the channel)
     allowedPrivate: '', // the song a private tab was allowed to look up
   };
   // wow.js keeps this class: Animations set to Full, no reduced-motion wish, no power saving
@@ -104,6 +105,43 @@
       title = parts.slice(1).join(' - ');
     }
     return { artist: tidyArtist(artist), title: tidy(title) || String(title || '').trim() };
+  }
+
+  /* ---------- In memory ---------- */
+  // An artist who has died gets a small candle by the name. An entry is added only
+  // after the death was reported by the press, never on a guess.
+  //   names  - names nobody else goes by
+  //   shared - names other artists carry too; they count only together with one of
+  //            this artist's own songs, or when the page's channel carries a name
+  //            from "names"
+  const MEMORIAL = [
+    // Polish rapper credited as "Salvador"; death reported by eska.pl and se.pl
+    { names: ['salvadorek'], shared: ['salvador'], songs: ['yabadabadoo'] },
+  ];
+  const CANDLE = '<svg width="11" height="14" viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1.2c2 2.3 3 4 3 5.5a3 3 0 0 1-6 0c0-1.5 1-3.2 3-5.5z" fill="#ffc46b"/><path d="M8 9.7V11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="4.2" y="11.2" width="7.6" height="7.8" rx="1.8" fill="currentColor"/></svg>';
+  const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  function remembered(name, title, channel) {
+    const n = plain(name);
+    if (!n) return false;
+    return MEMORIAL.some(m => m.names.includes(n) ||
+      (m.shared.includes(n) && (m.songs.includes(plain(title)) || m.names.some(x => plain(channel).split(' ').includes(x)))));
+  }
+  // The artist line: every credited name as it stands, a candle after a remembered one
+  function showArtist(q) {
+    artistEl.replaceChildren();
+    if (!q || !q.artist) return;
+    const parts = q.artist.split(/(\s*,\s*|\s+&\s+|\s+x\s+|\s+(?:feat|ft)\.?\s+)/i);
+    parts.forEach((part, i) => {
+      artistEl.append(part);
+      if (i % 2 || !remembered(part, q.title, S.channel)) return;
+      const mark = document.createElement('span');
+      mark.className = 'ly-memorial';
+      mark.setAttribute('role', 'img');
+      mark.title = tr('memorial');
+      mark.setAttribute('aria-label', tr('memorial'));
+      mark.innerHTML = CANDLE;
+      artistEl.append(mark);
+    });
   }
 
   /* ---------- Lines stamped with their time ---------- */
@@ -185,7 +223,7 @@
     const q = S.query;
     const label = q && q.title ? q.title + '\n' + (q.artist || '') : '';
     songEl.textContent = q && q.title ? q.title : '';
-    artistEl.textContent = q && q.artist ? q.artist : '';
+    showArtist(q);
     nowEl.hidden = !label;
     if (label && label !== shownSong) {
       // another song: its name comes in afresh
@@ -386,6 +424,7 @@
     S.songKey = songKey;
     S.duration = info.d > 0 ? info.d : 0;
     S.editing = false;
+    S.channel = info.artist || '';
     const q = guess(info);
     if (!q.title) { nothingPlaying(); return; }
     const tab = src.kind === 'tab' ? tabs.find(x => x.id === src.id) : null;
