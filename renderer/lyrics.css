@@ -70,6 +70,23 @@ html.ww-wow #panel-lyrics #lyrics-now.swap > #lyrics-names { animation-delay: 0.
   color: var(--accent-hi, var(--accent));
   overflow-wrap: anywhere;
 }
+/* the album the song is on, or "single" */
+#panel-lyrics #lyrics-album {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-3);
+}
+#panel-lyrics #lyrics-album[hidden] { display: none; }
+/* it arrives a moment after the words: it fades in rather than popping up */
+html.ww-wow #panel-lyrics #lyrics-album { animation: lyAlbumIn 0.35s ease backwards; }
+@keyframes lyAlbumIn { from { opacity: 0; } }
+#panel-lyrics #lyrics-album > svg { flex: none; opacity: 0.8; }
+#panel-lyrics #lyrics-album-text { min-width: 0; overflow-wrap: anywhere; }
+
 /* ---------- In memory: "Ku pamięci" and a burning candle under the artist's name ---------- */
 #panel-lyrics #lyrics-memorial {
   display: flex;
@@ -375,6 +392,141 @@ html.ww-wow #panel-lyrics #lyrics-follow { animation: lyFollowIn 0.3s cubic-bezi
 #panel-lyrics #lyrics-tools .panel-action-btn:disabled { opacity: 0.4; cursor: default; }
 #panel-lyrics #lyrics-offset { flex: 1; min-width: 0; font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #panel-lyrics #lyrics-source { margin-top: 8px; font-size: 11px; line-height: 1.4; color: var(--text-3); }
+
+/* ============================================================
+   Full screen (lyrics.js adds "ly-full"): the panel covers the
+   whole window, the words are large, the song and its cover stand
+   beside them. Nothing of the page shows through, so there is no
+   backdrop blur to pay for while a video plays underneath.
+   ============================================================ */
+#panel-lyrics #lyrics-full {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#panel-lyrics #lyrics-full .ly-full-off,
+#panel-lyrics.ly-full #lyrics-full .ly-full-on { display: none; }
+#panel-lyrics.ly-full #lyrics-full .ly-full-off { display: block; }
+
+#browser-body #panel-lyrics.ly-full.open {
+  position: fixed;
+  inset: 0;
+  z-index: 900;                      /* over the title bar (100), under menus and windows (1000 and up) */
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  background: var(--bg-0);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  -webkit-app-region: no-drag;       /* the title bar underneath must not take the clicks */
+}
+#browser-body #panel-lyrics.ly-full::before { display: none; }
+html.ww-wow #browser-body #panel-lyrics.ly-full.open { animation: lyFullIn 0.42s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+@keyframes lyFullIn { from { opacity: 0; scale: 1.03; } }
+
+#panel-lyrics.ly-full #lyrics-backdrop { inset: -6%; filter: blur(90px) saturate(1.7); }
+#panel-lyrics.ly-full #lyrics-backdrop.show { opacity: 0.5; }
+#browser-body #panel-lyrics.ly-full .panel-header {
+  height: 56px;
+  padding: 0 20px;
+  border: 0;
+  background: none;
+}
+
+/* the words */
+#browser-body #panel-lyrics.ly-full #lyrics-body { padding: 4vh 5vw; }
+/* (top and bottom padding together stay under the height of the list, or it would outgrow its place) */
+#browser-body #panel-lyrics.ly-full #lyrics-body.ly-synced {
+  padding-top: 22vh;
+  padding-bottom: 58vh;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16vh, #000 calc(100% - 22vh), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 16vh, #000 calc(100% - 22vh), transparent 100%);
+}
+#panel-lyrics.ly-full .ly-line {
+  max-width: 21em;
+  margin-bottom: 0.6em;
+  font-size: clamp(24px, 3.1vw, 46px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+#panel-lyrics.ly-full .ly-plain .ly-line { font-size: clamp(17px, 1.6vw, 24px); margin-bottom: 0.3em; letter-spacing: 0; }
+#panel-lyrics.ly-full .ly-synced .ly-line { filter: blur(2px); }
+#panel-lyrics.ly-full .ly-synced .ly-line[data-d="2"] { filter: blur(1px); }
+#panel-lyrics.ly-full .ly-synced .ly-line[data-d="1"],
+#panel-lyrics.ly-full .ly-synced .ly-line[data-d="0"],
+#panel-lyrics.ly-full .ly-synced.ly-reading .ly-line,
+#panel-lyrics.ly-full #lyrics-body.ly-synced .ly-line:not(.ly-gap):hover { filter: none; }
+#panel-lyrics.ly-full .ly-line[data-d="0"] { text-shadow: 0 0 44px rgba(var(--accent-rgb), 0.55); }
+#panel-lyrics.ly-full .ly-dots > i { width: 0.34em; height: 0.34em; }
+#panel-lyrics.ly-full .ly-dots { gap: 0.28em; }
+#panel-lyrics.ly-full .ly-empty { max-width: 460px; }
+#panel-lyrics.ly-full .ly-empty-title { font-size: 22px; }
+#panel-lyrics.ly-full .ly-empty-sub { font-size: 15px; }
+#panel-lyrics.ly-full #lyrics-follow { bottom: 5vh; padding: 10px 20px; font-size: 13px; }
+
+/* a wide window: the song on the left, the words on the right */
+@media (min-width: 900px) {
+  #browser-body #panel-lyrics.ly-full.open {
+    display: grid;
+    grid-template-columns: minmax(300px, 34%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto;
+  }
+  #browser-body #panel-lyrics.ly-full .panel-header { grid-column: 1 / -1; grid-row: 1; }
+  #browser-body #panel-lyrics.ly-full #lyrics-now {
+    grid-column: 1;
+    grid-row: 3;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+    padding: 0 2vw 0 6vw;
+    min-width: 0;
+  }
+  #panel-lyrics.ly-full #lyrics-art {
+    width: clamp(170px, 19vw, 320px);
+    height: clamp(170px, 19vw, 320px);
+    border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(var(--ink-rgb), 0.10);
+  }
+  #panel-lyrics.ly-full #lyrics-names { flex: none; width: 100%; }
+  #panel-lyrics.ly-full #lyrics-song { font-size: clamp(24px, 2.5vw, 40px); line-height: 1.15; letter-spacing: -0.02em; }
+  #panel-lyrics.ly-full #lyrics-artist { margin-top: 8px; font-size: clamp(15px, 1.3vw, 20px); }
+  #panel-lyrics.ly-full #lyrics-album { margin-top: 8px; gap: 8px; font-size: clamp(13px, 1.05vw, 16px); color: var(--text-2); }
+  #panel-lyrics.ly-full #lyrics-album > svg { width: 15px; height: 15px; }
+  #panel-lyrics.ly-full #lyrics-memorial { margin-top: 16px; padding: 7px 16px 7px 12px; font-size: 12.5px; }
+  #panel-lyrics.ly-full #lyrics-edit { margin-top: -8px; }
+  #browser-body #panel-lyrics.ly-full #lyrics-progress {
+    grid-column: 1;
+    grid-row: 4;
+    width: clamp(170px, 19vw, 320px);
+    height: 3px;
+    margin: 22px 0 0 6vw;
+  }
+  #browser-body #panel-lyrics.ly-full #lyrics-search-form {
+    grid-column: 1;
+    grid-row: 5;
+    max-width: 420px;
+    padding: 18px 2vw 0 6vw;
+  }
+  #browser-body #panel-lyrics.ly-full #lyrics-stage { grid-column: 2; grid-row: 2 / 8; }
+  #browser-body #panel-lyrics.ly-full #lyrics-body { padding: 4vh 5vw 4vh 1vw; }
+  #browser-body #panel-lyrics.ly-full #lyrics-body.ly-synced { padding-top: 22vh; padding-bottom: 58vh; }
+  #browser-body #panel-lyrics.ly-full #lyrics-foot {
+    grid-column: 1;
+    grid-row: 7;
+    max-width: 440px;
+    padding: 0 2vw 22px 6vw;
+    border: 0;
+    opacity: 0.8;
+  }
+}
 
 /* the button in the media pill */
 #media-pill #media-lyrics.active { background: rgba(var(--accent-rgb), 0.30); color: var(--text-1); }

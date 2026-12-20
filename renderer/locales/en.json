@@ -923,6 +923,11 @@
     "follow": "Back to the current line",
     "memorial": "In memory",
     "memorialOf": "In memory of {names}",
+    "full": "Full screen",
+    "fullExit": "Leave full screen (Esc)",
+    "album": "Album: {name}",
+    "ep": "EP: {name}",
+    "single": "Single",
     "loading": "Looking for the lyrics…",
     "missingT": "No lyrics found",
     "missingS": "Correct the artist and title above, or search Genius.",
@@ -939,7 +944,7 @@
     "later": "Lyrics later",
     "offset": "Shifted {s} s",
     "seekTip": "Click to jump to this point",
-    "source": "Lyrics from LRCLIB, an open database. The title, artist and length of the song are sent to find them."
+    "source": "Lyrics from LRCLIB, album from MusicBrainz, both open databases. The title, artist and length of the song are sent to find them."
   },
   "ws": {
     "title": "Workspaces",
@@ -1540,6 +1545,8 @@
     "scriptsD": "Manage scripts",
     "lyrics": "Lyrics",
     "lyricsD": "Show the lyrics of what is playing",
+    "lyricsFull": "Lyrics in full screen",
+    "lyricsFullD": "Large lyrics of what is playing, on the whole screen",
     "clipboard": "Open clipboard",
     "clipboardD": "Clipboard history",
     "sessions": "Open sessions",

@@ -4051,6 +4051,7 @@ const CMD_COMMANDS = [
   cmdDef('ai', 'panels', { icon: '🤖', shortcut: 'Ctrl+I', action: () => openPanel('ai-sidebar') }),
   cmdDef('scripts', 'panels', { icon: '📜', action: () => openPanel('scripts') }),
   cmdDef('lyrics', 'panels', { icon: '🎤', action: () => openPanel('lyrics') }),
+  cmdDef('lyricsFull', 'panels', { icon: '🎤', action: () => window.wwLyricsFull && window.wwLyricsFull(true) }),
   cmdDef('clipboard', 'panels', { icon: '📋', action: () => { openPanel('clipboard'); renderClipboardPanel(); } }),
   cmdDef('sessions', 'panels', { icon: '📑', shortcut: 'Ctrl+Shift+E', action: () => openPanel('sessions') }),
   cmdDef('extensions', 'panels', { icon: '🧩', shortcut: 'Ctrl+Shift+X', action: () => openPanel('extensions') }),

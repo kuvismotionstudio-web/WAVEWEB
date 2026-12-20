@@ -931,6 +931,11 @@
     "follow": "Wróć do bieżącej linijki",
     "memorial": "Ku pamięci",
     "memorialOf": "Ku pamięci: {names}",
+    "full": "Pełny ekran",
+    "fullExit": "Zamknij pełny ekran (Esc)",
+    "album": "Album: {name}",
+    "ep": "EP: {name}",
+    "single": "Singiel",
     "loading": "Szukam tekstu…",
     "missingT": "Nie znalazłem tekstu",
     "missingS": "Popraw wykonawcę i tytuł powyżej albo poszukaj w Genius.",
@@ -947,7 +952,7 @@
     "later": "Tekst później",
     "offset": "Przesunięcie {s} s",
     "seekTip": "Kliknij, żeby przeskoczyć do tego miejsca",
-    "source": "Teksty z otwartej bazy LRCLIB. Do wyszukania wysyłany jest tytuł, wykonawca i długość utworu."
+    "source": "Teksty z otwartej bazy LRCLIB, album z otwartej bazy MusicBrainz. Do wyszukania wysyłany jest tytuł, wykonawca i długość utworu."
   },
   "ws": {
     "title": "Przestrzenie",
@@ -1559,6 +1564,8 @@
     "scriptsD": "Zarządzaj skryptami",
     "lyrics": "Tekst utworu",
     "lyricsD": "Pokaż tekst tego, co teraz gra",
+    "lyricsFull": "Tekst utworu na pełnym ekranie",
+    "lyricsFullD": "Duży tekst tego, co teraz gra, na całym ekranie",
     "clipboard": "Otwórz schowek",
     "clipboardD": "Historia schowka",
     "sessions": "Otwórz sesje",

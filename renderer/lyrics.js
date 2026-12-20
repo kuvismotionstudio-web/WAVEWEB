@@ -70,6 +70,7 @@
     holdUntil: 0,       // the reader scrolled: leave the list alone for a moment
     editing: false,     // the reader opened the field for correcting the names
     art: '',
+    release: null,      // { kind: 'album' | 'ep' | 'single', name, year } of the song shown
     channel: '',        // the name the page gives its player (on YouTube: the channel)
     allowedPrivate: '', // the song a private tab was allowed to look up
   };
@@ -219,6 +220,12 @@
     const label = q && q.title ? q.title + '\n' + (q.artist || '') : '';
     songEl.textContent = q && q.title ? q.title : '';
     showArtist(q);
+    // the album the song is on, or that it came out as a single
+    const rel = S.release;
+    let relText = !q || !rel ? '' : rel.kind === 'album' ? tr('album', { name: rel.name }) : rel.kind === 'ep' ? tr('ep', { name: rel.name }) : rel.kind === 'single' ? tr('single') : '';
+    if (relText && rel.year) relText += ' · ' + rel.year;
+    $('lyrics-album').hidden = !relText;
+    $('lyrics-album-text').textContent = relText;
     nowEl.hidden = !label;
     if (label && label !== shownSong) {
       // another song: its name comes in afresh
@@ -351,10 +358,26 @@
   }
 
   /* ---------- Looking a song up ---------- */
+  // The album the song is on, or that it is a single. MusicBrainz is often too busy
+  // to answer: a lookup that did not get through is tried twice more, 20 and 45
+  // seconds later, while the same song is still shown.
+  async function askRelease(req, song, tries = 0) {
+    let rel = null;
+    try { rel = await window.electronAPI.lyricsRelease(song); } catch (_) {}
+    if (req !== S.req) return;
+    if (rel && rel.failed && tries < 2) {
+      setTimeout(() => { if (req === S.req && activePanel === 'lyrics') askRelease(req, song, tries + 1); }, tries ? 45000 : 20000);
+      return;
+    }
+    S.release = rel && rel.kind ? rel : null;
+    heading();
+  }
+
   async function lookup(query) {
     if (!query || !query.title) return;
     S.query = query;
     S.lines = [];
+    S.release = null;
     S.mode = 'loading';
     S.offset = 0;
     draw();
@@ -363,6 +386,9 @@
     try { res = await window.electronAPI.lyricsFind({ title: query.title, artist: query.artist, duration: S.duration }); }
     catch (_) { res = { found: false, reason: 'network' }; }
     if (req !== S.req) return;
+    // which album it is on: a separate question (to MusicBrainz), the words do not wait for it
+    if (res && res.found) askRelease(req, { title: res.title || query.title, artist: res.artist || query.artist, duration: res.duration || S.duration });
+    else if (res && res.reason !== 'network' && query.artist) askRelease(req, { title: query.title, artist: query.artist, duration: S.duration });
     if (!res || !res.found) {
       S.mode = res && res.reason === 'network' ? 'network' : 'missing';
     } else if (res.instrumental && !res.synced && !res.plain) {
@@ -478,9 +504,66 @@
     pillBtn?.classList.remove('active');
     // nothing is left moving in a panel nobody sees
     body.classList.add('ly-paused');
+    setFull(false);
   }
   // browser.js calls this from openPanel('lyrics')
   window.wwLyricsOpened = start;
+
+  /* ---------- Full screen ---------- */
+  // The panel covers the whole window (the look is in lyrics.css, "ly-full") and the
+  // window itself goes full screen, unless it already was: then it is left as found
+  // on the way out too. Esc, F11 and the button all lead back.
+  const fullBtn = $('lyrics-full');
+  let full = false, ownWindow = false;
+  async function setFull(on, withWindow = true) {
+    on = !!on;
+    if (on === full) return;
+    if (on && activePanel !== 'lyrics') openPanel('lyrics');
+    full = on;
+    panel.classList.toggle('ly-full', on);
+    fullBtn.classList.toggle('active', on);
+    fullBtn.title = tr(on ? 'fullExit' : 'full');
+    // every size changed: the line being sung goes back to its place at once
+    S.idx = -2;
+    S.holdUntil = 0;
+    follow(true);
+    if (on) {
+      panel.focus({ preventScroll: true });   // so that Esc reaches the interface, not the page
+      if (withWindow && !(await window.electronAPI.isFullscreen())) {
+        if (!full) return;   // left again while the question was on its way
+        ownWindow = true;
+        toggleFullscreen();
+      }
+    } else if (ownWindow) {
+      ownWindow = false;
+      if (await window.electronAPI.isFullscreen()) toggleFullscreen();
+    }
+  }
+  // (on, withWindow): the command palette and tests use it
+  window.wwLyricsFull = setFull;
+  // the window changed size (going full screen does that too): the line being sung
+  // is put back in its place
+  let resized = 0;
+  window.addEventListener('resize', () => {
+    if (activePanel !== 'lyrics' || resized) return;
+    resized = requestAnimationFrame(() => { resized = 0; S.idx = -2; follow(true); });
+  });
+  fullBtn.addEventListener('click', () => setFull(!full));
+  // the window left full screen some other way (F11): the lyrics go back to the side
+  window.electronAPI.on('fullscreen-changed', fs => {
+    if (fs || !full || !ownWindow) return;
+    ownWindow = false;
+    setFull(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !full) return;
+    // Esc first closes whatever lies on top (the command palette, a menu, the search field)
+    if (e.target !== document.body && !panel.contains(e.target)) return;
+    if (e.target === searchEl) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setFull(false);
+  }, true);
 
   /* ---------- What the reader can do ---------- */
   body.addEventListener('click', e => {

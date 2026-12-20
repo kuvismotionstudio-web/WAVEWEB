@@ -1440,11 +1440,15 @@
     </div>
 
     <!-- LYRICS PANEL: the words of the song that is playing (renderer/lyrics.js) -->
-    <div id="panel-lyrics" class="side-panel">
+    <div id="panel-lyrics" class="side-panel" tabindex="-1">
       <div id="lyrics-backdrop" aria-hidden="true"></div>
       <div class="panel-header">
         <span class="panel-title" data-i18n="lyrics.title" data-i18n-mode="text">Tekst utworu</span>
         <div class="panel-header-actions">
+          <button id="lyrics-full" class="panel-action-btn" type="button" title="Pełny ekran" data-i18n-title="lyrics.full">
+            <svg class="ly-full-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            <svg class="ly-full-off" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+          </button>
           <button class="panel-close-btn" data-panel="lyrics">✕</button>
         </div>
       </div>
@@ -1453,6 +1457,10 @@
         <div id="lyrics-names">
           <div id="lyrics-song"></div>
           <div id="lyrics-artist"></div>
+          <div id="lyrics-album" hidden>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.6"/></svg>
+            <span id="lyrics-album-text"></span>
+          </div>
           <div id="lyrics-memorial" hidden>
             <span class="ly-candle" aria-hidden="true"><span class="ly-lit"><i class="ly-glow"></i><i class="ly-flame"></i></span><i class="ly-wick"></i><i class="ly-wax"></i></span>
             <span id="lyrics-memorial-text"></span>
@@ -1478,7 +1486,7 @@
           <span id="lyrics-offset"></span>
           <button id="lyrics-genius" class="panel-action-btn" type="button" data-i18n="lyrics.genius" data-i18n-mode="text" disabled>Szukaj w Genius</button>
         </div>
-        <div id="lyrics-source" data-i18n="lyrics.source" data-i18n-mode="text">Teksty z otwartej bazy LRCLIB. Do wyszukania wysyłany jest tytuł, wykonawca i długość utworu.</div>
+        <div id="lyrics-source" data-i18n="lyrics.source" data-i18n-mode="text">Teksty z otwartej bazy LRCLIB, album z otwartej bazy MusicBrainz. Do wyszukania wysyłany jest tytuł, wykonawca i długość utworu.</div>
       </div>
     </div>
 

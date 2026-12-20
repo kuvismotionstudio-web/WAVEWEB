@@ -2872,6 +2872,12 @@ ipcMain.handle('lyrics-find', async (e, query) => {
   try { return await require('./lyrics').find(query); }
   catch (_) { return { found: false, reason: 'network' }; }
 });
+// The album that song is on, or that it is a single (src/musicbrainz.js)
+ipcMain.handle('lyrics-release', async (e, query) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return { kind: '' };
+  try { return await require('./musicbrainz').release(query); }
+  catch (_) { return { kind: '', failed: true }; }
+});
 ipcMain.on('clipboard-copy', (e, text) => {
   clipboard.writeText(text);
 });
