@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="appearance.css" />
   <link rel="stylesheet" href="daily.css" />
   <link rel="stylesheet" href="wow.css" />
+  <link rel="stylesheet" href="lyrics.css" />
   <script>
     // Paint the saved theme and accent before the first frame, so the intro
     // does not flash the default colours.
@@ -153,6 +154,9 @@
         <button class="media-btn" id="media-mute" title="Wycisz / odcisz" data-i18n="media.mute" data-i18n-mode="title">
           <svg class="ic-sound" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
           <svg class="ic-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l4 5M21 9.5l-4 5"/></svg>
+        </button>
+        <button class="media-btn" id="media-lyrics" title="Tekst utworu" data-i18n="lyrics.title" data-i18n-mode="title">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h8M4 16h5"/><path d="M15 18V9l5-1.5v8"/><circle cx="13" cy="18" r="2"/><circle cx="18" cy="15.5" r="2"/></svg>
         </button>
         <button class="media-btn" id="media-dismiss" title="Ukryj" data-i18n="media.dismiss" data-i18n-mode="title">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -1435,6 +1439,45 @@
       <div id="clipboard-list" class="panel-list"></div>
     </div>
 
+    <!-- LYRICS PANEL: the words of the song that is playing (renderer/lyrics.js) -->
+    <div id="panel-lyrics" class="side-panel">
+      <div id="lyrics-backdrop" aria-hidden="true"></div>
+      <div class="panel-header">
+        <span class="panel-title" data-i18n="lyrics.title" data-i18n-mode="text">Tekst utworu</span>
+        <div class="panel-header-actions">
+          <button class="panel-close-btn" data-panel="lyrics">✕</button>
+        </div>
+      </div>
+      <div id="lyrics-now" hidden>
+        <div id="lyrics-art" hidden></div>
+        <div id="lyrics-names">
+          <div id="lyrics-song"></div>
+          <div id="lyrics-artist"></div>
+        </div>
+        <button id="lyrics-edit" class="panel-action-btn" type="button" title="Popraw wykonawcę i tytuł" data-i18n-title="lyrics.edit">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+        </button>
+      </div>
+      <div id="lyrics-progress" hidden><i></i></div>
+      <form id="lyrics-search-form">
+        <input id="lyrics-search" class="panel-search" type="text" placeholder="Wykonawca – tytuł" data-i18n-placeholder="lyrics.searchPh" spellcheck="false" autocomplete="off" />
+        <button id="lyrics-search-btn" class="panel-action-btn" type="submit" data-i18n="lyrics.search" data-i18n-mode="text">Szukaj</button>
+      </form>
+      <div id="lyrics-stage">
+        <div id="lyrics-body"></div>
+        <button id="lyrics-follow" type="button" data-i18n="lyrics.follow" data-i18n-mode="text" hidden>Wróć do bieżącej linijki</button>
+      </div>
+      <div id="lyrics-foot">
+        <div id="lyrics-tools">
+          <button id="lyrics-earlier" class="panel-action-btn" type="button" title="Tekst wcześniej" data-i18n-title="lyrics.earlier" disabled>−0,5 s</button>
+          <button id="lyrics-later" class="panel-action-btn" type="button" title="Tekst później" data-i18n-title="lyrics.later" disabled>+0,5 s</button>
+          <span id="lyrics-offset"></span>
+          <button id="lyrics-genius" class="panel-action-btn" type="button" data-i18n="lyrics.genius" data-i18n-mode="text" disabled>Szukaj w Genius</button>
+        </div>
+        <div id="lyrics-source" data-i18n="lyrics.source" data-i18n-mode="text">Teksty z otwartej bazy LRCLIB. Do wyszukania wysyłany jest tytuł, wykonawca i długość utworu.</div>
+      </div>
+    </div>
+
     <!-- PERFORMANCE MONITOR PANEL -->
     <div id="panel-perf" class="side-panel">
       <div class="panel-header">
@@ -1692,6 +1735,7 @@
   <script src="intro.js"></script>
   <script src="browser.js"></script>
   <script src="features.js"></script>
+  <script src="lyrics.js"></script>
   <script src="extras.js"></script>
   <script src="tools.js"></script>
   <script src="daily.js"></script>

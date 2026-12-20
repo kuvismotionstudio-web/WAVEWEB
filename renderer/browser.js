@@ -1531,6 +1531,7 @@ function openPanel(name) {
   if (name === 'notes') renderNotesList();
   if (name === 'sessions') renderSessionsList();
   if (name === 'scripts') renderScriptsPanel();
+  if (name === 'lyrics' && typeof window.wwLyricsOpened === 'function') window.wwLyricsOpened();
   if (name === 'extensions') renderExtensionsList();
   if (name === 'privacy' && typeof renderPrivacyPanel === 'function') renderPrivacyPanel();
   if (name === 'ai-sidebar') {
@@ -4049,6 +4050,7 @@ const CMD_COMMANDS = [
   cmdDef('settings', 'panels', { icon: '⚙️', action: () => openPanel('settings') }),
   cmdDef('ai', 'panels', { icon: '🤖', shortcut: 'Ctrl+I', action: () => openPanel('ai-sidebar') }),
   cmdDef('scripts', 'panels', { icon: '📜', action: () => openPanel('scripts') }),
+  cmdDef('lyrics', 'panels', { icon: '🎤', action: () => openPanel('lyrics') }),
   cmdDef('clipboard', 'panels', { icon: '📋', action: () => { openPanel('clipboard'); renderClipboardPanel(); } }),
   cmdDef('sessions', 'panels', { icon: '📑', shortcut: 'Ctrl+Shift+E', action: () => openPanel('sessions') }),
   cmdDef('extensions', 'panels', { icon: '🧩', shortcut: 'Ctrl+Shift+X', action: () => openPanel('extensions') }),

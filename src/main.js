@@ -2865,6 +2865,13 @@ function pollClipboard() {
 setInterval(pollClipboard, 1000);
 
 ipcMain.handle('clipboard-get-history', () => clipboardHistory);
+
+// Song lyrics for what is playing (src/lyrics.js): asked for by the lyrics panel only
+ipcMain.handle('lyrics-find', async (e, query) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return { found: false, reason: 'empty' };
+  try { return await require('./lyrics').find(query); }
+  catch (_) { return { found: false, reason: 'network' }; }
+});
 ipcMain.on('clipboard-copy', (e, text) => {
   clipboard.writeText(text);
 });

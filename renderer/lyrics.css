@@ -1,0 +1,285 @@
+/* ============================================================
+   WAVEWEB — lyrics panel (renderer/lyrics.js)
+   The words of the song that is playing: the line being sung in
+   the middle, its words lighting up one after another, the lines
+   around it fading into the distance, the song's cover glowing
+   softly behind it all.
+
+   What moves: opacity and the separate "scale" / "translate"
+   properties. The small blur on far lines switches at once when
+   the line changes, and the progress bar is set four times a
+   second: fading either of them cost as much as everything else
+   in the panel together. The only things that loop are three dots
+   during a pause in the singing, and only while the panel is open
+   and the music plays.
+
+   Everything that moves waits for "html.ww-wow" (wow.js): Animations
+   set to Full, no reduced-motion wish from the system, no power
+   saving. Without it the panel still follows the music, only still.
+   ============================================================ */
+
+/* the panel's icon in its header (the others are listed in style.css): lines of text and a note */
+#panel-lyrics { --p-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h11M4 11h8M4 16h5'/%3E%3Cpath d='M15 18V9l5-1.5v8'/%3E%3Ccircle cx='13' cy='18' r='2'/%3E%3Ccircle cx='18' cy='15.5' r='2'/%3E%3C/svg%3E"); }
+
+/* ---------- The cover, blurred, behind everything ---------- */
+#panel-lyrics #lyrics-backdrop {
+  position: absolute;
+  inset: -12%;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  filter: blur(46px) saturate(1.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s ease;
+}
+#panel-lyrics #lyrics-backdrop.show { opacity: 0.32; }
+
+/* ---------- The song: cover, title, artist ---------- */
+#browser-body #panel-lyrics #lyrics-now {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 10px 18px;
+}
+#browser-body #panel-lyrics #lyrics-now[hidden] { display: none; }
+html.ww-wow #panel-lyrics #lyrics-now.swap > * { animation: lyIn 0.45s cubic-bezier(0.2, 0.85, 0.25, 1) backwards; }
+html.ww-wow #panel-lyrics #lyrics-now.swap > #lyrics-names { animation-delay: 0.05s; }
+#panel-lyrics #lyrics-art {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(var(--ink-rgb), 0.10);
+}
+#panel-lyrics #lyrics-art[hidden] { display: none; }
+#panel-lyrics #lyrics-names { flex: 1; min-width: 0; }
+#panel-lyrics #lyrics-song {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+#panel-lyrics #lyrics-artist {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--accent-hi, var(--accent));
+  overflow-wrap: anywhere;
+}
+#panel-lyrics #lyrics-edit {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#panel-lyrics #lyrics-edit.active { background: rgba(var(--accent-rgb), 0.22); color: var(--text-1); border-color: rgba(var(--accent-rgb), 0.4); }
+
+/* how far into the song the music is */
+#panel-lyrics #lyrics-progress {
+  flex: none;
+  height: 2px;
+  margin: 0 18px;
+  border-radius: 2px;
+  background: rgba(var(--ink-rgb), 0.10);
+  overflow: hidden;
+}
+#panel-lyrics #lyrics-progress[hidden] { display: none; }
+#panel-lyrics #lyrics-progress > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+#browser-body #panel-lyrics #lyrics-search-form {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding: 10px 14px 4px;
+}
+#browser-body #panel-lyrics #lyrics-search-form[hidden] { display: none; }
+#browser-body #panel-lyrics #lyrics-search {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  padding: 0 12px;
+}
+#browser-body #panel-lyrics #lyrics-search-btn { flex: none; cursor: pointer; }
+
+/* ---------- The words ---------- */
+#panel-lyrics #lyrics-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+#browser-body #panel-lyrics #lyrics-body {
+  position: relative;   /* lines measure their place from the list, which is what gets scrolled */
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 22px 40px;
+}
+/* the words fade out towards the top and the bottom of the list */
+#browser-body #panel-lyrics #lyrics-body.ly-synced {
+  padding-top: 64px;
+  padding-bottom: 60%;
+  scrollbar-width: none !important;   /* the list follows the music by itself; the wheel still scrolls it */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 64px, #000 calc(100% - 90px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 64px, #000 calc(100% - 90px), transparent 100%);
+}
+#browser-body #panel-lyrics #lyrics-body.ly-synced::-webkit-scrollbar { display: none; }
+#panel-lyrics .ly-line {
+  margin: 0 0 15px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+#panel-lyrics .ly-plain .ly-line {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+  margin-bottom: 4px;
+  min-height: 0.9em;
+  color: var(--text-2);
+}
+#panel-lyrics .ly-plain .ly-line.ly-gap { visibility: hidden; margin-bottom: 8px; }
+
+/* far from the line being sung: small, dim, a little out of focus */
+#panel-lyrics .ly-synced .ly-line {
+  opacity: 0.28;
+  filter: blur(1.3px);
+  scale: 0.965;
+  cursor: pointer;
+  transform-origin: 0 50%;
+}
+html.ww-wow #panel-lyrics .ly-synced .ly-line { transition: opacity 0.4s ease, scale 0.45s cubic-bezier(0.2, 0.85, 0.25, 1); }
+#panel-lyrics .ly-synced .ly-line[data-d="2"] { opacity: 0.4; filter: blur(0.6px); scale: 0.975; }
+#panel-lyrics .ly-synced .ly-line[data-d="1"] { opacity: 0.56; filter: none; scale: 0.985; }
+#panel-lyrics .ly-synced .ly-line[data-d="0"] {
+  opacity: 1;
+  filter: none;
+  scale: 1.04;
+  text-shadow: 0 0 26px rgba(var(--accent-rgb), 0.5);
+}
+#panel-lyrics .ly-synced .ly-line.sung:not([data-d]) { opacity: 0.2; }
+/* scrolled by hand: every line readable */
+#panel-lyrics .ly-synced.ly-reading .ly-line { opacity: 0.62; filter: none; scale: 0.985; }
+#panel-lyrics .ly-synced.ly-reading .ly-line[data-d="0"] { opacity: 1; scale: 1.04; }
+/* a line with words can be clicked to jump there */
+#panel-lyrics #lyrics-body.ly-synced .ly-line:not(.ly-gap):hover { opacity: 1; filter: none; }
+
+/* the words of the line being sung light up one after another */
+#panel-lyrics .ly-line[data-d="0"] .ly-w {
+  opacity: 0.42;
+  animation: lyWord 0.24s ease-out forwards;
+}
+@keyframes lyWord { to { opacity: 1; } }
+
+/* a pause in the singing: three dots, alive only on the line that is "now" */
+#panel-lyrics .ly-dots { display: inline-flex; gap: 7px; align-items: center; height: 1.3em; }
+#panel-lyrics .ly-dots > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+html.ww-wow #panel-lyrics.open .ly-line[data-d="0"] .ly-dots > i,
+html.ww-wow #panel-lyrics.open .ly-empty .ly-dots > i {
+  animation: lyDot 1.2s ease-in-out var(--dot-delay, 0s) infinite;
+}
+#panel-lyrics .ly-dots > i:nth-child(2) { --dot-delay: 0.18s; }
+#panel-lyrics .ly-dots > i:nth-child(3) { --dot-delay: 0.36s; }
+@keyframes lyDot {
+  0%, 60%, 100% { opacity: 0.35; scale: 0.8; }
+  30% { opacity: 1; scale: 1.15; }
+}
+/* the music stopped: the words and the dots stop where they are (two ids, so the
+   "animation" shorthands above do not switch them back on) */
+#panel-lyrics #lyrics-body.ly-paused .ly-w,
+#panel-lyrics #lyrics-body.ly-paused .ly-dots > i { animation-play-state: paused; }
+
+/* fresh lyrics: the lines near the one being sung rise into place */
+html.ww-wow #panel-lyrics .ly-enter .ly-line {
+  animation: lyIn 0.5s cubic-bezier(0.2, 0.85, 0.25, 1) backwards;
+  animation-delay: calc(var(--k, 0) * 36ms);
+}
+@keyframes lyIn {
+  from { opacity: 0; translate: 0 18px; }
+}
+
+#panel-lyrics .ly-note {
+  margin: 0 0 16px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* messages: nothing playing, looking, not found */
+#browser-body #panel-lyrics #lyrics-body.ly-message {
+  display: grid;
+  place-items: center;
+}
+#panel-lyrics .ly-empty { max-width: 290px; text-align: center; }
+html.ww-wow #panel-lyrics .ly-empty { animation: lyIn 0.4s cubic-bezier(0.2, 0.85, 0.25, 1) backwards; }
+#panel-lyrics .ly-empty .ly-dots { color: var(--accent); margin-bottom: 10px; }
+#panel-lyrics .ly-empty-title { font-size: 15px; font-weight: 650; color: var(--text-1); }
+#panel-lyrics .ly-empty-sub { margin-top: 6px; font-size: 13px; line-height: 1.45; color: var(--text-3); }
+#panel-lyrics .ly-empty-btn { margin-top: 14px; padding: 6px 14px; cursor: pointer; }
+
+/* back to the line being sung, after scrolling away */
+#panel-lyrics #lyrics-follow {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  padding: 7px 14px;
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.22);
+  color: var(--text-1);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+html.ww-wow #panel-lyrics #lyrics-follow { animation: lyFollowIn 0.3s cubic-bezier(0.2, 0.85, 0.25, 1) backwards; }
+@keyframes lyFollowIn { from { opacity: 0; translate: -50% 12px; } }
+#panel-lyrics #lyrics-follow[hidden] { display: none; }
+#panel-lyrics #lyrics-follow:hover { background: rgba(var(--accent-rgb), 0.34); }
+
+/* ---------- Foot: shift, Genius, where the words come from ---------- */
+#browser-body #panel-lyrics #lyrics-foot {
+  flex: none;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border);
+}
+#panel-lyrics #lyrics-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#panel-lyrics #lyrics-tools .panel-action-btn { cursor: pointer; white-space: nowrap; }
+#panel-lyrics #lyrics-tools .panel-action-btn:disabled { opacity: 0.4; cursor: default; }
+#panel-lyrics #lyrics-offset { flex: 1; min-width: 0; font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#panel-lyrics #lyrics-source { margin-top: 8px; font-size: 11px; line-height: 1.4; color: var(--text-3); }
+
+/* the button in the media pill */
+#media-pill #media-lyrics.active { background: rgba(var(--accent-rgb), 0.30); color: var(--text-1); }

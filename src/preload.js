@@ -177,6 +177,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Clipboard Manager
   clipboardGetHistory: () => ipcRenderer.invoke('clipboard-get-history'),
+  lyricsFind: (query) => ipcRenderer.invoke('lyrics-find', query),
   clipboardCopy: (text) => ipcRenderer.send('clipboard-copy', text),
   clipboardDelete: (id) => ipcRenderer.send('clipboard-delete', id),
   clipboardPin: (id) => ipcRenderer.send('clipboard-pin', id),
