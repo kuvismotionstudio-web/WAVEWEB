@@ -70,15 +70,100 @@ html.ww-wow #panel-lyrics #lyrics-now.swap > #lyrics-names { animation-delay: 0.
   color: var(--accent-hi, var(--accent));
   overflow-wrap: anywhere;
 }
-/* in memory: a small candle after the name of an artist who has died; it does not move */
-#panel-lyrics .ly-memorial {
-  display: inline-block;
-  margin-left: 6px;
-  vertical-align: -2px;
-  line-height: 0;
-  color: var(--text-2);
-  filter: drop-shadow(0 0 4px rgba(255, 184, 96, 0.6));
-  cursor: default;
+/* ---------- In memory: "Ku pamięci" and a burning candle under the artist's name ---------- */
+#panel-lyrics #lyrics-memorial {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 9px;
+  margin-top: 8px;
+  padding: 5px 13px 5px 10px;
+  border: 1px solid rgba(255, 190, 110, 0.42);
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 176, 84, 0.20), rgba(255, 176, 84, 0.06));
+  box-shadow: 0 0 18px rgba(255, 170, 70, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: var(--text-1);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+#panel-lyrics #lyrics-memorial[hidden] { display: none; }
+#panel-lyrics #lyrics-memorial-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* the candle: glow, flame, wick, wax; each a box of its own so only transforms and opacity move */
+#panel-lyrics .ly-candle {
+  position: relative;
+  flex: none;
+  width: 12px;
+  height: 22px;
+}
+#panel-lyrics .ly-candle i { position: absolute; display: block; }
+/* what burns: the glow and the flame, lit together */
+#panel-lyrics .ly-lit {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform-origin: 50% 55%;
+}
+#panel-lyrics .ly-wax {
+  left: 2px;
+  bottom: 0;
+  width: 8px;
+  height: 10px;
+  border-radius: 2px 2px 2.5px 2.5px;
+  background: linear-gradient(90deg, #cfc4b2, #fbf3e4 45%, #b9ad99);
+}
+#panel-lyrics .ly-wick {
+  left: 5.4px;
+  bottom: 10px;
+  width: 1.2px;
+  height: 2.5px;
+  background: #3a2c22;
+}
+#panel-lyrics .ly-flame {
+  left: 2.5px;
+  bottom: 11.5px;
+  width: 7px;
+  height: 10.5px;
+  border-radius: 50% 50% 50% 50% / 68% 68% 32% 32%;
+  background: radial-gradient(ellipse at 50% 72%, #fffbe6 0 22%, #ffd15c 48%, #ff8a2b 82%, #ff6a1a);
+  transform-origin: 50% 100%;
+}
+#panel-lyrics .ly-glow {
+  left: -9px;
+  bottom: 3px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 176, 80, 0.55), rgba(255, 176, 80, 0) 68%);
+  opacity: 0.75;
+}
+/* lit (lyrics.js adds the class a moment after the plate shows) */
+#panel-lyrics #lyrics-memorial.lit .ly-lit { opacity: 1; }
+/* The plate comes in, the flame catches, then it burns for as long as the panel is
+   open. Catching and burning are on different elements: two animations of the same
+   property on one element are worked out frame by frame by the interface itself
+   and keep being so after the first has ended (measured: 1.3 s of work per 8 s). */
+html.ww-wow #panel-lyrics.open #lyrics-memorial { animation: lyIn 0.5s cubic-bezier(0.2, 0.85, 0.25, 1) backwards; }
+html.ww-wow #panel-lyrics.open #lyrics-memorial.lit .ly-lit { animation: lyCatch 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) 0.3s backwards; }
+html.ww-wow #panel-lyrics.open #lyrics-memorial.lit .ly-flame { animation: lyFlame 2.8s ease-in-out infinite; }
+html.ww-wow #panel-lyrics.open #lyrics-memorial.lit .ly-glow { animation: lyGlow 2.8s ease-in-out infinite; }
+@keyframes lyCatch { from { opacity: 0; scale: 0.2; } }
+@keyframes lyFlame {
+  0%, 100% { scale: 1 1; rotate: 0deg; }
+  18% { scale: 0.92 1.10; rotate: -4deg; }
+  36% { scale: 1.06 0.94; rotate: 3deg; }
+  54% { scale: 0.96 1.07; rotate: -2deg; }
+  72% { scale: 1.04 0.97; rotate: 4deg; }
+  88% { scale: 0.97 1.04; rotate: -1deg; }
+}
+@keyframes lyGlow {
+  0%, 100% { opacity: 0.7; scale: 1; }
+  36% { opacity: 1; scale: 1.12; }
+  72% { opacity: 0.6; scale: 0.94; }
 }
 #panel-lyrics #lyrics-edit {
   flex: none;

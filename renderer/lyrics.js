@@ -19,6 +19,7 @@
   const nowEl = $('lyrics-now');
   const songEl = $('lyrics-song');
   const artistEl = $('lyrics-artist');
+  const memorialEl = $('lyrics-memorial');
   const artEl = $('lyrics-art');
   const backdrop = $('lyrics-backdrop');
   const progress = $('lyrics-progress');
@@ -108,40 +109,34 @@
   }
 
   /* ---------- In memory ---------- */
-  // An artist who has died gets a small candle by the name. An entry is added only
-  // after the death was reported by the press, never on a guess.
-  //   names  - names nobody else goes by
-  //   shared - names other artists carry too; they count only together with one of
-  //            this artist's own songs, or when the page's channel carries a name
-  //            from "names"
-  const MEMORIAL = [
-    // Polish rapper credited as "Salvador"; death reported by eska.pl and se.pl
-    { names: ['salvadorek'], shared: ['salvador'], songs: ['yabadabadoo'] },
-  ];
-  const CANDLE = '<svg width="11" height="14" viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1.2c2 2.3 3 4 3 5.5a3 3 0 0 1-6 0c0-1.5 1-3.2 3-5.5z" fill="#ffc46b"/><path d="M8 9.7V11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="4.2" y="11.2" width="7.6" height="7.8" rx="1.8" fill="currentColor"/></svg>';
-  const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // A song by an artist who has died gets "Ku pamięci" and a burning candle under
+  // the name. Who is remembered, and the rules for adding a name, are in memorial.js.
+  const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ').trim();
+  const MEMORIAL = window.WW_MEMORIAL || { names: [], shared: [] };
+  const GONE = new Set(MEMORIAL.names.map(plain));
+  const SHARED = MEMORIAL.shared.map(m => ({ name: plain(m.name), songs: (m.songs || []).map(plain), channels: (m.channels || []).map(plain) }));
   function remembered(name, title, channel) {
     const n = plain(name);
     if (!n) return false;
-    return MEMORIAL.some(m => m.names.includes(n) ||
-      (m.shared.includes(n) && (m.songs.includes(plain(title)) || m.names.some(x => plain(channel).split(' ').includes(x)))));
+    if (GONE.has(n)) return true;
+    const where = ' ' + plain(channel) + ' ';
+    return SHARED.some(m => m.name === n && (m.songs.includes(plain(title)) || m.channels.some(c => where.includes(' ' + c + ' '))));
   }
-  // The artist line: every credited name as it stands, a candle after a remembered one
   function showArtist(q) {
-    artistEl.replaceChildren();
-    if (!q || !q.artist) return;
-    const parts = q.artist.split(/(\s*,\s*|\s+&\s+|\s+x\s+|\s+(?:feat|ft)\.?\s+)/i);
-    parts.forEach((part, i) => {
-      artistEl.append(part);
-      if (i % 2 || !remembered(part, q.title, S.channel)) return;
-      const mark = document.createElement('span');
-      mark.className = 'ly-memorial';
-      mark.setAttribute('role', 'img');
-      mark.title = tr('memorial');
-      mark.setAttribute('aria-label', tr('memorial'));
-      mark.innerHTML = CANDLE;
-      artistEl.append(mark);
-    });
+    artistEl.textContent = q && q.artist ? q.artist : '';
+    const credited = q && q.artist ? q.artist.split(/\s*,\s*|\s+&\s+|\s+x\s+|\s+(?:feat|ft)\.?\s+/i) : [];
+    const gone = credited.filter(name => remembered(name, q.title, S.channel));
+    if (!gone.length) {
+      memorialEl.hidden = true;
+      memorialEl.classList.remove('lit');
+      return;
+    }
+    // with several artists on the song, the plate says whom it is for
+    $('lyrics-memorial-text').textContent = credited.length > 1 ? tr('memorialOf', { names: gone.join(', ') }) : tr('memorial');
+    if (!memorialEl.hidden) return;
+    memorialEl.hidden = false;
+    // the flame is lit a moment after the plate is on the screen
+    setTimeout(() => { if (!memorialEl.hidden) memorialEl.classList.add('lit'); }, 80);
   }
 
   /* ---------- Lines stamped with their time ---------- */
