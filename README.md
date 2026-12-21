@@ -137,10 +137,16 @@ npm run publish
 
 ## 📄 License
 
-Project maintained under `kuvismotionstudio-web/WAVEWEB`. See [PRIVACY.md](./PRIVACY.md) for details about privacy and data handling.
+WAVEWEB is free to use, but it is **not open source**. The source code is public so that anyone can
+check how the browser works; it may not be copied, modified or redistributed. The full terms are in
+[LICENSE](./LICENSE) (Polish and English).
+
+- Components by other authors and their licences: [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md)
+- Privacy: [PRIVACY.md](./PRIVACY.md) (Polish), [PRIVACY.en.md](./PRIVACY.en.md) (English)
+- Reporting security problems: [SECURITY.md](./SECURITY.md)
+
+The name WAVEWEB and its logo may not be used for other products.
 
 ---
 
-Built with ❤️ by the AstroWorld team
-
-© 2025-2026 AstroWorld. All rights reserved.
+© 2025–2026 AstroWorld. All rights reserved.

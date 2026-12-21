@@ -1,216 +1,144 @@
 # Polityka prywatności WAVEWEB
 
-Ostatnia aktualizacja: 21 grudnia 2026
+Ostatnia aktualizacja: 21 grudnia 2026 · [English version](./PRIVACY.en.md)
 
-WAVEWEB ("aplikacja", "my") to przeglądarka internetowa z funkcjami AI.
-Niniejsza polityka wyjaśnia, jakie dane aplikacja gromadzi, jak je przetwarza,
-przechowuje i z kim je udostępnia.
+WAVEWEB to przeglądarka internetowa dla systemu Windows, wydawana przez AstroWorld
+(„my"). Ten dokument opisuje, jakie dane przeglądarka zapisuje, z jakimi usługami
+się łączy i co im przekazuje.
 
-**Najważniejsze w skrócie:**
+**Najważniejsze w skrócie**
 
-- Aplikacja nie wymaga konta, nie ma telemetrii i nie wysyła żadnych Twoich
-  danych do naszych serwerów.
-- Wszystkie Twoje dane (historia, zakładki, hasła, notatki, ustawienia) są
-  przechowywane **wyłącznie lokalnie** na Twoim urządzeniu.
-- Hasła w menedżerze WavePass są szyfrowane lokalnie algorytmem
-  **AES-256-GCM**.
-- Funkcje AI działają **na Twoim urządzeniu** (lokalnie) — treść stron nie jest
-  wysyłana do żadnego zewnętrznego serwisu AI.
+- WAVEWEB nie wymaga konta, nie ma telemetrii ani raportów o awariach i nie wysyła
+  nam żadnych danych. Nie mamy własnych serwerów, które zbierałyby dane użytkowników.
+- Historia, zakładki, hasła, notatki i ustawienia są zapisane wyłącznie na Twoim
+  komputerze.
+- Część funkcji pyta o dane zewnętrzne usługi (na przykład o pogodę, tekst piosenki
+  albo listy filtrów). Każda taka usługa jest wymieniona w sekcji 3 razem z tym, co
+  dostaje. Każda z nich widzi przy tym Twój adres IP, jak przy każdym połączeniu
+  w internecie.
 
 ---
 
-## 1. Zakres
+## 1. Czego dotyczy ten dokument
 
-Polityka dotyczy aplikacji desktopowej WAVEWEB dla systemu Windows.
-Nie dotyczy stron internetowych, które otwierasz w przeglądarce — każda z nich
-ma własną politykę prywatności, a WAVEWEB tego nie kontroluje.
+Dotyczy aplikacji WAVEWEB dla Windows. Nie dotyczy stron, które otwierasz
+w przeglądarce: każda z nich ma własne zasady, na które WAVEWEB nie ma wpływu.
 
-## 2. Jakie dane gromadzimy i gdzie są przechowywane
+## 2. Dane zapisane na Twoim komputerze
 
-WAVEWEB przechowuje poniższe dane **lokalnie** na Twoim dysku
-w katalogu danych aplikacji (`userData`): w systemie Windows jest to
-`%APPDATA%\waveweb` (oraz katalog profile przeglądanych stron).
-
-### 2.1 Dane przechowywane w plikach (JSON)
-
-- **Historia przeglądania** — adresy URL, tytuły stron i znaczniki czasu.
-- **Zakładki** — adresy URL, tytuły i kategorie.
-- **Lista pobranych plików** — nazwy, adresy i ścieżki pobrań.
-- **Ustawienia aplikacji** — np. motyw, wyszukiwarka domyślna, kolor
-  akcentu, ustawienia blokowania reklam, ścieżka pobrań.
-- **Sesje przeglądania** — karty i okna zapisane do przywrócenia.
-- **Statystyki blokowania reklam** — liczba zablokowanych elementów.
-- **Dane rozszerzeń** — przechowywane przez zainstalowane rozszerzenia
-  (więcej w sekcji 9).
-
-### 2.2 Dane przechowywane przez aplikację w magazynie przeglądarki
-
-- Przypięte skróty i najczęściej odwiedzane witryny na nowej karcie.
-- Notatki.
-- Historia wyszukiwania.
-- Ostatnio zamknięte karty (do ponownego otwarcia).
-- Preferencje ustawień (np. pionowe karty, kolor akcentu, lista czytelnicza).
-
-### 2.3 Dane przechowywane przez odwiedzane strony
-
-Jak każda przeglądarka, WAVEWEB przechowuje dla odwiedzanych witryn ich
-pliki cookie, pamięć lokalną (localStorage / IndexedDB) oraz inne dane
-niezbędne do działania tych witryn. Dane te są lokalne dla Twojego urządzenia.
-
-### 2.4 Dane o systemie (lokalnie)
-
-Aplikacja odczytuje lokalnie podstawowe informacje o systemie (wersja systemu
-Windows, ilość pamięci RAM, wersje Node/Chromium) — **wyłącznie** do celów
-wyświetlania informacji o systemie w panelu wydajności. Dane te nie są
+WAVEWEB zapisuje dane w katalogu danych aplikacji (`%APPDATA%\WAVEWEB`). Nie są one
 nigdzie wysyłane.
 
-## 3. Automatycznie aktualizacje
+- **Historia przeglądania i wyszukiwania**, zakładki, lista pobranych plików, lista
+  czytelnicza, ostatnio zamknięte karty i zapisane sesje.
+- **Ustawienia**, przypięte skróty i notatki.
+- **Dane witryn**: pliki cookie, pamięć lokalna i pamięć podręczna stron, które
+  odwiedzasz, jak w każdej przeglądarce.
+- **Hasła WavePass**: zaszyfrowane algorytmem AES-256-GCM. Klucz powstaje z Twojego
+  PIN-u (PBKDF2-HMAC-SHA512, 100 000 iteracji) i istnieje tylko w pamięci, dopóki
+  sejf jest odblokowany. Bez PIN-u haseł nie da się odczytać ani odzyskać.
+- **Dane do formularzy** (imię, adres, e-mail, telefon), jeśli je zapiszesz:
+  zaszyfrowane na dysku.
+- **Klucze API do usług AI**, jeśli je podasz: zaszyfrowane mechanizmem systemu
+  Windows.
+- **Dane rozszerzeń, własnych skryptów i stylów**, które zainstalujesz.
+- **Statystyki blokowania** reklam i trackerów.
 
-Przy starcie aplikacja sprawdza na platformie **GitHub** (oficjalne
-repozytorium projektu) dostępność nowszych wersji i — za Twoją zgodą przez
-ustawienia — pobiera instalator aktualizacji. Wymagany jest do tego
-bezpośredni kontakt Twojego urządzenia z usługą GitHub. Nie obejmuje to
-wysyłania danych osobowych; przesyłane są wyłącznie zapytania o metadane
-wydania (numer wersji, adres pliku).
+Karty prywatne nie zapisują historii, a ich pliki cookie i dane witryn znikają po
+zamknięciu.
 
-## 4. Zasobnik / rozszerzenia filtrów blokowania treści
+## 3. Połączenia z zewnętrznymi usługami
 
-Funkcja blokowania reklam i trackerów działa **lokalnie** na Twoim urządzeniu.
-Aby blokowanie było aktualne, aplikacja może pobierać listy filtrów ze
-zdalnych adresów dostarczanych przez ich autorów, m.in.:
+Poza stronami, które sam otwierasz, WAVEWEB łączy się tylko z usługami z tej listy.
+Zapytania nie zawierają plików cookie ani identyfikatora użytkownika.
 
-- EasyList (https://easylist.to)
-- EasyPrivacy (https://easylist.to)
-- Filtry uBlock (https://raw.githubusercontent.com/uBlockOrigin/)
-- Polskie Filtry (https://raw.githubusercontent.com/MajkiIT/)
+### 3.1 Działają bez włączania
 
-Pobieranie takich list domyślnie jest włączone, ale możesz je wyłączyć
-w ustawieniach lub dodać/usunąć poszczególne subskrypcje. Pobrane listy nie
-są analizowane w celu identyfikacji użytkownika.
+| Funkcja | Usługa | Co jest przekazywane |
+|---|---|---|
+| Aktualizacje przeglądarki | GitHub | Zapytanie o najnowszą wersję i pobranie instalatora. |
+| Listy filtrów blokowania reklam | easylist.to, GitHub (uBlock Origin, Polskie Filtry) | Samo pobranie list. Subskrypcje można wyłączyć w ustawieniach. |
+| Bezpieczny DNS (DNS over HTTPS) | domyślnie Cloudflare; do wyboru Google, Quad9 albo wyłączony | Nazwy domen, z którymi łączy się przeglądarka, zamiast do serwera DNS Twojego dostawcy internetu. |
+| Ikony witryn bez własnej ikony (skróty, zakładki, nowa karta) | Google (google.com/s2/favicons) | Nazwa domeny witryny, której ikona jest potrzebna. |
+| Słowniki sprawdzania pisowni | serwery Google | Pobranie słownika dla języka; pisany tekst nie jest wysyłany. |
+| Pomijanie wstawek sponsorowanych na YouTube | SponsorBlock (sponsor.ajay.app) | Pierwsze znaki skrótu SHA-256 identyfikatora otwartego filmu i wybrane rodzaje wstawek; sam identyfikator nie jest wysyłany. Działa też w kartach prywatnych. Można wyłączyć w Ustawieniach → Integracje. |
+| Aktualizacje rozszerzeń (gdy masz rozszerzenia z Chrome Web Store) | Google (clients2.google.com) | Identyfikatory i wersje zainstalowanych rozszerzeń, raz dziennie. |
 
-## 5. Menedżer haseł WavePass
+### 3.2 Działają, gdy z nich korzystasz
 
-- Hasła i dane logowania zapisywane w WavePass są szyfrowane **lokalnie**
-  algorytmem **AES-256-GCM**.
-- Klucz szyfrowania jest wyprowadzany z Twojego osobistego PIN-u
-  (PBKDF2, 100 000 iteracji SHA-512) i jest trzymany **wyłącznie w pamięci**
-  aplikacji na czas odblokowania.
-- Zaszyfrowany plik `passwords.enc` zawiera jedynie dane zaszyfrowane;
-  bez Twojego PIN-u nie zawiera czytelnych haseł.
-- Hasła **nigdy nie są wysyłane poza urządzenie** — ani do nas, ani do
-  żadnych usług zewnętrznych.
-- Pamiętaj: jeżeli zapomnisz PIN, nie ma możliwości odzyskania haseł —
-  zaszyfrowany sejf zostanie zresetowany zgodnie z ustawieniami aplikacji.
+| Funkcja | Usługa | Co jest przekazywane |
+|---|---|---|
+| Widżet pogody na nowej karcie | Open-Meteo; ipwho.is | Nazwa miasta, które wpiszesz, i jego współrzędne. Gdy miasta nie podasz, ipwho.is ustala przybliżone położenie na podstawie adresu IP. |
+| Instalowanie rozszerzeń | Google (Chrome Web Store) | Identyfikator pobieranego rozszerzenia. |
+| Sprawdzanie wycieków haseł (WavePass) | Have I Been Pwned (api.pwnedpasswords.com) | Pierwsze 5 znaków skrótu SHA-1 hasła. Samo hasło ani jego pełny skrót nie opuszczają komputera. |
+| Tekst piosenki | LRCLIB (lrclib.net), MusicBrainz | Tytuł, wykonawca i długość utworu, przy otwartym panelu tekstu. W karcie prywatnej przeglądarka najpierw pyta. |
+| Karta „O wykonawcy" | Wikidane, Wikipedia | Nazwa wykonawcy lub jego identyfikator z MusicBrainz, dopiero po kliknięciu przycisku. |
+| Wbudowany asystent AI | Hugging Face Hub | Jednorazowe pobranie wybranego modelu. Rozmowy i treść stron są przetwarzane na Twoim komputerze i nigdzie nie trafiają. |
+| Asystent AI w chmurze (po podaniu własnego klucza API) | wybrany dostawca: Anthropic, OpenAI, Google, Mistral, xAI, DeepSeek, Groq, OpenRouter albo własny serwer | Twoje pytania oraz treść strony, o którą pytasz. Obowiązują zasady wybranego dostawcy. |
+| Tłumaczenie strony | Google Translate | Adres albo zaznaczony tekst tłumaczonej strony, otwierane w karcie. |
+| Obserwowanie stron | strony, które wskażesz | Okresowe pobranie wskazanej strony, żeby wykryć zmianę. |
+| Własne skrypty | adresy podane w skrypcie | Pobranie bibliotek, których skrypt wymaga. |
 
-## 6. Funkcje AI (asystent / tłumaczenie / generowanie)
+### 3.3 Domyślnie wyłączone
 
-Funkcje oparte o sztuczną inteligencję działają **lokalnie na Twoim urządzeniu**
-(poprzez modele uruchamiane lokalnie w technologii Transformers.js):
+| Funkcja | Usługa | Co jest przekazywane |
+|---|---|---|
+| Liczba łapek w dół na YouTube | Return YouTube Dislike (returnyoutubedislikeapi.com) | Identyfikator oglądanego filmu. Nigdy z karty prywatnej. |
+| Status „Słucha" na Discordzie | aplikacja Discord na tym samym komputerze | Tytuł, wykonawca, album, adres okładki i czas trwania grającej muzyki. Discord pokazuje to jako Twój status według własnych zasad. Nigdy z karty prywatnej. |
 
-- Model AI jest pobierany jednorazowo z platformy **Hugging Face Hub**
-  (model "Xenova/Phi-3-mini-4k-instruct") i zapisywany lokalnie w pamięci
-  podręcznej aplikacji.
-- Zapytania, treść stron i jakiekolwiek dane dostarczane do modelu
-  **nie są wysyłane do zewnętrznych serwisów AI** — przetwarzane są lokalnie
-  na Twoim komputerze.
-- Jedyny transfer sieciowy tej funkcji to jednorazowe pobranie modelu
-  z Hugging Face Hub.
+Zapytania wysyłane przez przeglądarkę mają nagłówek z nazwą i wersją aplikacji.
+Zapytania do MusicBrainz i serwisów Wikimedia zawierają też adres strony projektu,
+czego te serwisy wymagają od aplikacji.
 
-## 7. Widżet pogody na nowej karcie
+## 4. Wyszukiwarka
 
-Kiedy widżet pogody jest włączony, aplikacja pobiera prognozę z darmowego
-serwisu **wttr.in** w formacie JSON. Usługa wttr.in może przybliżać lokalizację
-na podstawie Twojego adresu IP lub parametrów zapytania. Żadne dane z Twojej
-przeglądarki (historia, hasła, zakładki) nie są przy tym wysyłane.
+To, co wpisujesz w pasek adresu i zatwierdzasz jako wyszukiwanie, trafia do
+wyszukiwarki ustawionej jako domyślna, na jej zasadach.
 
-## 8. Integracje ze stronami (muzyka, YouTube, Discord)
+## 5. Rozszerzenia, własne skrypty i style
 
-Te funkcje pytają zewnętrzne, otwarte serwisy o dane dotyczące tego, co
-właśnie oglądasz lub czego słuchasz. Każdy taki serwis widzi przy tym Twój
-adres IP, jak przy każdym połączeniu. Pliki cookie nie są wysyłane.
-Zapytania mają nagłówek z nazwą i wersją aplikacji; zapytania do MusicBrainz
-i serwisów Wikimedia zawierają też adres strony projektu, czego te serwisy
-wymagają od aplikacji.
+Rozszerzenia mają dostęp do danych zgodnie ze swoimi uprawnieniami i mogą łączyć się
+z własnymi serwerami. Obowiązują je zasady ich autorów. To samo dotyczy własnych
+skryptów, które instalujesz.
 
-- **Tekst piosenki** — przy otwartym panelu tekstu aplikacja wysyła tytuł,
-  wykonawcę i długość utworu do bazy **LRCLIB** (lrclib.net) oraz tytuł
-  i wykonawcę do bazy **MusicBrainz** (musicbrainz.org), skąd pochodzi nazwa
-  albumu. W karcie prywatnej aplikacja najpierw pyta o zgodę.
-- **O wykonawcy** — dopiero po kliknięciu przycisku w panelu tekstu aplikacja
-  wysyła nazwę wykonawcy (lub jego identyfikator z MusicBrainz) do
-  **Wikidanych** i **Wikipedii**; stamtąd pobierane jest też zdjęcie.
-- **Pomijanie wstawek sponsorowanych na YouTube** (domyślnie włączone, można
-  wyłączyć w ustawieniach) — po otwarciu filmu aplikacja wysyła do serwisu
-  **SponsorBlock** (sponsor.ajay.app) pierwsze znaki skrótu SHA-256
-  identyfikatora filmu oraz wybrane rodzaje wstawek. Sam identyfikator filmu
-  nie jest wysyłany. Działa także w kartach prywatnych.
-- **Liczba łapek w dół na YouTube** (domyślnie wyłączone) — po włączeniu
-  aplikacja wysyła identyfikator oglądanego filmu do serwisu
-  **Return YouTube Dislike** (returnyoutubedislikeapi.com). Nigdy z karty
-  prywatnej.
-- **Status na Discordzie** (domyślnie wyłączone) — po włączeniu aplikacja
-  przekazuje aplikacji Discord działającej na tym samym komputerze tytuł,
-  wykonawcę, album, adres okładki i czas trwania odtwarzanej muzyki. Discord
-  pokazuje to jako Twój status zgodnie z własną polityką prywatności. Nigdy
-  z karty prywatnej.
+## 6. Udostępnianie danych
 
-## 9. Rozszerzenia
+Nie zbieramy danych użytkowników, więc nie mamy czego sprzedawać ani udostępniać.
+Jedyne połączenia aplikacji to te z sekcji 3 oraz ruch stron, które odwiedzasz.
 
-Jeżeli włączysz rozszerzenia, mają one dostęp do danych zgodnie z ich własnymi
-uprawnieniami. Rozszerzenia mogą przechowywać swoje dane w lokalnym magazynie
-aplikacji oraz odpytywać witryny, które odwiedzasz. Ich działanie regulują
-polityki prywatności dostarczone przez autorów rozszerzeń.
+## 7. RODO
 
-## 10. Udostępnianie danych osobom trzecim
+Dane opisane w sekcji 2 pozostają na Twoim urządzeniu i nie mamy do nich dostępu,
+więc nie przetwarzamy ich jako administrator. Usługi z sekcji 3 przetwarzają
+przekazane im dane (w tym adres IP) na podstawie własnych polityk prywatności.
 
-Nie sprzedajemy, nie dzierżawimy ani nie udostępniamy Twoich danych osobowych
-żadnym podmiotom trzecim w celach marketingowych. Jedynymi kontaktami
-sieciowymi aplikacji są te opisane w sekcjach 3, 4, 6, 7 i 8 (aktualizacje,
-listy filtrów, pobranie modelu AI, widżet pogody, integracje ze stronami)
-oraz ruch generowany przez strony, które samodzielnie odwiedzasz.
+## 8. Przechowywanie i usuwanie
 
-## 11. Prawne podstawy przetwarzania (RODO/GDPR)
+- Dane zostają na komputerze, dopóki ich nie usuniesz.
+- W przeglądarce wyczyścisz historię, pliki cookie, pamięć podręczną i dane witryn
+  oraz usuniesz zakładki, notatki i wpisy WavePass.
+- Odinstalowanie programu może pozostawić katalog `%APPDATA%\WAVEWEB`. Usuń go
+  ręcznie, jeśli chcesz skasować wszystko.
 
-Z uwagi na to, że dane opisane w tej polityce pozostają na Twoim urządzeniu
-i nie są przez nic transmitowane poza przypadki opisane powyżej, WAVEWEB
-w praktyce nie przetwarza Twoich danych osobowych, o których mowa w art. 4
-RODO (nie zbieramy i nie przechowujemy danych osobowych na naszych serwerach).
+## 9. Bezpieczeństwo
 
-## 12. Okres przechowywania i usuwanie danych
+- Połączenia z usługami z sekcji 3 używają HTTPS.
+- Luki bezpieczeństwa można zgłaszać w sposób opisany w pliku
+  [SECURITY.md](./SECURITY.md).
+- Aktualizuj przeglądarkę i system: poprawki trafiają tylko do najnowszej wersji.
 
-- Dane pozostają na Twoim urządzeniu, dopóki ich nie usuniesz.
-- W menu aplikacji możesz wyczyścić dane przeglądania (historię, pliki
-  cookie, pamięć podręczną, dane witryn), wyczyścić historię, usunąć
-  zakładki, notatki i wpisy WavePass.
-- Odinstalowanie aplikacji nie zawsze usuwa katalog danych
-  (`%APPDATA%\waveweb`). Jeśli chcesz usunąć wszystkie dane, usuń ten katalog
-  ręcznie po odinstalowaniu.
+## 10. Dzieci
 
-## 13. Bezpieczeństwo
+WAVEWEB nie jest kierowany do dzieci poniżej 13 lat i nie zbiera danych osobowych.
+Strony otwierane w przeglądarce mogą zawierać treści nieodpowiednie dla nieletnich.
 
-- Hasła szyfrowane z użyciem AES-256-GCM, klucz wyprowadzony z PIN-u
-  (PBKDF2-HMAC-SHA512, 100 000 iteracji), klucz trzymany tylko w pamięci.
-- Komunikacja z usługami opisanymi powyżej odbywa się po HTTPS.
-- Zalecamy utrzymanie systemu operacyjnego i aplikacji w aktualnej wersji.
+## 11. Zmiany
 
-## 14. Polityka wobec dzieci
+Zmiany tej polityki oznaczamy datą na górze dokumentu. Poprzednie wersje są
+widoczne w historii repozytorium.
 
-Aplikacja nie jest kierowana do dzieci poniżej 13. roku życia i świadomie nie
-gromadzi danych osobowych dzieci. Treści internetowe, do których uzyskujesz
-dostęp przez WAVEWEB, mogą zawierać materiały nieodpowiednie dla nieletnich;
-rodzice/opiekunowie powinni korzystać z dostępnych mechanizmów kontroli.
+## 12. Kontakt
 
-## 15. Zmiany w polityce prywatności
-
-O wszelkich istotnych zmianach w tej polityce poinformujemy, aktualizując
-datę w górnej części dokumentu oraz, gdy będzie to konieczne, wyświetlając
-powiadomienie w aplikacji.
-
-## 16. Kontakt
-
-W sprawach dotyczących prywatności i niniejszej polityki możesz się z nami
-skontaktować:
-
-- Podmiot: [NAZWA PODMIOTU — do uzupełnienia]
-- Adres e-mail: [ADRES E-MAIL — do uzupełnienia]
-- Adres siedziby: [ADRES SIEDZIBY — do uzupełnienia]
+Wydawca: AstroWorld. W sprawach prywatności napisz przez zakładkę
+[Issues](https://github.com/kuvismotionstudio-web/WAVEWEB/issues) w repozytorium
+projektu. Nie podawaj tam danych, których nie chcesz upubliczniać.

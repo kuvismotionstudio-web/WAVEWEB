@@ -1,5 +1,7 @@
-// QR Code generator — faithful port of Nayuki's public-domain qrcodegen.js
-// (https://www.nayuki.io/page/qr-code-generator-library). Byte mode, ECC Low.
+// QR Code generator — a port of Project Nayuki's qrcodegen.js. Byte mode, ECC Low.
+// Copyright (c) Project Nayuki. (MIT License)
+// https://www.nayuki.io/page/qr-code-generator-library
+// The licence text is in assets/third-party-licenses.txt.
 // Generates a matrix of booleans (true = dark). Scannable.
 (function (global) {
   'use strict';

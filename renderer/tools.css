@@ -471,6 +471,12 @@
     linear-gradient(180deg, rgba(var(--ink-rgb), 0.05), rgba(var(--ink-rgb), 0.015));
   box-shadow: 0 0 30px rgba(var(--accent-rgb), 0.16), inset 0 1px 0 rgba(var(--ink-rgb), 0.08);
 }
+/* Under the badge: who owns the browser, and where the licences are */
+.about-legal { margin: 14px 2px 4px; }
+.about-rights { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.about-note { margin: 5px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.about-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
 /* A slow light sweeping across the badge */
 .powered-by::after {
   content: '';

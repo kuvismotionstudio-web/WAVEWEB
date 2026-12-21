@@ -1323,7 +1323,12 @@
     ]
   },
   "about": {
-    "poweredBy": "Powered by"
+    "poweredBy": "Powered by",
+    "rights": "© 2025–2026 AstroWorld. All rights reserved.",
+    "rightsNote": "WAVEWEB is free. The source code is public for inspection, but it may not be copied, modified or redistributed.",
+    "licence": "Licence",
+    "thirdParty": "Third-party licences",
+    "privacy": "Privacy"
   },
   "suggest": {
     "history": "History",

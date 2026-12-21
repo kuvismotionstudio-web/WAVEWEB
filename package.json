@@ -4,6 +4,7 @@
   "description": "WAVEWEB - Modern Chromium Browser with AI",
   "main": "src/main.js",
   "scripts": {
+    "notices": "node scripts/third-party-notices.js",
     "start": "electron .",
     "dev": "electron . --dev",
     "build": "electron-builder",
@@ -15,8 +16,8 @@
     "publish": "electron-builder --publish always"
   },
   "keywords": [],
-  "author": "WAVEWEB",
-  "license": "MIT",
+  "author": "AstroWorld",
+  "license": "SEE LICENSE IN LICENSE",
   "devDependencies": {
     "electron": "^36.9.5",
     "electron-builder": "^26.15.3"
@@ -33,6 +34,17 @@
     "directories": {
       "output": "dist"
     },
+    "copyright": "Copyright © 2025-2026 AstroWorld. All rights reserved.",
+    "extraFiles": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.WAVEWEB.txt"
+      },
+      {
+        "from": "assets/third-party-licenses.txt",
+        "to": "LICENSES.third-party.txt"
+      }
+    ],
     "extraResources": [
       {
         "from": "installer/custom/out/WAVEWEB-Update.exe",

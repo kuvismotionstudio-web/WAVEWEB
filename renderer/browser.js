@@ -772,6 +772,13 @@ document.querySelectorAll('#settings-content select, #settings-content input[typ
 $('setting-homepage').addEventListener('blur', saveSettings);
 $('setting-discord-id').addEventListener('blur', saveSettings);
 
+// Settings → About: the licence, the third-party notices and the privacy policy open in a tab
+document.querySelectorAll('[data-about-doc]').forEach(btn => btn.addEventListener('click', () => {
+  const doc = btn.dataset.aboutDoc === 'PRIVACY' ? (LANG === 'en' ? 'PRIVACY.en.md' : 'PRIVACY.md') : btn.dataset.aboutDoc;
+  closeAllPanels();
+  createTab('https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/' + doc);
+}));
+
 // Live language reload (foundation: static labels + injected strings refresh)
 $('setting-lang')?.addEventListener('change', async (e) => {
   settings.lang = e.target.value;

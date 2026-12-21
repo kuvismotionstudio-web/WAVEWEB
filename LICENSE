@@ -1,0 +1,287 @@
+WAVEWEB — LICENCJA / LICENCE
+============================
+
+Copyright © 2025–2026 AstroWorld. Wszelkie prawa zastrzeżone. All rights reserved.
+
+Wersja licencji: 1.0 z 21 grudnia 2026 r. Obowiązuje od wersji 2.6.1 programu.
+Licence version: 1.0 of 21 December 2026. Applies from version 2.6.1 of the program.
+
+Wiążąca jest wersja polska. Wersja angielska poniżej jest tłumaczeniem;
+w razie różnic rozstrzyga tekst polski.
+The Polish version is binding. The English version below is a translation;
+if they differ, the Polish text prevails.
+
+
+------------------------------------------------------------------------
+WERSJA POLSKA
+------------------------------------------------------------------------
+
+1. Określenia
+
+   „Licencjodawca" to AstroWorld, twórca i wydawca przeglądarki WAVEWEB.
+   „Program" to przeglądarka WAVEWEB w postaci oficjalnych, niezmienionych
+   wydań publikowanych przez Licencjodawcę w repozytorium
+   https://github.com/kuvismotionstudio-web/WAVEWEB oraz na stronie
+   https://kuvismotionstudio-web.github.io/WAVEWEB/.
+   „Kod źródłowy" to zawartość tego repozytorium.
+   „Użytkownik" to każdy, kto instaluje Program, korzysta z niego albo
+   przegląda Kod źródłowy.
+
+2. Własność
+
+   Program, Kod źródłowy, nazwa WAVEWEB, logo, grafiki, teksty i strona
+   internetowa należą do Licencjodawcy i są chronione prawem autorskim.
+   Program jest licencjonowany, a nie sprzedawany. Użytkownik nie otrzymuje
+   żadnych praw poza wyraźnie wymienionymi w tej licencji.
+
+3. Korzystanie z Programu
+
+   Licencjodawca udziela Użytkownikowi bezpłatnej, niewyłącznej,
+   nieprzenoszalnej licencji, bez ograniczenia terytorium i czasu, na
+   instalowanie Programu i korzystanie z niego na dowolnej liczbie własnych
+   urządzeń, do celów prywatnych i zawodowych.
+
+4. Czego nie wolno
+
+   Bez wcześniejszej pisemnej zgody Licencjodawcy nie wolno:
+   a) rozpowszechniać Programu ani jego instalatora, w szczególności
+      udostępniać go do pobrania z innych miejsc, sprzedawać, wynajmować
+      ani udzielać dalszych licencji; wolno podawać odnośnik do oficjalnej
+      strony lub repozytorium;
+   b) zmieniać Programu, tworzyć na jego podstawie utworów zależnych ani
+      budować z niego lub z jego części własnych produktów;
+   c) usuwać ani zmieniać informacji o prawach autorskich, nazwy i logo;
+   d) przedstawiać Programu lub jego części jako własnego dzieła;
+   e) dekompilować Programu ani odtwarzać jego kodu poza zakresem, na który
+      pozwalają bezwzględnie obowiązujące przepisy prawa.
+
+5. Kod źródłowy
+
+   Kod źródłowy jest publiczny po to, żeby każdy mógł sprawdzić, jak działa
+   Program. Wolno go czytać i analizować, a także pobrać i uruchomić
+   lokalnie wyłącznie po to, żeby ocenić Program, sprawdzić jego
+   bezpieczeństwo albo przygotować zgłoszenie lub poprawkę dla
+   Licencjodawcy.
+
+   Nie wolno kopiować Kodu źródłowego ani jego części do innych projektów,
+   publikować jego zmienionych wersji ani rozpowszechniać zbudowanych
+   z niego programów.
+
+   Przeglądanie repozytorium i tworzenie jego kopii („fork") w serwisie
+   GitHub jest dozwolone w zakresie, którego wymaga regulamin tego serwisu.
+   Taka kopia nie daje żadnych praw ponad opisane w tej licencji.
+
+   Kod źródłowy nie jest udostępniany na licencji otwartego oprogramowania.
+
+6. Zgłoszenia i poprawki
+
+   Przesyłając Licencjodawcy zgłoszenie, pomysł lub poprawkę (na przykład
+   jako „issue" albo „pull request"), Użytkownik udziela mu bezpłatnej,
+   niewyłącznej, bezterminowej i nieodwołalnej licencji, bez ograniczenia
+   terytorium, na korzystanie z przesłanego materiału w dowolny sposób,
+   w tym na jego zmienianie i rozpowszechnianie jako części Programu, oraz
+   oświadcza, że ma prawo takiej licencji udzielić.
+
+7. Nazwa i logo
+
+   Nazwy WAVEWEB i logo nie wolno używać dla własnych programów, usług,
+   stron ani domen, ani w sposób sugerujący związek z Licencjodawcą lub
+   jego poparcie. Wolno używać nazwy i niezmienionego logo, żeby rzetelnie
+   opisać Program, na przykład w recenzji lub artykule.
+
+8. Składniki innych autorów
+
+   Program zawiera składniki innych autorów (między innymi Electron
+   i Chromium) udostępniane na ich własnych licencjach. Ich lista znajduje
+   się w pliku THIRD-PARTY-NOTICES.md. Ta licencja nie ogranicza praw
+   wynikających z tamtych licencji; w odniesieniu do danego składnika
+   pierwszeństwo ma jego licencja.
+
+9. Strony i usługi innych podmiotów
+
+   Program wyświetla strony internetowe i łączy się z usługami innych
+   podmiotów, opisanymi w pliku PRIVACY.md. Licencjodawca nie ma nad nimi
+   kontroli i nie odpowiada za ich treść, dostępność ani działanie.
+   Korzystając z nich, Użytkownik przestrzega ich regulaminów. Rozszerzenia,
+   własne skrypty i style Użytkownik instaluje na własną odpowiedzialność.
+
+10. Aktualizacje
+
+    Program może sam pobierać i instalować aktualizacje. Do aktualizacji
+    stosuje się licencja obowiązująca w chwili jej wydania.
+
+11. Brak gwarancji
+
+    Program jest udostępniany bezpłatnie, w stanie, w jakim jest, bez
+    jakichkolwiek gwarancji, w szczególności co do przydatności do
+    określonego celu, bezawaryjnego działania i bezpieczeństwa danych.
+    Użytkownik sam dba o kopie zapasowe swoich danych.
+
+12. Odpowiedzialność
+
+    W najszerszym zakresie dozwolonym przez prawo Licencjodawca nie
+    odpowiada za szkody wynikłe z korzystania z Programu lub niemożności
+    korzystania z niego, w tym za utratę danych i utracone korzyści.
+    Nie dotyczy to szkód wyrządzonych umyślnie. Postanowienia tej licencji
+    nie ograniczają praw, które przepisy bezwzględnie obowiązujące przyznają
+    konsumentom.
+
+13. Wygaśnięcie
+
+    Licencja wygasa bez osobnego oświadczenia, gdy Użytkownik naruszy jej
+    warunki. Użytkownik przestaje wtedy korzystać z Programu i usuwa jego
+    kopie.
+
+14. Zmiany
+
+    Kolejne wersje Programu mogą być wydawane z nową wersją licencji.
+    Aktualny tekst znajduje się zawsze w pliku LICENSE w repozytorium.
+
+15. Prawo właściwe
+
+    Licencja podlega prawu polskiemu. Nie pozbawia to konsumenta ochrony,
+    którą dają mu bezwzględnie obowiązujące przepisy państwa, w którym
+    mieszka.
+
+16. Kontakt i zgody
+
+    O zgodę na korzystanie wykraczające poza tę licencję oraz w innych
+    sprawach z nią związanych można pisać przez zakładkę „Issues"
+    w repozytorium: https://github.com/kuvismotionstudio-web/WAVEWEB/issues
+
+
+------------------------------------------------------------------------
+ENGLISH VERSION (translation)
+------------------------------------------------------------------------
+
+1. Terms
+
+   "Licensor" means AstroWorld, the author and publisher of the WAVEWEB
+   browser.
+   "Program" means the WAVEWEB browser in the form of official, unmodified
+   releases published by the Licensor in the repository
+   https://github.com/kuvismotionstudio-web/WAVEWEB and on the website
+   https://kuvismotionstudio-web.github.io/WAVEWEB/.
+   "Source code" means the contents of that repository.
+   "User" means anyone who installs the Program, uses it or views the
+   Source code.
+
+2. Ownership
+
+   The Program, the Source code, the name WAVEWEB, the logo, graphics,
+   texts and the website belong to the Licensor and are protected by
+   copyright. The Program is licensed, not sold. The User receives no
+   rights other than those expressly listed in this licence.
+
+3. Using the Program
+
+   The Licensor grants the User a free, non-exclusive, non-transferable
+   licence, unlimited in territory and time, to install the Program and
+   use it on any number of the User's own devices, for private and
+   professional purposes.
+
+4. What is not allowed
+
+   Without the Licensor's prior written consent you may not:
+   a) distribute the Program or its installer, in particular offer it for
+      download from other places, sell it, rent it or sublicense it; you
+      may link to the official website or repository;
+   b) modify the Program, create derivative works from it, or build your
+      own products from it or from parts of it;
+   c) remove or alter copyright notices, the name or the logo;
+   d) present the Program or parts of it as your own work;
+   e) decompile or reverse engineer the Program beyond what mandatory law
+      allows.
+
+5. Source code
+
+   The Source code is public so that anyone can check how the Program
+   works. You may read and analyse it, and download and run it locally
+   solely to evaluate the Program, to check its security, or to prepare a
+   report or a fix for the Licensor.
+
+   You may not copy the Source code or parts of it into other projects,
+   publish modified versions of it, or distribute programs built from it.
+
+   Viewing the repository and creating a copy of it (a "fork") on GitHub
+   is allowed to the extent required by GitHub's terms of service. Such a
+   copy gives no rights beyond those described in this licence.
+
+   The Source code is not offered under an open-source licence.
+
+6. Reports and fixes
+
+   By sending the Licensor a report, an idea or a fix (for example as an
+   issue or a pull request), the User grants the Licensor a free,
+   non-exclusive, perpetual and irrevocable licence, unlimited in
+   territory, to use the submitted material in any way, including
+   modifying it and distributing it as part of the Program, and declares
+   that they have the right to grant such a licence.
+
+7. Name and logo
+
+   The name WAVEWEB and the logo may not be used for your own programs,
+   services, websites or domains, or in a way that suggests a connection
+   with or endorsement by the Licensor. You may use the name and the
+   unmodified logo to describe the Program fairly, for example in a review
+   or an article.
+
+8. Components by other authors
+
+   The Program contains components by other authors (among others Electron
+   and Chromium) made available under their own licences. They are listed
+   in the file THIRD-PARTY-NOTICES.md. This licence does not limit the
+   rights given by those licences; for a given component, its own licence
+   takes precedence.
+
+9. Websites and services of other parties
+
+   The Program displays websites and connects to services of other
+   parties, described in the file PRIVACY.md. The Licensor does not control
+   them and is not responsible for their content, availability or
+   operation. When using them, the User follows their terms. Extensions,
+   user scripts and styles are installed at the User's own risk.
+
+10. Updates
+
+    The Program may download and install updates by itself. An update is
+    covered by the licence in force when it is released.
+
+11. No warranty
+
+    The Program is provided free of charge, as it is, without any
+    warranty, in particular of fitness for a particular purpose,
+    uninterrupted operation or safety of data. The User is responsible for
+    backing up their own data.
+
+12. Liability
+
+    To the fullest extent permitted by law, the Licensor is not liable for
+    damage arising from the use of the Program or the inability to use it,
+    including loss of data and lost profits. This does not apply to damage
+    caused intentionally. Nothing in this licence limits the rights that
+    mandatory law gives to consumers.
+
+13. Termination
+
+    The licence ends without separate notice when the User breaches its
+    terms. The User then stops using the Program and deletes all copies
+    of it.
+
+14. Changes
+
+    Later versions of the Program may be released with a new version of
+    the licence. The current text is always in the file LICENSE in the
+    repository.
+
+15. Governing law
+
+    This licence is governed by Polish law. This does not deprive a
+    consumer of the protection given by the mandatory law of the country
+    where they live.
+
+16. Contact and permissions
+
+    To ask for permission beyond this licence, or about anything else
+    related to it, write through the "Issues" tab of the repository:
+    https://github.com/kuvismotionstudio-web/WAVEWEB/issues

@@ -325,7 +325,10 @@
       <StackPanel Grid.Row="2">
         <TextBlock x:Name="TxtProblem" Foreground="#FF8A7A" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,10" Visibility="Collapsed" LineHeight="19"/>
         <Button x:Name="BtnInstall" Style="{StaticResource Primary}" IsDefault="True"/>
-        <Button x:Name="BtnClassic" Style="{StaticResource Link}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+          <Button x:Name="BtnClassic" Style="{StaticResource Link}"/>
+          <Button x:Name="BtnLicence" Style="{StaticResource Link}" Margin="4,0,0,0"/>
+        </StackPanel>
       </StackPanel>
     </Grid>
 

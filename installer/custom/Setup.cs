@@ -239,6 +239,7 @@ namespace WaveSetup
             { "update",        new[] { "Zaktualizuj", "Update" } },
             { "again",         new[] { "Zainstaluj ponownie", "Reinstall" } },
             { "classic",       new[] { "Instalator klasyczny", "Classic installer" } },
+            { "licence",       new[] { "Instalując, akceptujesz licencję", "By installing, you accept the licence" } },
             { "installing",    new[] { "Instaluję WAVEWEB", "Installing WAVEWEB" } },
             { "updating",      new[] { "Aktualizuję WAVEWEB do wersji {0}", "Updating WAVEWEB to version {0}" } },
             { "stClose",       new[] { "Zamykam WAVEWEB…", "Closing WAVEWEB…" } },
@@ -463,6 +464,12 @@ namespace WaveSetup
             Get<Button>("BtnBrowse").Click += (s, e) => Browse();
             Get<Button>("BtnInstall").Click += (s, e) => Install();
             Get<Button>("BtnClassic").Click += (s, e) => Classic();
+            // The licence opens in the default browser; installing does not depend on it
+            Get<Button>("BtnLicence").Click += (s, e) =>
+            {
+                try { Process.Start(new ProcessStartInfo("https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/LICENSE") { UseShellExecute = true }); }
+                catch (Exception) { }
+            };
             Get<Button>("BtnErrClassic").Click += (s, e) => Classic();
             Get<Button>("BtnRetry").Click += (s, e) =>
             {
@@ -582,6 +589,7 @@ namespace WaveSetup
             System.Windows.Automation.AutomationProperties.SetName(Get<CheckBox>("ChkLaunch"), Texts.T("launch"));
             System.Windows.Automation.AutomationProperties.SetName(Get<Button>("BtnOptions"), Texts.T("options"));
             Get<Button>("BtnClassic").Content = Texts.T("classic");
+            Get<Button>("BtnLicence").Content = Texts.T("licence");
             Get<Button>("BtnErrClassic").Content = Texts.T("classic");
             var problem = Get<TextBlock>("TxtProblem");
             problem.Text = problemKey != null ? Texts.T(problemKey, problemArgs) : "";
