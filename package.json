@@ -5,6 +5,7 @@
   "main": "src/main.js",
   "scripts": {
     "notices": "node scripts/third-party-notices.js",
+    "site:features": "node scripts/website-features.js",
     "start": "electron .",
     "dev": "electron . --dev",
     "build": "electron-builder",
