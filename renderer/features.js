@@ -176,6 +176,7 @@ setInterval(() => {
    again. switchTab() wakes it.
    ============================================================ */
 function wwTabWebviewAttached(tab, wv) {
+  if (window.wwYouTubeAttach) window.wwYouTubeAttach(tab, wv);   // renderer/youtube.js
   const woke = tab.sleeping;
   tab.sleeping = false;
   document.querySelector(`.tab[data-tab-id="${CSS.escape(tab.id)}"]`)?.classList.remove('sleeping');

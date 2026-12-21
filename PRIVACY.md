@@ -1,6 +1,6 @@
 # Polityka prywatności WAVEWEB
 
-Ostatnia aktualizacja: 31 sierpnia 2026
+Ostatnia aktualizacja: 21 grudnia 2026
 
 WAVEWEB ("aplikacja", "my") to przeglądarka internetowa z funkcjami AI.
 Niniejsza polityka wyjaśnia, jakie dane aplikacja gromadzi, jak je przetwarza,
@@ -41,7 +41,7 @@ w katalogu danych aplikacji (`userData`): w systemie Windows jest to
 - **Sesje przeglądania** — karty i okna zapisane do przywrócenia.
 - **Statystyki blokowania reklam** — liczba zablokowanych elementów.
 - **Dane rozszerzeń** — przechowywane przez zainstalowane rozszerzenia
-  (więcej w sekcji 8).
+  (więcej w sekcji 9).
 
 ### 2.2 Dane przechowywane przez aplikację w magazynie przeglądarki
 
@@ -123,29 +123,60 @@ serwisu **wttr.in** w formacie JSON. Usługa wttr.in może przybliżać lokaliza
 na podstawie Twojego adresu IP lub parametrów zapytania. Żadne dane z Twojej
 przeglądarki (historia, hasła, zakładki) nie są przy tym wysyłane.
 
-## 8. Rozszerzenia
+## 8. Integracje ze stronami (muzyka, YouTube, Discord)
+
+Te funkcje pytają zewnętrzne, otwarte serwisy o dane dotyczące tego, co
+właśnie oglądasz lub czego słuchasz. Każdy taki serwis widzi przy tym Twój
+adres IP, jak przy każdym połączeniu. Pliki cookie nie są wysyłane.
+Zapytania mają nagłówek z nazwą i wersją aplikacji; zapytania do MusicBrainz
+i serwisów Wikimedia zawierają też adres strony projektu, czego te serwisy
+wymagają od aplikacji.
+
+- **Tekst piosenki** — przy otwartym panelu tekstu aplikacja wysyła tytuł,
+  wykonawcę i długość utworu do bazy **LRCLIB** (lrclib.net) oraz tytuł
+  i wykonawcę do bazy **MusicBrainz** (musicbrainz.org), skąd pochodzi nazwa
+  albumu. W karcie prywatnej aplikacja najpierw pyta o zgodę.
+- **O wykonawcy** — dopiero po kliknięciu przycisku w panelu tekstu aplikacja
+  wysyła nazwę wykonawcy (lub jego identyfikator z MusicBrainz) do
+  **Wikidanych** i **Wikipedii**; stamtąd pobierane jest też zdjęcie.
+- **Pomijanie wstawek sponsorowanych na YouTube** (domyślnie włączone, można
+  wyłączyć w ustawieniach) — po otwarciu filmu aplikacja wysyła do serwisu
+  **SponsorBlock** (sponsor.ajay.app) pierwsze znaki skrótu SHA-256
+  identyfikatora filmu oraz wybrane rodzaje wstawek. Sam identyfikator filmu
+  nie jest wysyłany. Działa także w kartach prywatnych.
+- **Liczba łapek w dół na YouTube** (domyślnie wyłączone) — po włączeniu
+  aplikacja wysyła identyfikator oglądanego filmu do serwisu
+  **Return YouTube Dislike** (returnyoutubedislikeapi.com). Nigdy z karty
+  prywatnej.
+- **Status na Discordzie** (domyślnie wyłączone) — po włączeniu aplikacja
+  przekazuje aplikacji Discord działającej na tym samym komputerze tytuł,
+  wykonawcę, album, adres okładki i czas trwania odtwarzanej muzyki. Discord
+  pokazuje to jako Twój status zgodnie z własną polityką prywatności. Nigdy
+  z karty prywatnej.
+
+## 9. Rozszerzenia
 
 Jeżeli włączysz rozszerzenia, mają one dostęp do danych zgodnie z ich własnymi
 uprawnieniami. Rozszerzenia mogą przechowywać swoje dane w lokalnym magazynie
 aplikacji oraz odpytywać witryny, które odwiedzasz. Ich działanie regulują
 polityki prywatności dostarczone przez autorów rozszerzeń.
 
-## 9. Udostępnianie danych osobom trzecim
+## 10. Udostępnianie danych osobom trzecim
 
 Nie sprzedajemy, nie dzierżawimy ani nie udostępniamy Twoich danych osobowych
 żadnym podmiotom trzecim w celach marketingowych. Jedynymi kontaktami
-sieciowymi aplikacji są te opisane w sekcjach 3, 4, 6 i 7 (aktualizacje,
-listy filtrów, pobranie modelu AI, widżet pogody) oraz ruch generowany przez
-strony, które samodzielnie odwiedzasz.
+sieciowymi aplikacji są te opisane w sekcjach 3, 4, 6, 7 i 8 (aktualizacje,
+listy filtrów, pobranie modelu AI, widżet pogody, integracje ze stronami)
+oraz ruch generowany przez strony, które samodzielnie odwiedzasz.
 
-## 10. Prawne podstawy przetwarzania (RODO/GDPR)
+## 11. Prawne podstawy przetwarzania (RODO/GDPR)
 
 Z uwagi na to, że dane opisane w tej polityce pozostają na Twoim urządzeniu
 i nie są przez nic transmitowane poza przypadki opisane powyżej, WAVEWEB
 w praktyce nie przetwarza Twoich danych osobowych, o których mowa w art. 4
 RODO (nie zbieramy i nie przechowujemy danych osobowych na naszych serwerach).
 
-## 11. Okres przechowywania i usuwanie danych
+## 12. Okres przechowywania i usuwanie danych
 
 - Dane pozostają na Twoim urządzeniu, dopóki ich nie usuniesz.
 - W menu aplikacji możesz wyczyścić dane przeglądania (historię, pliki
@@ -155,27 +186,27 @@ RODO (nie zbieramy i nie przechowujemy danych osobowych na naszych serwerach).
   (`%APPDATA%\waveweb`). Jeśli chcesz usunąć wszystkie dane, usuń ten katalog
   ręcznie po odinstalowaniu.
 
-## 12. Bezpieczeństwo
+## 13. Bezpieczeństwo
 
 - Hasła szyfrowane z użyciem AES-256-GCM, klucz wyprowadzony z PIN-u
   (PBKDF2-HMAC-SHA512, 100 000 iteracji), klucz trzymany tylko w pamięci.
 - Komunikacja z usługami opisanymi powyżej odbywa się po HTTPS.
 - Zalecamy utrzymanie systemu operacyjnego i aplikacji w aktualnej wersji.
 
-## 13. Polityka wobec dzieci
+## 14. Polityka wobec dzieci
 
 Aplikacja nie jest kierowana do dzieci poniżej 13. roku życia i świadomie nie
 gromadzi danych osobowych dzieci. Treści internetowe, do których uzyskujesz
 dostęp przez WAVEWEB, mogą zawierać materiały nieodpowiednie dla nieletnich;
 rodzice/opiekunowie powinni korzystać z dostępnych mechanizmów kontroli.
 
-## 14. Zmiany w polityce prywatności
+## 15. Zmiany w polityce prywatności
 
 O wszelkich istotnych zmianach w tej polityce poinformujemy, aktualizując
 datę w górnej części dokumentu oraz, gdy będzie to konieczne, wyświetlając
 powiadomienie w aplikacji.
 
-## 15. Kontakt
+## 16. Kontakt
 
 W sprawach dotyczących prywatności i niniejszej polityki możesz się z nami
 skontaktować:

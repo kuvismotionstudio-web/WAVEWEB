@@ -805,6 +805,7 @@
       <div id="settings-categories">
         <button class="set-cat active" data-cat="general" data-i18n="settings.catGeneral" data-i18n-mode="text">Ogólne</button>
         <button class="set-cat" data-cat="privacy" data-i18n="settings.catPrivacy" data-i18n-mode="text">Prywatność</button>
+        <button class="set-cat" data-cat="integrations" data-i18n="settings.catIntegrations" data-i18n-mode="text">Integracje</button>
         <button class="set-cat" data-cat="ai" data-i18n="settings.catAi" data-i18n-mode="text">AI</button>
         <button class="set-cat" data-cat="appearance" data-i18n="settings.catAppearance" data-i18n-mode="text">Wygląd</button>
         <button class="set-cat" data-cat="about" data-i18n="settings.catAbout" data-i18n-mode="text">O aplikacji</button>
@@ -1087,6 +1088,88 @@
               </div>
               <button id="clear-all-data-btn" class="danger-btn" style="font-size:11px;padding:6px 14px" data-i18n="settingsLbl.clearSelected" data-i18n-mode="text">Wyczyść zaznaczone</button>
             </div>
+          </div>
+        </div>
+
+        <!-- INTEGRATIONS: YouTube helpers (renderer/youtube.js), Discord status (renderer/presence.js) -->
+        <div class="settings-section" data-category="integrations">
+          <div class="settings-section-title" data-i18n="settings.secIntegrations" data-i18n-mode="text">Integracje ze stronami</div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="integ.sb" data-i18n-mode="text">Pomijaj wstawki sponsorowane na YouTube</span>
+              <small data-i18n="integ.sbSub" data-i18n-mode="text">Fragmenty oznaczone przez widzów są przeskakiwane i widać je na pasku filmu; każde pominięcie można cofnąć. Dane: SponsorBlock (sponsor.ajay.app)</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-sb-enabled" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="integ.sbSelfpromo" data-i18n-mode="text">Pomijaj też autopromocję</span>
+              <small data-i18n="integ.sbSelfpromoSub" data-i18n-mode="text">Reklamy własnych produktów, kursów i innych kanałów twórcy</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-sb-selfpromo" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="integ.sbInteraction" data-i18n-mode="text">Pomijaj też prośby o subskrypcję</span>
+              <small data-i18n="integ.sbInteractionSub" data-i18n-mode="text">„Zasubskrybuj, zostaw łapkę” w środku filmu</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-sb-interaction" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="integ.sbIntro" data-i18n-mode="text">Pomijaj też czołówki</span>
+              <small data-i18n="integ.sbIntroSub" data-i18n-mode="text">Animowane intro bez treści</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-sb-intro" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="integ.sbOutro" data-i18n-mode="text">Pomijaj też zakończenia</span>
+              <small data-i18n="integ.sbOutroSub" data-i18n-mode="text">Plansze końcowe i napisy po właściwej treści</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-sb-outro" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="integ.dislikes" data-i18n-mode="text">Pokaż liczbę łapek w dół na YouTube</span>
+              <small data-i18n="integ.dislikesSub" data-i18n-mode="text">Szacunek z Return YouTube Dislike (returnyoutubedislike.com). Do tej usługi wysyłany jest identyfikator oglądanego filmu; w kartach prywatnych wyłączone</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-yt-dislikes" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="integ.discord" data-i18n-mode="text">Pokaż na Discordzie, czego słucham</span>
+              <small data-i18n="integ.discordSub" data-i18n-mode="text">Tytuł i wykonawca trafiają do Twojego statusu na Discordzie, który widzą znajomi. Wymaga aplikacji Discord na tym komputerze; w kartach prywatnych wyłączone</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-discord-presence" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="integ.discordId" data-i18n-mode="text">Własna aplikacja Discord (opcjonalnie)</span>
+              <small data-i18n="integ.discordIdSub" data-i18n-mode="text">Niepotrzebny: status pokazuje się pod nazwą WAVEWEB. Wpisz tu „Application ID” własnej aplikacji z discord.com/developers/applications, jeśli wolisz inną nazwę i ikonę</small>
+            </div>
+            <input id="setting-discord-id" class="settings-input" type="text" inputmode="numeric" maxlength="20" placeholder="1584376702841135246" spellcheck="false" />
           </div>
         </div>
 
@@ -1466,9 +1549,14 @@
             <span id="lyrics-memorial-text"></span>
           </div>
         </div>
-        <button id="lyrics-edit" class="panel-action-btn" type="button" title="Popraw wykonawcę i tytuł" data-i18n-title="lyrics.edit">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
-        </button>
+        <div id="lyrics-actions">
+          <button id="lyrics-edit" class="panel-action-btn" type="button" title="Popraw wykonawcę i tytuł" data-i18n-title="lyrics.edit">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+          </button>
+          <button id="lyrics-about-btn" class="panel-action-btn" type="button" title="O wykonawcy" data-i18n-title="lyrics.about" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-3.6 3.4-5.6 7-5.6s6.4 2 7 5.6"/></svg>
+          </button>
+        </div>
       </div>
       <div id="lyrics-progress" hidden><i></i></div>
       <form id="lyrics-search-form">
@@ -1477,6 +1565,7 @@
       </form>
       <div id="lyrics-stage">
         <div id="lyrics-body"></div>
+        <div id="lyrics-about" hidden></div>
         <button id="lyrics-follow" type="button" data-i18n="lyrics.follow" data-i18n-mode="text" hidden>Wróć do bieżącej linijki</button>
       </div>
       <div id="lyrics-foot">
@@ -1747,6 +1836,8 @@
   <script src="intro.js"></script>
   <script src="browser.js"></script>
   <script src="features.js"></script>
+  <script src="youtube.js"></script>
+  <script src="presence.js"></script>
   <script src="memorial.js"></script>
   <script src="lyrics.js"></script>
   <script src="extras.js"></script>

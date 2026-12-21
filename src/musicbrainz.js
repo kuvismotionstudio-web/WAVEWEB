@@ -6,7 +6,8 @@
 // and only when the panel has found the song.
 'use strict';
 
-const { app, net } = require('electron');
+const { net } = require('electron');
+const userAgent = require('./ua');
 
 // WW_MB_API points the lookups somewhere else (tests use a local stand-in).
 const BASE = (process.env.WW_MB_API || 'https://musicbrainz.org').replace(/\/+$/, '');
@@ -56,7 +57,7 @@ function ask(query) {
       if (wait > 0) await new Promise(r => setTimeout(r, wait));
       last = Date.now();
       const res = await net.fetch(`${BASE}/ws/2/recording?fmt=json&limit=${LIMIT}&query=${encodeURIComponent(query)}`, {
-        headers: { 'User-Agent': `WAVEWEB/${app.getVersion()}`, Accept: 'application/json' },
+        headers: { 'User-Agent': userAgent(), Accept: 'application/json' },
         credentials: 'omit',
         signal: AbortSignal.timeout(TIMEOUT),
       });
@@ -76,10 +77,14 @@ function ask(query) {
 // release is the artist's, not a various-artists collection or somebody's mix pack.
 function releasesOf(recordings, want) {
   const out = [];
+  out.artistIds = [];
   const isArtist = a => a && (a === want.artist || a.includes(want.artist) || (a.length > 2 && want.artist.includes(a)));
   for (const rec of recordings) {
     if (!rec || !sameSong(rec.title, want)) continue;
-    if (!(rec['artist-credit'] || []).some(a => isArtist(norm(a && (a.name || (a.artist && a.artist.name)))))) continue;
+    const credit = (rec['artist-credit'] || []).find(a => isArtist(norm(a && (a.name || (a.artist && a.artist.name)))));
+    if (!credit) continue;
+    // MusicBrainz's own id of the artist: "About the artist" uses it to name the right person
+    if (credit.artist && credit.artist.id) out.artistIds.push(credit.artist.id);
     const length = Number(rec.length) / 1000 || 0;
     const near = !!(want.duration && length && Math.abs(length - want.duration) <= 7);
     for (const rel of rec.releases || []) {
@@ -151,9 +156,17 @@ async function release(query) {
     if (!result) {
       half.set(key, list);
       if (half.size > 20) half.delete(half.keys().next().value);
-      list = list.concat(releasesOf(await ask(base), want));
+      const more = releasesOf(await ask(base), want);
+      const ids = list.artistIds.concat(more.artistIds);
+      list = list.concat(more);
+      list.artistIds = ids;
       result = otherRelease(list) || none;
     }
+    // the id most of the song's recordings are credited to
+    const count = new Map();
+    for (const id of list.artistIds || []) count.set(id, (count.get(id) || 0) + 1);
+    const artistId = [...count].sort((a, b) => b[1] - a[1]).map(e => e[0])[0] || '';
+    result = { ...result, artistId };
   } catch (_) {
     return { ...none, failed: true };   // not remembered: the next try may get through
   }

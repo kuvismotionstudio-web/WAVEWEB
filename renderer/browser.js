@@ -664,6 +664,15 @@ async function initSettings() {
   $('setting-lang').value = settings.lang || 'pl';
   $('setting-adblock').checked = settings.adBlock !== false;
   $('setting-history').checked = settings.saveHistory !== false;
+  // integrations (renderer/youtube.js, renderer/presence.js)
+  $('setting-sb-enabled').checked = settings.sbEnabled !== false;
+  $('setting-sb-selfpromo').checked = settings.sbSelfpromo === true;
+  $('setting-sb-interaction').checked = settings.sbInteraction === true;
+  $('setting-sb-intro').checked = settings.sbIntro === true;
+  $('setting-sb-outro').checked = settings.sbOutro === true;
+  $('setting-yt-dislikes').checked = settings.ytDislikes === true;
+  $('setting-discord-presence').checked = settings.discordPresence === true;
+  $('setting-discord-id').value = settings.discordClientId || '';
   $('setting-show-bookmarks-bar').checked = settings.showBookmarksBar === true;
   $('setting-clear-on-exit').checked = settings.clearOnExit === true;
   $('setting-zoom').value = settings.zoom || 1;
@@ -718,6 +727,14 @@ function saveSettings() {
   settings.lang = $('setting-lang').value;
   settings.adBlock = $('setting-adblock').checked;
   settings.saveHistory = $('setting-history').checked;
+  settings.sbEnabled = $('setting-sb-enabled').checked;
+  settings.sbSelfpromo = $('setting-sb-selfpromo').checked;
+  settings.sbInteraction = $('setting-sb-interaction').checked;
+  settings.sbIntro = $('setting-sb-intro').checked;
+  settings.sbOutro = $('setting-sb-outro').checked;
+  settings.ytDislikes = $('setting-yt-dislikes').checked;
+  settings.discordPresence = $('setting-discord-presence').checked;
+  settings.discordClientId = $('setting-discord-id').value.replace(/\D/g, '').slice(0, 20);
   settings.clearOnExit = $('setting-clear-on-exit').checked;
   settings.showBookmarksBar = $('setting-show-bookmarks-bar').checked;
   settings.zoom = parseFloat($('setting-zoom').value);
@@ -736,6 +753,8 @@ function saveSettings() {
   settings.bgDim = parseInt($('setting-bg-dim').value, 10);
   settings.bgBlur = parseInt($('setting-bg-blur').value, 10);
   window.electronAPI.settingsSet(settings);
+  if (window.wwYouTubeRefresh) window.wwYouTubeRefresh();
+  if (window.wwPresenceRefresh) window.wwPresenceRefresh();
   loadBookmarksBar();
   // Apply/remove dark mode from all webviews (respecting per-site forced dark)
   tabs.forEach(t => {
@@ -751,6 +770,7 @@ document.querySelectorAll('#settings-content select, #settings-content input[typ
   .forEach(el => el.addEventListener('change', saveSettings));
 
 $('setting-homepage').addEventListener('blur', saveSettings);
+$('setting-discord-id').addEventListener('blur', saveSettings);
 
 // Live language reload (foundation: static labels + injected strings refresh)
 $('setting-lang')?.addEventListener('change', async (e) => {

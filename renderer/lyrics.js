@@ -28,6 +28,14 @@
   const offsetEl = $('lyrics-offset');
   const followBtn = $('lyrics-follow');
   const pillBtn = $('media-lyrics');
+  // the artist card's parts and state (its code is further down)
+  const aboutBtn = $('lyrics-about-btn');
+  const aboutEl = $('lyrics-about');
+  const stage = $('lyrics-stage');
+  const A = { open: false, artist: '', req: 0, missed: false };
+  const firstArtist = q => q && q.artist ? q.artist.split(/\s*,\s*|\s+&\s+|\s+x\s+|\s+(?:feat|ft)\.?\s+/i)[0].trim() : '';
+  const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  const wikiLang = () => LANG === 'pl' ? 'pl' : 'en';
   const tr = (key, args) => t('lyrics.' + key, args);
 
   // What the page is playing. Runs in the page, so it must stay plain and small.
@@ -71,6 +79,7 @@
     editing: false,     // the reader opened the field for correcting the names
     art: '',
     release: null,      // { kind: 'album' | 'ep' | 'single', name, year } of the song shown
+    artistId: '',       // MusicBrainz's id of its artist, when it has named one
     channel: '',        // the name the page gives its player (on YouTube: the channel)
     allowedPrivate: '', // the song a private tab was allowed to look up
   };
@@ -108,6 +117,8 @@
     }
     return { artist: tidyArtist(artist), title: tidy(title) || String(title || '').trim() };
   }
+
+  window.wwLyricsGuess = guess;   // renderer/presence.js names the song the same way
 
   /* ---------- In memory ---------- */
   // A song by an artist who has died gets "Ku pamięci" and a burning candle under
@@ -243,6 +254,7 @@
     $('lyrics-earlier').disabled = $('lyrics-later').disabled = !shown;
     offsetEl.textContent = shown && S.offset ? tr('offset', { s: (S.offset > 0 ? '+' : '−') + Math.abs(S.offset).toFixed(1).replace('.', LANG === 'en' ? '.' : ',') }) : '';
     $('lyrics-genius').disabled = !(q && q.title);
+    aboutSync();
     progress.hidden = !shown;
   }
 
@@ -370,14 +382,100 @@
       return;
     }
     S.release = rel && rel.kind ? rel : null;
+    S.artistId = rel && rel.artistId || '';
     heading();
+    if (A.open && A.missed && S.artistId) aboutLoad();   // now it is known exactly who the artist is
   }
+
+  /* ---------- About the artist ---------- */
+  // A card over the words: who the artist is, from Wikidata and Wikipedia
+  // (src/artist.js). Asked for when the card is opened, not before.
+
+  function aboutMessage(text, name) {
+    const box = make('div', 'ly-ab-msg', text);
+    if (name) {
+      box.append(make('br'));
+      const find = make('button', 'panel-action-btn', tr('aboutSearch'));
+      find.type = 'button';
+      find.addEventListener('click', () => { setFull(false); createTab(`https://${wikiLang()}.wikipedia.org/w/index.php?search=${encodeURIComponent(name)}`); });
+      box.append(find);
+    }
+    aboutEl.replaceChildren(box);
+  }
+  function aboutCard(info) {
+    const card = make('div', 'ly-ab-card');
+    if (info.image) {
+      const img = make('img', 'ly-ab-img');
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => img.remove());
+      img.src = info.image;
+      card.append(img);
+    }
+    card.append(make('div', 'ly-ab-name', info.name));
+    if (info.description) card.append(make('div', 'ly-ab-desc', info.description));
+    const f = info.facts || {};
+    const facts = [];
+    if (f.group) facts.push(tr('aboutGroup') + (f.from ? ' · ' + (f.to ? `${f.from}–${f.to}` : tr('aboutSince', { y: f.from })) : ''));
+    else if (f.from) facts.push(tr('aboutBorn', { y: f.from }) + (f.to ? ' · ' + tr('aboutDied', { y: f.to }) : ''));
+    if (f.place) facts.push(f.place);
+    for (const genre of f.genres || []) facts.push(genre);
+    if (facts.length) { const row = make('div', 'ly-ab-facts'); for (const fact of facts) row.append(make('span', '', fact)); card.append(row); }
+    card.append(make('p', 'ly-ab-text', info.text || tr('aboutNoText')));
+    const foot = make('div', 'ly-ab-foot');
+    if (info.url) {
+      const more = make('button', 'panel-action-btn', tr('aboutRead'));
+      more.type = 'button';
+      more.addEventListener('click', () => { setFull(false); createTab(info.url); });
+      foot.append(more);
+    }
+    foot.append(make('span', 'ly-ab-src', tr('aboutSource')));
+    card.append(foot);
+    aboutEl.replaceChildren(card);
+    aboutEl.scrollTop = 0;
+  }
+  async function aboutLoad() {
+    const name = firstArtist(S.query);
+    A.artist = name;
+    A.missed = false;
+    const req = ++A.req;
+    if (!name) return aboutMessage(tr('aboutMissing'));
+    aboutMessage(tr('aboutLoading'));
+    let res = null;
+    try { res = await window.electronAPI.lyricsArtist({ name, mbid: S.artistId, lang: wikiLang() }); } catch (_) {}
+    if (req !== A.req || !A.open) return;
+    if (res && res.found) return aboutCard(res);
+    const reason = res && res.reason;
+    A.missed = reason === 'missing' || reason === 'ambiguous';
+    aboutMessage(tr(reason === 'ambiguous' ? 'aboutAmbiguous' : reason === 'busy' ? 'aboutBusy' : reason === 'missing' ? 'aboutMissing' : 'aboutNetwork'), name);
+  }
+  function aboutShow(on) {
+    on = !!on && !!firstArtist(S.query);
+    if (on === A.open) return;
+    A.open = on;
+    A.req++;
+    aboutEl.hidden = !on;
+    stage.classList.toggle('ly-about-open', on);
+    aboutBtn.classList.toggle('active', on);
+    if (on) aboutLoad();
+    else { aboutEl.replaceChildren(); S.idx = -2; follow(true); }
+  }
+  // called with every redraw of the heading: another artist gets another card
+  function aboutSync() {
+    const name = firstArtist(S.query);
+    aboutBtn.disabled = !name;
+    if (!A.open) return;
+    if (!name) aboutShow(false);
+    else if (name !== A.artist) aboutLoad();
+  }
+  aboutBtn.addEventListener('click', () => aboutShow(!A.open));
 
   async function lookup(query) {
     if (!query || !query.title) return;
     S.query = query;
     S.lines = [];
     S.release = null;
+    S.artistId = '';
     S.mode = 'loading';
     S.offset = 0;
     draw();
@@ -504,6 +602,7 @@
     pillBtn?.classList.remove('active');
     // nothing is left moving in a panel nobody sees
     body.classList.add('ly-paused');
+    aboutShow(false);
     setFull(false);
   }
   // browser.js calls this from openPanel('lyrics')

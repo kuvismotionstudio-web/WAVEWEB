@@ -775,6 +775,11 @@ function configureBrowsingSession(profile) {
       // the engine blocks its sub-requests instead.
       if (details.resourceType === 'mainFrame') { callback({}); return; }
 
+      // The browser's own lookups (src/youtube.js: SponsorBlock, the dislike count) are
+      // not a page's adverts: "sponsor.ajay.app" would fall to the "/sponsor" pattern.
+      // Only requests no page made, and only to those two services.
+      if (details.webContentsId == null && !details.webContents && /^https:\/\/(?:sponsor\.ajay\.app|returnyoutubedislikeapi\.com)\//.test(url)) { callback({}); return; }
+
       // Check whitelist — exact domain match (not substring)
       const isWhitelisted = adWhitelist.some(d => {
         try {
@@ -2877,6 +2882,28 @@ ipcMain.handle('lyrics-release', async (e, query) => {
   if (!mainWindow || e.sender !== mainWindow.webContents) return { kind: '' };
   try { return await require('./musicbrainz').release(query); }
   catch (_) { return { kind: '', failed: true }; }
+});
+// "About the artist" in the lyrics panel (src/artist.js): asked when its card is opened
+ipcMain.handle('lyrics-artist', async (e, query) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return { found: false, reason: 'missing' };
+  try { return await require('./artist').about(query); }
+  catch (_) { return { found: false, reason: 'network' }; }
+});
+// YouTube: the sponsored parts of a video and its dislike count (src/youtube.js)
+ipcMain.handle('yt-segments', async (e, videoId, categories) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return [];
+  try { return await require('./youtube').segments(videoId, categories); }
+  catch (_) { return []; }
+});
+ipcMain.handle('yt-votes', async (e, videoId) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return null;
+  try { return await require('./youtube').votes(videoId); }
+  catch (_) { return null; }
+});
+// What is playing, for the user's Discord status (src/discord.js); null clears it
+ipcMain.on('presence-set', (e, clientId, song) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return;
+  try { require('./discord').set(clientId, song); } catch (_) {}
 });
 ipcMain.on('clipboard-copy', (e, text) => {
   clipboard.writeText(text);
