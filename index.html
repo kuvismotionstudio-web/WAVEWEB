@@ -14,7 +14,7 @@
   <link rel="icon" href="assets/icon-64.png" sizes="64x64" />
   <link rel="alternate" hreflang="pl" href="https://kuvismotionstudio-web.github.io/WAVEWEB/" />
   <link rel="alternate" hreflang="en" href="https://kuvismotionstudio-web.github.io/WAVEWEB/en/" />
-  <link rel="stylesheet" href="style.css?v=2.6.1" />
+  <link rel="stylesheet" href="style.css?v=2.6.1&amp;r=2" />
   <script>
     // Intro plays once per visit (and never with reduced motion).
     try {
@@ -38,12 +38,12 @@
   </div>
   <div class="scroll-progress" aria-hidden="true"></div>
 
-  <!-- Background layers: aurora, stars, grain, cursor light -->
+  <!-- Background layers: aurora, grid, grain, cursor light -->
   <div class="bg" aria-hidden="true">
     <div class="aurora a1"></div>
     <div class="aurora a2"></div>
     <div class="aurora a3"></div>
-    <canvas id="stars"></canvas>
+    <div class="grid-bg"></div>
     <div class="grain"></div>
   </div>
   <div class="cursor-light" aria-hidden="true"></div>
@@ -57,12 +57,11 @@
       </a>
       <nav class="nav-links" aria-label="Sekcje">
         <a href="#funkcje">Funkcje</a>
+        <a href="#muzyka">Muzyka i wideo</a>
         <a href="#ai">Wave AI</a>
-        <a href="#prywatnosc">Prywatność</a>
         <a href="#bezpieczenstwo">Bezpieczeństwo</a>
+        <a href="#wszystkie">Wszystkie funkcje</a>
         <a href="#porownanie">Porównanie</a>
-        <a href="#galeria">Galeria</a>
-        <a href="#nowosci">Nowości</a>
         <a href="#faq">FAQ</a>
       </nav>
       <a href="en/" class="lang-switch" hreflang="en" lang="en" title="English version">EN</a>
@@ -77,19 +76,19 @@
     <!-- ========== HERO ========== -->
     <section class="hero">
       <div class="wrap hero-inner">
-        <a href="#nowe" class="pill reveal">
+        <a href="#muzyka" class="pill reveal">
           <span class="pill-dot"></span>
-          <span class="pill-new">Nowość w 2.0</span>
-          Pamięć przeglądania i obserwowanie cen
+          <span class="pill-new">Nowe w 2.6</span>
+          Pomijanie sponsorów na YouTube i status na Discordzie
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
         </a>
 
         <h1 class="hero-title reveal" data-delay="1">
-          Przeglądarka, która<br /><span class="grad">myśli razem z Tobą.</span>
+          Jedna przeglądarka.<br /><span class="grad"><span data-fcount>125</span> funkcji w środku.</span>
         </h1>
         <p class="hero-sub reveal" data-delay="2">
-          WAVEWEB to szybka przeglądarka na Chromium z asystentem AI, który działa na Twoim komputerze.
-          Blokuje reklamy, pilnuje haseł i wygląda tak, jak lubisz.
+          WAVEWEB to szybka przeglądarka na Chromium, która ma w sobie to, po co gdzie indziej sięgasz do rozszerzeń:
+          blokowanie reklam, menedżer haseł, asystenta AI działającego na Twoim komputerze i wygląd, który ustawisz po swojemu.
         </p>
 
         <div class="hero-actions reveal" data-delay="3">
@@ -119,7 +118,7 @@
           </div>
           <div class="float-card fc-1">
             <span class="fc-ico ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
-            <div><b data-count="1248">0</b><small>zablokowanych reklam dziś</small></div>
+            <div><b>Reklamy i trackery</b><small>Blokowane od pierwszego uruchomienia</small></div>
           </div>
           <div class="float-card fc-2">
             <span class="fc-ico ai"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>
@@ -129,23 +128,29 @@
       </div>
     </section>
 
+    <!-- ========== MARQUEE (decorative; the full list is in "all features") ========== -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-row"><span>Blokowanie reklam</span><span>WavePass</span><span>Wave AI</span><span>Podzielony ekran</span><span>Pamięć przeglądania</span><span>Wave Canvas</span><span>Tryb czytania</span><span>Tekst utworu</span><span>Wave Dock</span><span>Usypianie kart</span><span>Kody 2FA</span><span>Zrzuty z edytorem</span></div>
+      <div class="marquee-row rev"><span>Pomijanie sponsorów</span><span>Przestrzenie robocze</span><span>Obserwowanie cen</span><span>Tylko HTTPS</span><span>Szyfrowany DNS</span><span>Karty pionowe</span><span>Tryb skupienia</span><span>Własne motywy</span><span>Paleta poleceń</span><span>Obraz w obrazie</span><span>Skrypty użytkownika</span><span>Kopia zapasowa</span></div>
+    </div>
+
     <!-- ========== STRIP ========== -->
     <section class="strip">
       <div class="wrap strip-inner reveal">
-        <div class="stat"><b>Chromium</b><span>ten sam silnik co Chrome</span></div>
+        <div class="stat"><b data-fcount>125</b><span>funkcji bez instalowania rozszerzeń</span></div>
         <div class="stat"><b>0</b><span>telemetrii i kont</span></div>
         <div class="stat"><b>AES-256</b><span>szyfrowanie haseł</span></div>
-        <div class="stat"><b>100%</b><span>danych na Twoim dysku</span></div>
+        <div class="stat"><b>Chromium</b><span>ten sam silnik co Chrome</span></div>
       </div>
     </section>
 
-    <!-- ========== NEW IN 2.0 ========== -->
+    <!-- ========== STANDOUTS ========== -->
     <section class="section" id="nowe">
       <div class="wrap">
         <header class="sec-head reveal">
-          <span class="eyebrow">Nowość w 2.0</span>
+          <span class="eyebrow">Wyróżniki</span>
           <h2>Przeglądarka, która<br /><span class="grad">pamięta i pilnuje za Ciebie.</span></h2>
-          <p>Największa aktualizacja WAVEWEB. Znajdź stronę po tym, co na niej było, i dowiedz się pierwszy, gdy cena spadnie.</p>
+          <p>Znajdź stronę po tym, co na niej było, dowiedz się pierwszy, gdy cena spadnie, i ułóż karty na tablicy.</p>
         </header>
 
         <div class="bento">
@@ -174,8 +179,8 @@
 
           <article class="card c-wide spot reveal" data-delay="1">
             <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="6" rx="1.6"/><rect x="13" y="4" width="8" height="6" rx="1.6"/><rect x="3" y="14" width="8" height="6" rx="1.6"/><path d="M14 14h6v6h-4l-2-2z"/></svg></div>
-            <h3>Wave Canvas 2.0</h3>
-            <p>Karty jako tablica, teraz z pomocnikami. Wave AI grupuje luźne karty tematycznie i nazywa grupy, karteczki trzymają notatki obok stron, minimapa pilnuje, żebyś się nie zgubił, a całą tablicę zapiszesz i otworzysz innego dnia.</p>
+            <h3>Wave Canvas</h3>
+            <p>Karty jako tablica, z pomocnikami. Wave AI grupuje luźne karty tematycznie i nazywa grupy, karteczki trzymają notatki obok stron, minimapa pilnuje, żebyś się nie zgubił, a całą tablicę zapiszesz i otworzysz innego dnia.</p>
             <div class="note-demo" aria-hidden="true"><span style="--c:#ffd866">Kupić przed piątkiem</span><span style="--c:#7ee0b8">Sprawdzić pogodę</span><span style="--c:#8fc7ff">Porównać ceny</span></div>
           </article>
 
@@ -186,9 +191,9 @@
           </article>
 
           <article class="card c-wide spot reveal" data-delay="1">
-            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg></div>
-            <h3>Szybszy start, mniej pracy w tle</h3>
-            <p>Okno jest gotowe o około 20% szybciej niż w wersji 1.8 (nasz pomiar na tym samym komputerze). Strona nowej karty zasypia, gdy z niej nie korzystasz, i prawie nie obciąża wtedy karty graficznej. A po awarii albo zaniku prądu WAVEWEB sam zaproponuje przywrócenie kart.</p>
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="M7 10l3 2.5L7 15M12.5 15H17"/></svg></div>
+            <h3>Paleta poleceń</h3>
+            <p>Naciśnij <kbd>Ctrl</kbd>+<kbd>K</kbd> i wpisz, czego potrzebujesz: „zrzut”, „notatka”, „tryb skupienia”. Kilkadziesiąt poleceń przeglądarki jest pod jednym skrótem, a klawisze do 40 akcji ustawisz po swojemu.</p>
           </article>
         </div>
       </div>
@@ -289,6 +294,61 @@
               <video id="dock-video" src="assets/dock-demo.mp4" poster="assets/dock-demo.jpg" width="1280" height="800" muted loop playsinline preload="none" aria-label="Nagranie: kursor przesuwa się po Wave Dock, otwiera Spotify w panelu, a potem okno wyboru aplikacji"></video>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== MUSIC AND VIDEO ========== -->
+    <section class="section" id="muzyka">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">Muzyka i wideo</span>
+          <h2>Gra muzyka?<br /><span class="grad">Przeglądarka gra razem z nią.</span></h2>
+          <p>Tekst utworu, karta o wykonawcy i filmy na YouTube bez wstawek sponsorowanych. Każdą z tych integracji wyłączysz jednym przełącznikiem.</p>
+        </header>
+        <div class="bento">
+          <article class="card c-wide spot reveal">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+            <h3>Tekst utworu, który idzie za muzyką</h3>
+            <p>Gdy na karcie gra muzyka, przycisk w pasku odtwarzania otwiera panel z tekstem przewijanym razem z utworem. Kliknięcie linijki przeskakuje do tego miejsca, a panel rozłożysz na całe okno. Teksty pochodzą z otwartej bazy LRCLIB, więc nie każdy utwór ma tekst.</p>
+            <div class="lyr-demo" aria-hidden="true"><i style="--w:62%"></i><i class="near" style="--w:78%"></i><i class="on" style="--w:88%"></i><i class="near" style="--w:54%"></i><i style="--w:70%"></i></div>
+          </article>
+          <article class="card spot reveal" data-delay="1">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4"/></svg></div>
+            <h3>Wykonawca i album</h3>
+            <p>Panel pokazuje album, z którego pochodzi utwór, albo że to singiel. Jedno kliknięcie otwiera kartę o wykonawcy: zdjęcie, krótki opis i link do Wikipedii.</p>
+          </article>
+          <article class="card spot reveal">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V4h3v10zM17 14l-4 7c-1.5 0-2.5-1-2.5-2.500V15h-5a2 2 0 0 1-2-2.400l1.300-7A2 2 0 0 1 6.800 4H17"/></svg></div>
+            <h3>Łapki w dół na YouTube</h3>
+            <p>Szacowana liczba łapek w dół wraca pod film. Domyślnie wyłączone; dane pochodzą z serwisu Return YouTube Dislike.</p>
+            <div class="yt-demo" aria-hidden="true"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v10H4V10zM7 10l4-7c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 0 1 2 2.4l-1.3 7A2 2 0 0 1 17.2 20H7"/></svg>12 tys.</span><span class="down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v10H4V10zM7 10l4-7c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 0 1 2 2.4l-1.3 7A2 2 0 0 1 17.2 20H7"/></svg>524</span></div>
+          </article>
+          <article class="card c-wide spot reveal" data-delay="1">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l8 7-8 7z"/><path d="M14 5l6 7-6 7"/></svg></div>
+            <h3>Pomijanie sponsorów na YouTube</h3>
+            <p>Fragmenty oznaczone przez widzów jako sponsorowane są przeskakiwane i zaznaczone na pasku filmu, a każde pominięcie cofniesz jednym kliknięciem. Możesz dodać czołówki, zakończenia, autopromocję i prośby o subskrypcję. Oznaczenia pochodzą z otwartej bazy SponsorBlock, więc nie każdy film je ma.</p>
+            <div class="sb-demo" aria-hidden="true">
+              <div class="sb-bar"><b></b><i class="intro" style="--l:2%;--w:5%"></i><i style="--l:27%;--w:9%"></i><i style="--l:71%;--w:6%"></i></div>
+              <span class="sb-note">Pominięto: sponsor <u>Cofnij</u></span>
+            </div>
+          </article>
+          <article class="card spot reveal">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8.500c2.600-.700 5.400-.700 8 0M8 15.500c2.600.700 5.400.700 8 0"/><path d="M6.500 6C5 9 4.300 12.500 4.500 16c1.500 1.200 3 1.800 4.500 2l1-2M17.500 6c1.500 3 2.200 6.500 2 10-1.500 1.200-3 1.800-4.500 2l-1-2"/><circle cx="9.500" cy="12" r="1"/><circle cx="14.500" cy="12" r="1"/></svg></div>
+            <h3>Status na Discordzie</h3>
+            <p>Po włączeniu tytuł, wykonawca i okładka trafiają do Twojego statusu jako „Słucha”. Tylko muzyka i nigdy z karty prywatnej.</p>
+            <div class="dc-demo" aria-hidden="true"><small>Słucha</small><i class="dc-cover"></i><b>Tytuł utworu</b><span>Wykonawca</span></div>
+          </article>
+          <article class="card spot reveal" data-delay="1">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.4"/><rect x="12" y="11" width="7" height="5.500" rx="1.200"/></svg></div>
+            <h3>Mini-odtwarzacz i obraz w obrazie</h3>
+            <p>Mini-odtwarzacz na pasku steruje muzyką z każdej karty, a film przeniesiesz do okienka, które zostaje zawsze na wierzchu.</p>
+          </article>
+          <article class="card spot reveal" data-delay="2">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="2"/><path d="M2 12h1.500M20.500 12H22M12 2v1.500M12 20.500V22M4.500 4.500l1 1M18.500 18.500l1 1M19.500 4.500l-1 1M5.500 18.500l-1 1"/></svg></div>
+            <h3>Poświata Ambient</h3>
+            <p>Kolory filmu lub strony delikatnie podświetlają ramkę przeglądarki. Przy oszczędzaniu baterii poświata sama się wyłącza.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -451,6 +511,225 @@
           </ul>
           <p class="mem-note">Jak mierzyliśmy: te same 10 popularnych stron (m.in. Wikipedia, YouTube, GitHub, Reddit, Onet, BBC), czyste profile, Windows 11, suma pamięci prywatnej wszystkich procesów przeglądarki, jak w kolumnie „Pamięć” Menedżera zadań. Średnia z 3 pomiarów Chrome i 4 pomiarów WAVEWEB, grudzień 2026. Wyniki zależą od stron i komputera. Chrome też potrafi usypiać karty (Oszczędzanie pamięci), więc przy wszystkich otwartych kartach obie przeglądarki zużywają podobnie.</p>
         </figure>
+      </div>
+    </section>
+
+    <!-- ========== ALL FEATURES (the list is written by scripts/website-features.js) ========== -->
+    <section class="section" id="wszystkie">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">Wszystkie funkcje</span>
+          <h2>Pełna lista.<br /><span class="grad"><span data-fcount>125</span> funkcji, bez gwiazdek.</span></h2>
+          <p>Wszystko, co WAVEWEB ma w środku, w jednym miejscu. Wpisz, czego szukasz, albo wybierz kategorię.</p>
+        </header>
+        <div class="cat" id="cat">
+          <!-- features:start -->
+          <div class="cat-bar reveal">
+            <label class="cat-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              <input type="search" id="cat-q" placeholder="Szukaj funkcji…" aria-label="Szukaj funkcji…" autocomplete="off" />
+              <output class="cat-count" for="cat-q" aria-live="polite">125</output>
+            </label>
+            <div class="cat-chips" role="group" aria-label="Kategorie funkcji">
+              <button class="cat-chip active" type="button" data-cat="" aria-pressed="true">Wszystkie<i>125</i></button>
+              <button class="cat-chip" type="button" data-cat="tabs" aria-pressed="false">Karty i okna<i>17</i></button>
+              <button class="cat-chip" type="button" data-cat="find" aria-pressed="false">Adres, wyszukiwanie i historia<i>13</i></button>
+              <button class="cat-chip" type="button" data-cat="privacy" aria-pressed="false">Prywatność<i>11</i></button>
+              <button class="cat-chip" type="button" data-cat="security" aria-pressed="false">Bezpieczeństwo<i>6</i></button>
+              <button class="cat-chip" type="button" data-cat="passwords" aria-pressed="false">Hasła i formularze<i>8</i></button>
+              <button class="cat-chip" type="button" data-cat="ai" aria-pressed="false">Wave AI<i>11</i></button>
+              <button class="cat-chip" type="button" data-cat="tools" aria-pressed="false">Narzędzia<i>19</i></button>
+              <button class="cat-chip" type="button" data-cat="media" aria-pressed="false">Muzyka i wideo<i>11</i></button>
+              <button class="cat-chip" type="button" data-cat="look" aria-pressed="false">Wygląd<i>13</i></button>
+              <button class="cat-chip" type="button" data-cat="home" aria-pressed="false">Nowa karta<i>8</i></button>
+              <button class="cat-chip" type="button" data-cat="system" aria-pressed="false">Dane i system<i>8</i></button>
+            </div>
+          </div>
+          <div class="cat-groups">
+            <section class="cat-group" data-cat="tabs">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="M3 10h18M9 5v5"/></svg></span>Karty i okna<i>17</i></h3>
+              <ul>
+                <li><b>Karty pionowe</b><span>Pasek kart z boku okna zamiast u góry.</span></li>
+                <li><b>Przypinanie kart</b><span>Ważne karty przypniesz, żeby mieć je zawsze pod ręką.</span></li>
+                <li><b>Grupy kart</b><span>Karty w grupach z własną nazwą i kolorem.</span></li>
+                <li><b>Grupowanie według stron</b><span>Jedno polecenie zbiera karty z tej samej witryny; własne reguły robią to same.</span></li>
+                <li><b>Przestrzenie robocze</b><span>Osobne zestawy kart, np. praca i rozrywka, każdy z własnym motywem i kolorem.</span></li>
+                <li><b>Wave Canvas</b><span>Wszystkie karty jako tablica: grupy, karteczki, minimapa i zapis całej tablicy.</span></li>
+                <li><b>Podzielony ekran</b><span>Dwie strony obok siebie, każda z własnym paskiem adresu i przesuwanym podziałem.</span></li>
+                <li><b>Usypianie kart</b><span>Nieużywane karty oddają pamięć i wracają w to samo miejsce strony.</span></li>
+                <li><b>Podgląd karty</b><span>Po najechaniu na kartę w tle widać miniaturę strony albo tytuł i adres.</span></li>
+                <li><b>Podgląd linku</b><span>Shift+klik otwiera link w pływającym oknie zamiast w nowej karcie.</span></li>
+                <li><b>Ostatnio zamknięte karty</b><span>Lista kart do przywrócenia i skrót, który otwiera ostatnią.</span></li>
+                <li><b>Sesje</b><span>Zapisane zestawy kart do otwarcia innego dnia, z automatycznym zapisem.</span></li>
+                <li><b>Przywracanie po awarii</b><span>Po awarii albo zaniku prądu przeglądarka proponuje przywrócenie kart.</span></li>
+                <li><b>Karta w osobnym oknie</b><span>Stronę przeniesiesz do prostego, osobnego okna i z powrotem.</span></li>
+                <li><b>Menu karty</b><span>Duplikowanie, zamykanie kart po prawej lub pozostałych, kopiowanie adresów wszystkich kart.</span></li>
+                <li><b>Wyciszanie kart</b><span>Jedno polecenie wycisza albo odcisza wszystkie karty.</span></li>
+                <li><b>Gesty myszy</b><span>Ruch z wciśniętym prawym przyciskiem: wstecz, dalej, nowa karta, zamknij kartę.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="find">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>Adres, wyszukiwanie i historia<i>13</i></h3>
+              <ul>
+                <li><b>Podpowiedzi w pasku adresu</b><span>Podczas pisania pasek podpowiada strony z historii i zakładek.</span></li>
+                <li><b>Skróty wyszukiwarek</b><span>Wpisz „yt koty” albo „wiki Kraków”, a wyniki otworzą się w tym serwisie. Dodasz własne.</span></li>
+                <li><b>Wybór wyszukiwarki</b><span>Google, Bing, DuckDuckGo, Brave Search albo Ecosia.</span></li>
+                <li><b>Paleta poleceń</b><span>Ctrl+K otwiera listę poleceń przeglądarki z wyszukiwaniem.</span></li>
+                <li><b>Pamięć przeglądania</b><span>Ctrl+Shift+F znajduje stronę po jej treści, nie tylko po tytule. Wszystko zostaje na dysku.</span></li>
+                <li><b>Przewijanie czasu</b><span>Wcześniejsze wersje stron, na które wracasz: wczorajsza cena, starszy artykuł.</span></li>
+                <li><b>Historia</b><span>Ctrl+H, z wyszukiwaniem. Zapisywanie historii można wyłączyć.</span></li>
+                <li><b>Zakładki</b><span>Ctrl+B, pasek zakładek oraz import i eksport do pliku HTML.</span></li>
+                <li><b>Lista do przeczytania</b><span>Link zapisany na później jednym kliknięciem z menu strony.</span></li>
+                <li><b>Szukanie na stronie</b><span>Ctrl+F wyszukuje tekst na otwartej stronie.</span></li>
+                <li><b>Powiększenie dla każdej witryny</b><span>Poziom powiększenia zapamiętuje się osobno dla każdej strony.</span></li>
+                <li><b>Menu strony</b><span>Otwórz link w tle albo w incognito, szukaj obrazu w Google, kopiuj adres linku lub obrazu.</span></li>
+                <li><b>Pełny ekran</b><span>Strona na całym ekranie, bez pasków przeglądarki.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="privacy">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><path d="M4 4l16 16"/></svg></span>Prywatność<i>11</i></h3>
+              <ul>
+                <li><b>Blokowanie reklam i trackerów</b><span>Wbudowany filtr działa od pierwszego uruchomienia.</span></li>
+                <li><b>Listy filtrów</b><span>Subskrypcje gotowych list, w tym polskiej, własne reguły i biała lista stron.</span></li>
+                <li><b>Raport prywatności</b><span>Co zablokowano w ostatnich 7 dniach i kto próbował Cię śledzić.</span></li>
+                <li><b>Tryb incognito</b><span>Osobny, tymczasowy profil bez historii. Dane znikają po zamknięciu ostatniej karty.</span></li>
+                <li><b>Bez telemetrii i bez konta</b><span>Przeglądarka nie zbiera statystyk użycia i nie wymaga logowania.</span></li>
+                <li><b>Ochrona przed fingerprintingiem</b><span>Strony nie rozpoznają komputera po grafice, dźwięku ani karcie graficznej.</span></li>
+                <li><b>Szyfrowany DNS</b><span>Zapytania DNS przez Cloudflare, Google albo Quad9; można wyłączyć.</span></li>
+                <li><b>Ochrona adresu IP</b><span>Rozmowy wideo nie zdradzają stronom lokalnego adresu IP.</span></li>
+                <li><b>Uprawnienia witryn</b><span>Kamera, mikrofon, lokalizacja i powiadomienia tylko za Twoją zgodą.</span></li>
+                <li><b>Czyszczenie danych</b><span>Wybrane dane wyczyścisz ręcznie, przy każdym wyjściu albo dla jednej witryny.</span></li>
+                <li><b>Link bez śledzenia</b><span>Kopiuje adres strony bez parametrów śledzących.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="security">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>Bezpieczeństwo<i>6</i></h3>
+              <ul>
+                <li><b>Ekran bezpieczeństwa</b><span>Zatrzymuje strony znane z phishingu i złośliwego oprogramowania.</span></li>
+                <li><b>Ostrzeżenie przed podróbkami adresów</b><span>Adres udający znany serwis zatrzymuje się na ekranie ostrzegawczym.</span></li>
+                <li><b>Tylko HTTPS</b><span>Strony otwierają się przez szyfrowane połączenie, a przy jego braku decydujesz sam.</span></li>
+                <li><b>Bezpieczne pobieranie</b><span>Pliki, które mogą uruchomić program, są oznaczone, a przed otwarciem pada pytanie.</span></li>
+                <li><b>Informacje o stronie</b><span>Kłódka pokazuje stan połączenia, liczbę blokad i ustawienia tej witryny.</span></li>
+                <li><b>Automatyczne aktualizacje</b><span>Nowe wersje pobierają się w tle i instalują przy zamknięciu.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="passwords">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M16 6l3 3M14 8l2 2"/></svg></span>Hasła i formularze<i>8</i></h3>
+              <ul>
+                <li><b>WavePass</b><span>Menedżer haseł chroniony PIN-em. Hasła szyfrowane AES-256-GCM, tylko na Twoim dysku.</span></li>
+                <li><b>Generator haseł</b><span>Losowe hasło o wybranej długości, z symbolami lub bez.</span></li>
+                <li><b>Autouzupełnianie logowania</b><span>Wpisuje zapisane dane i proponuje zapisanie nowych.</span></li>
+                <li><b>Raport haseł</b><span>Pokazuje hasła, które wyciekły, są słabe albo się powtarzają.</span></li>
+                <li><b>Kody 2FA</b><span>WavePass pokazuje kody weryfikacji dwuetapowej i sam wpisuje je na stronie.</span></li>
+                <li><b>Automatyczna blokada sejfu</b><span>Sejf z hasłami blokuje się po okresie bezczynności.</span></li>
+                <li><b>Dane do formularzy</b><span>Zestawy z imieniem, adresem, e-mailem i telefonem wypełniają formularz jednym kliknięciem.</span></li>
+                <li><b>Import haseł</b><span>Hasła z innej przeglądarki wczytasz z pliku CSV.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="ai">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>Wave AI<i>11</i></h3>
+              <ul>
+                <li><b>Asystent w panelu bocznym</b><span>Ctrl+I otwiera czat, który widzi treść otwartej strony.</span></li>
+                <li><b>Model na Twoim komputerze</b><span>Wbudowany Qwen3 pobierasz raz; potem działa bez internetu i bez klucza.</span></li>
+                <li><b>Większy model na karcie graficznej</b><span>Qwen3 8B dla kart z co najmniej 12 GB pamięci.</span></li>
+                <li><b>Modele w chmurze</b><span>Z własnym kluczem: Claude, OpenAI, Gemini, Mistral, Grok, DeepSeek, Groq, OpenRouter.</span></li>
+                <li><b>Własny serwer</b><span>Podłączysz Ollama, LM Studio albo inny zgodny serwer.</span></li>
+                <li><b>Streszczenie strony</b><span>Najważniejsze punkty artykułu jednym kliknięciem.</span></li>
+                <li><b>Tłumaczenie strony</b><span>Wbudowanym modelem na Twoim komputerze albo przez Tłumacza Google.</span></li>
+                <li><b>Wyjaśnij fragment</b><span>Zaznacz trudny fragment i poproś o wyjaśnienie.</span></li>
+                <li><b>Porównaj karty</b><span>Od 2 do 4 stron zestawionych w jednej tabeli.</span></li>
+                <li><b>Grupowanie kart z AI</b><span>W Wave Canvas asystent grupuje luźne karty tematycznie i nazywa grupy.</span></li>
+                <li><b>Pytania do pamięci przeglądania</b><span>Zapytaj o coś, a asystent odpowie na podstawie stron, które czytałeś.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="tools">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L3 18v3h3l6.2-6.2a4 4 0 0 0 5.3-5.3l-2.7 2.7-2.3-.7-.7-2.3z"/></svg></span>Narzędzia<i>19</i></h3>
+              <ul>
+                <li><b>Tryb czytania</b><span>Artykuł bez reklam, z liczbą słów i czasem czytania. Tekst zapiszesz do pliku.</span></li>
+                <li><b>Zrzuty ekranu</b><span>Widoczny obszar, zaznaczony fragment albo cała przewijana strona.</span></li>
+                <li><b>Edytor zrzutów</b><span>Strzałka, tekst i zamazanie szczegółów przed zapisaniem lub skopiowaniem.</span></li>
+                <li><b>Wave Dock</b><span>WhatsApp, Discord, Spotify albo dowolna strona jako aplikacja w panelu obok.</span></li>
+                <li><b>Obserwowanie fragmentu strony</b><span>Zaznacz cenę lub status, a dostaniesz znać, gdy się zmieni. Do 30 fragmentów.</span></li>
+                <li><b>Akcje na zaznaczonym tekście</b><span>Pasek nad zaznaczeniem: szukaj, tłumacz, zapytaj AI, notatka, kopiuj, obserwuj.</span></li>
+                <li><b>Notatki</b><span>Ctrl+M otwiera szybkie notatki w przeglądarce.</span></li>
+                <li><b>Historia schowka</b><span>Lista ostatnio skopiowanych tekstów.</span></li>
+                <li><b>Menedżer pobierania</b><span>Ctrl+J: postęp, wstrzymywanie i własny folder pobierania.</span></li>
+                <li><b>Tryb skupienia</b><span>Timer pracy, który do końca sesji zasłania i wycisza rozpraszające strony.</span></li>
+                <li><b>Udostępnianie strony</b><span>Link, link bez śledzenia, tytuł z linkiem, Markdown, kod QR albo e-mail.</span></li>
+                <li><b>Wyślij na telefon</b><span>Kod QR z adresem karty do zeskanowania telefonem.</span></li>
+                <li><b>Rozszerzenia z Chrome Web Store</b><span>Instalacja przyciskiem „Dodaj do WAVEWEB”. Większość działa, aktualizują się same.</span></li>
+                <li><b>Skrypty użytkownika</b><span>Własne skrypty oraz gotowe w formacie Tampermonkey i Greasemonkey.</span></li>
+                <li><b>Własny styl strony</b><span>Własny CSS dla wybranej witryny, działa od razu.</span></li>
+                <li><b>Ciemny tryb dla każdej strony</b><span>Przyciemnia witryny, które same nie mają ciemnego motywu, osobno dla każdej domeny.</span></li>
+                <li><b>Sprawdzanie pisowni</b><span>Podkreśla błędy w polach tekstowych i podpowiada poprawki.</span></li>
+                <li><b>Monitor wydajności</b><span>Obciążenie systemu i zasoby zużywane przez przeglądarkę.</span></li>
+                <li><b>Narzędzia deweloperskie</b><span>DevTools i podgląd kodu źródłowego strony.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="media">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg></span>Muzyka i wideo<i>11</i></h3>
+              <ul>
+                <li><b>Mini-odtwarzacz</b><span>Sterowanie muzyką z dowolnej karty prosto z paska przeglądarki.</span></li>
+                <li><b>Obraz w obrazie</b><span>Film w małym okienku zawsze na wierzchu.</span></li>
+                <li><b>Tekst utworu</b><span>Panel z tekstem przewijanym razem z muzyką; kliknięcie linijki przeskakuje do tego miejsca.</span></li>
+                <li><b>Tekst na pełnym ekranie</b><span>Duży tekst grającego utworu na całym oknie.</span></li>
+                <li><b>Album utworu</b><span>Panel pokazuje album, z którego pochodzi utwór, albo że to singiel.</span></li>
+                <li><b>Karta o wykonawcy</b><span>Zdjęcie, krótki opis i link do Wikipedii.</span></li>
+                <li><b>Tabliczka pamięci</b><span>Przy nieżyjących artystach panel pokazuje dyskretne „Ku pamięci”.</span></li>
+                <li><b>Pomijanie sponsorów na YouTube</b><span>Przeskakuje wstawki sponsorowane; można dodać czołówki, zakończenia i autopromocję.</span></li>
+                <li><b>Łapki w dół na YouTube</b><span>Szacowana liczba łapek w dół pod filmem. Domyślnie wyłączone.</span></li>
+                <li><b>Status na Discordzie</b><span>Pokazuje znajomym, czego słuchasz. Domyślnie wyłączone.</span></li>
+                <li><b>Poświata Ambient</b><span>Kolory filmu lub strony delikatnie podświetlają ramkę przeglądarki.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="look">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.6 1-2 2.5-2H18a3 3 0 0 0 3-3c0-5-4-9-9-9z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/></svg></span>Wygląd<i>13</i></h3>
+              <ul>
+                <li><b>12 gotowych motywów</b><span>Od Karmazynu przez AMOLED po Papier, a do tego „jak w systemie”.</span></li>
+                <li><b>Własny motyw</b><span>Wybierasz trzy kolory, reszta dobiera się sama. Motyw zapiszesz do pliku i wczytasz cudzy.</span></li>
+                <li><b>Motyw według pory dnia</b><span>Jeden motyw w dzień, inny wieczorem i w nocy.</span></li>
+                <li><b>Kolor akcentu</b><span>Gotowe kolory albo dowolny własny.</span></li>
+                <li><b>Kształt kart</b><span>Pastylki, klasyczne albo z podkreśleniem; do tego szerokość kart.</span></li>
+                <li><b>Kolor karty z ikony strony</b><span>Aktywna karta bierze odcień z ikony witryny.</span></li>
+                <li><b>Pasek adresu</b><span>Na całą szerokość albo węższy na środku; skrócony adres pokazuje samą domenę.</span></li>
+                <li><b>Rogi, czcionka i rozmiar</b><span>Zaokrąglenie rogów, krój pisma i wielkość całego interfejsu.</span></li>
+                <li><b>Panele szklane lub matowe</b><span>Szkło rozmywa to, co pod spodem; matowe panele są pełne.</span></li>
+                <li><b>Paski przewijania</b><span>Cienkie, szerokie, w kolorze akcentu albo ukryte.</span></li>
+                <li><b>Tryb kompaktowy</b><span>Niższe paski kart i nawigacji, więcej miejsca na stronę.</span></li>
+                <li><b>Animacje</b><span>Pełne, ograniczone albo wyłączone.</span></li>
+                <li><b>Wygląd kart incognito</b><span>Wyraźny zmienia kolor pasków, dyskretny zostawia je bez zmian.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="home">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg></span>Nowa karta<i>8</i></h3>
+              <ul>
+                <li><b>Zegar i powitanie</b><span>Godzina i powitanie dopasowane do pory dnia.</span></li>
+                <li><b>Pogoda</b><span>Bieżąca pogoda dla wybranego miasta.</span></li>
+                <li><b>Skróty</b><span>Kafelki ulubionych stron; nazwa i ikona uzupełniają się same.</span></li>
+                <li><b>Ostatnio i najczęściej odwiedzane</b><span>Szybki powrót tam, gdzie skończyłeś.</span></li>
+                <li><b>Myśl na dziś</b><span>Codziennie inny cytat.</span></li>
+                <li><b>Licznik blokad</b><span>Ile żądań przeglądarka zablokowała dzisiaj.</span></li>
+                <li><b>Tapeta</b><span>Własny obraz, galeria, animowany gradient albo jednolite tło, z przyciemnieniem i rozmyciem.</span></li>
+                <li><b>Układ strony</b><span>Jedna kolumna albo dwie.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="system">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></span>Dane i system<i>8</i></h3>
+              <ul>
+                <li><b>Import z innej przeglądarki</b><span>Zakładki i historia z Chrome, Edge, Brave, Vivaldi, Opery albo Firefoksa.</span></li>
+                <li><b>Kopia zapasowa i przenoszenie</b><span>Ustawienia, zakładki, sesje, notatki i hasła w jednym pliku, opcjonalnie z hasłem.</span></li>
+                <li><b>Kopia automatyczna</b><span>Codziennie albo co tydzień do wybranego folderu.</span></li>
+                <li><b>Własne skróty klawiszowe</b><span>Własne klawisze dla 40 akcji albo wyłączenie skrótu, którego nie używasz.</span></li>
+                <li><b>Oszczędzanie baterii</b><span>Przy słabej baterii zatrzymuje ozdobne animacje i szybciej usypia karty.</span></li>
+                <li><b>Domyślna przeglądarka</b><span>Linki z innych programów otwierają się w WAVEWEB.</span></li>
+                <li><b>Dwa języki</b><span>Interfejs po polsku i po angielsku.</span></li>
+                <li><b>Przewodnik na start</b><span>Pierwsze uruchomienie pomaga wybrać wygląd i przenieść swoje rzeczy.</span></li>
+              </ul>
+            </section>
+          </div>
+          <p class="cat-empty" hidden>Nie ma takiej funkcji na liście.</p>
+          <!-- features:end -->
+        </div>
       </div>
     </section>
 
@@ -670,23 +949,41 @@
 
   <!-- ========== FOOTER ========== -->
   <footer class="footer">
-    <div class="wrap foot-inner">
+    <div class="wrap foot-grid">
       <div class="foot-brand">
         <a href="#top" class="brand"><img src="assets/icon.svg" alt="" width="26" height="26" /><span>WAVEWEB</span></a>
+        <p>Darmowa przeglądarka dla Windows. Bez konta, bez telemetrii, z kodem publicznym do wglądu.</p>
         <p>Zasilany przez <b class="astro">ASTROWORLD</b></p>
       </div>
-      <nav class="foot-links" aria-label="Stopka">
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases" target="_blank" rel="noopener">Lista zmian</a>
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/PRIVACY.md" target="_blank" rel="noopener">Polityka prywatności</a>
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/LICENSE" target="_blank" rel="noopener">Licencja</a>
+      <nav class="foot-col" aria-label="Produkt">
+        <h4>Produkt</h4>
+        <a href="#funkcje">Funkcje</a>
+        <a href="#wszystkie">Wszystkie funkcje</a>
+        <a href="#porownanie">Porównanie</a>
+        <a href="#pobierz">Pobierz</a>
+      </nav>
+      <nav class="foot-col" aria-label="Pomoc">
+        <h4>Pomoc</h4>
+        <a href="#faq">Częste pytania</a>
         <a href="przejdz-z-chrome/">Jak przejść z Chrome</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases" target="_blank" rel="noopener">Lista zmian</a>
         <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/issues" target="_blank" rel="noopener">Zgłoś problem</a>
       </nav>
+      <nav class="foot-col" aria-label="Informacje prawne">
+        <h4>Prawne</h4>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/LICENSE" target="_blank" rel="noopener">Licencja</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/PRIVACY.md" target="_blank" rel="noopener">Polityka prywatności</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">Licencje bibliotek</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/SECURITY.md" target="_blank" rel="noopener">Zgłaszanie luk</a>
+      </nav>
+    </div>
+    <div class="foot-word" aria-hidden="true">WAVEWEB</div>
+    <div class="wrap foot-bottom">
       <p class="copy">© 2025–<span id="year">2026</span> AstroWorld · Wszelkie prawa zastrzeżone</p>
+      <a href="https://github.com/kuvismotionstudio-web/WAVEWEB" target="_blank" rel="noopener">GitHub</a>
     </div>
   </footer>
 
-  <script src="script.js?v=2.6.1"></script>
+  <script src="script.js?v=2.6.1&amp;r=2"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@
   <link rel="icon" href="../assets/icon-64.png" sizes="64x64" />
   <link rel="alternate" hreflang="pl" href="https://kuvismotionstudio-web.github.io/WAVEWEB/" />
   <link rel="alternate" hreflang="en" href="https://kuvismotionstudio-web.github.io/WAVEWEB/en/" />
-  <link rel="stylesheet" href="../style.css?v=2.6.1" />
+  <link rel="stylesheet" href="../style.css?v=2.6.1&amp;r=2" />
   <script>
     // Intro plays once per visit (and never with reduced motion).
     try {
@@ -38,12 +38,12 @@
   </div>
   <div class="scroll-progress" aria-hidden="true"></div>
 
-  <!-- Background layers: aurora, stars, grain, cursor light -->
+  <!-- Background layers: aurora, grid, grain, cursor light -->
   <div class="bg" aria-hidden="true">
     <div class="aurora a1"></div>
     <div class="aurora a2"></div>
     <div class="aurora a3"></div>
-    <canvas id="stars"></canvas>
+    <div class="grid-bg"></div>
     <div class="grain"></div>
   </div>
   <div class="cursor-light" aria-hidden="true"></div>
@@ -57,12 +57,11 @@
       </a>
       <nav class="nav-links" aria-label="Sections">
         <a href="#funkcje">Features</a>
+        <a href="#music">Music and video</a>
         <a href="#ai">Wave AI</a>
-        <a href="#prywatnosc">Privacy</a>
         <a href="#bezpieczenstwo">Security</a>
+        <a href="#all-features">All features</a>
         <a href="#porownanie">Compare</a>
-        <a href="#galeria">Gallery</a>
-        <a href="#nowosci">What's new</a>
         <a href="#faq">FAQ</a>
       </nav>
       <a href="../" class="lang-switch" hreflang="pl" lang="pl" title="Wersja polska">PL</a>
@@ -77,19 +76,19 @@
     <!-- ========== HERO ========== -->
     <section class="hero">
       <div class="wrap hero-inner">
-        <a href="#new" class="pill reveal">
+        <a href="#music" class="pill reveal">
           <span class="pill-dot"></span>
-          <span class="pill-new">New in 2.0</span>
-          Browsing memory and price watching
+          <span class="pill-new">New in 2.6</span>
+          Sponsor skipping on YouTube and a Discord status
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
         </a>
 
         <h1 class="hero-title reveal" data-delay="1">
-          The browser that<br /><span class="grad">thinks along with you.</span>
+          One browser.<br /><span class="grad"><span data-fcount>125</span> features inside.</span>
         </h1>
         <p class="hero-sub reveal" data-delay="2">
-          WAVEWEB is a fast Chromium browser with an AI assistant that runs on your own computer.
-          It blocks ads, keeps your passwords safe and looks the way you like.
+          WAVEWEB is a fast Chromium browser with the things you would otherwise install extensions for:
+          ad blocking, a password manager, an AI assistant that runs on your computer, and a look you can make your own.
         </p>
 
         <div class="hero-actions reveal" data-delay="3">
@@ -119,7 +118,7 @@
           </div>
           <div class="float-card fc-1">
             <span class="fc-ico ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
-            <div><b data-count="1248">0</b><small>ads blocked today</small></div>
+            <div><b>Ads and trackers</b><small>Blocked from the first launch</small></div>
           </div>
           <div class="float-card fc-2">
             <span class="fc-ico ai"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>
@@ -129,23 +128,29 @@
       </div>
     </section>
 
+    <!-- ========== MARQUEE (decorative; the full list is in "all features") ========== -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-row"><span>Ad blocking</span><span>WavePass</span><span>Wave AI</span><span>Split view</span><span>Browsing memory</span><span>Wave Canvas</span><span>Reader mode</span><span>Song lyrics</span><span>Wave Dock</span><span>Sleeping tabs</span><span>2FA codes</span><span>Screenshot editor</span></div>
+      <div class="marquee-row rev"><span>Sponsor skipping</span><span>Workspaces</span><span>Price watching</span><span>HTTPS only</span><span>Encrypted DNS</span><span>Vertical tabs</span><span>Focus mode</span><span>Your own themes</span><span>Command palette</span><span>Picture in picture</span><span>User scripts</span><span>Backup</span></div>
+    </div>
+
     <!-- ========== STRIP ========== -->
     <section class="strip">
       <div class="wrap strip-inner reveal">
-        <div class="stat"><b>Chromium</b><span>the same engine as Chrome</span></div>
+        <div class="stat"><b data-fcount>125</b><span>features without installing extensions</span></div>
         <div class="stat"><b>0</b><span>telemetry and accounts</span></div>
         <div class="stat"><b>AES-256</b><span>password encryption</span></div>
-        <div class="stat"><b>100%</b><span>of your data on your disk</span></div>
+        <div class="stat"><b>Chromium</b><span>the same engine as Chrome</span></div>
       </div>
     </section>
 
-    <!-- ========== NEW IN 2.0 ========== -->
+    <!-- ========== STANDOUTS ========== -->
     <section class="section" id="new">
       <div class="wrap">
         <header class="sec-head reveal">
-          <span class="eyebrow">New in 2.0</span>
+          <span class="eyebrow">Standouts</span>
           <h2>A browser that<br /><span class="grad">remembers and keeps watch for you.</span></h2>
-          <p>The biggest WAVEWEB update yet. Find a page by what was on it, and be the first to know when a price drops.</p>
+          <p>Find a page by what was on it, be the first to know when a price drops, and lay your tabs out on a board.</p>
         </header>
 
         <div class="bento">
@@ -174,8 +179,8 @@
 
           <article class="card c-wide spot reveal" data-delay="1">
             <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="6" rx="1.6"/><rect x="13" y="4" width="8" height="6" rx="1.6"/><rect x="3" y="14" width="8" height="6" rx="1.6"/><path d="M14 14h6v6h-4l-2-2z"/></svg></div>
-            <h3>Wave Canvas 2.0</h3>
-            <p>Your tabs as a board, now with helpers. Wave AI groups loose tabs by topic and names the groups, sticky notes keep your thoughts next to the pages, a minimap stops you getting lost, and you can save the whole board and open it another day.</p>
+            <h3>Wave Canvas</h3>
+            <p>Your tabs as a board, with helpers. Wave AI groups loose tabs by topic and names the groups, sticky notes keep your thoughts next to the pages, a minimap stops you getting lost, and you can save the whole board and open it another day.</p>
             <div class="note-demo" aria-hidden="true"><span style="--c:#ffd866">Buy before Friday</span><span style="--c:#7ee0b8">Check the weather</span><span style="--c:#8fc7ff">Compare prices</span></div>
           </article>
 
@@ -186,9 +191,9 @@
           </article>
 
           <article class="card c-wide spot reveal" data-delay="1">
-            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg></div>
-            <h3>Faster start, less work in the background</h3>
-            <p>The window is ready about 20% sooner than in version 1.8 (our measurement on the same computer). The new tab page goes to sleep when you are not using it and then puts almost no load on the graphics card. And after a crash or a power cut WAVEWEB offers to bring your tabs back.</p>
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="M7 10l3 2.5L7 15M12.5 15H17"/></svg></div>
+            <h3>Command palette</h3>
+            <p>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type what you need: “screenshot”, “note”, “focus mode”. Dozens of the browser’s commands sit under one shortcut, and you can set your own keys for 40 actions.</p>
           </article>
         </div>
       </div>
@@ -288,6 +293,61 @@
               <video id="dock-video" src="../assets/dock-demo.mp4" poster="../assets/dock-demo.jpg" width="1280" height="800" muted loop playsinline preload="none" aria-label="Recording: the cursor moves over the Wave Dock, opens Spotify in a panel, then the app picker"></video>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== MUSIC AND VIDEO ========== -->
+    <section class="section" id="music">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">Music and video</span>
+          <h2>Music playing?<br /><span class="grad">The browser plays along.</span></h2>
+          <p>Song lyrics, an artist card, and YouTube videos without sponsored segments. Each of these integrations can be switched off with one toggle.</p>
+        </header>
+        <div class="bento">
+          <article class="card c-wide spot reveal">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+            <h3>Lyrics that follow the music</h3>
+            <p>When music is playing in a tab, a button in the playback bar opens a panel with lyrics that scroll along with the song. Clicking a line jumps to that moment, and the panel can fill the whole window. Lyrics come from the open LRCLIB database, so not every song has them.</p>
+            <div class="lyr-demo" aria-hidden="true"><i style="--w:62%"></i><i class="near" style="--w:78%"></i><i class="on" style="--w:88%"></i><i class="near" style="--w:54%"></i><i style="--w:70%"></i></div>
+          </article>
+          <article class="card spot reveal" data-delay="1">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4"/></svg></div>
+            <h3>Artist and album</h3>
+            <p>The panel shows the album a song comes from, or that it is a single. One click opens a card about the artist: a picture, a short description and a link to Wikipedia.</p>
+          </article>
+          <article class="card spot reveal">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V4h3v10zM17 14l-4 7c-1.5 0-2.5-1-2.5-2.500V15h-5a2 2 0 0 1-2-2.400l1.300-7A2 2 0 0 1 6.800 4H17"/></svg></div>
+            <h3>Dislikes on YouTube</h3>
+            <p>An estimated dislike count is back under the video. Off by default; the data comes from the Return YouTube Dislike service.</p>
+            <div class="yt-demo" aria-hidden="true"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v10H4V10zM7 10l4-7c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 0 1 2 2.4l-1.3 7A2 2 0 0 1 17.2 20H7"/></svg>12K</span><span class="down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v10H4V10zM7 10l4-7c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 0 1 2 2.4l-1.3 7A2 2 0 0 1 17.2 20H7"/></svg>524</span></div>
+          </article>
+          <article class="card c-wide spot reveal" data-delay="1">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l8 7-8 7z"/><path d="M14 5l6 7-6 7"/></svg></div>
+            <h3>Sponsor skipping on YouTube</h3>
+            <p>Segments that viewers have marked as sponsored are skipped and shown on the video’s progress bar, and every skip can be undone with one click. You can add intros, outros, self-promotion and subscription reminders. The marks come from the open SponsorBlock database, so not every video has them.</p>
+            <div class="sb-demo" aria-hidden="true">
+              <div class="sb-bar"><b></b><i class="intro" style="--l:2%;--w:5%"></i><i style="--l:27%;--w:9%"></i><i style="--l:71%;--w:6%"></i></div>
+              <span class="sb-note">Skipped: sponsor <u>Undo</u></span>
+            </div>
+          </article>
+          <article class="card spot reveal">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8.500c2.600-.700 5.400-.700 8 0M8 15.500c2.600.700 5.400.700 8 0"/><path d="M6.500 6C5 9 4.300 12.500 4.500 16c1.500 1.200 3 1.800 4.500 2l1-2M17.500 6c1.500 3 2.200 6.500 2 10-1.500 1.200-3 1.800-4.500 2l-1-2"/><circle cx="9.500" cy="12" r="1"/><circle cx="14.500" cy="12" r="1"/></svg></div>
+            <h3>Discord status</h3>
+            <p>Once switched on, the title, artist and cover appear in your status as “Listening”. Music only, and never from a private tab.</p>
+            <div class="dc-demo" aria-hidden="true"><small>Listening</small><i class="dc-cover"></i><b>Song title</b><span>Artist</span></div>
+          </article>
+          <article class="card spot reveal" data-delay="1">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.4"/><rect x="12" y="11" width="7" height="5.500" rx="1.200"/></svg></div>
+            <h3>Mini player and picture in picture</h3>
+            <p>The mini player in the bar controls music from any tab, and a video can move into a small window that always stays on top.</p>
+          </article>
+          <article class="card spot reveal" data-delay="2">
+            <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="2"/><path d="M2 12h1.500M20.500 12H22M12 2v1.500M12 20.500V22M4.500 4.500l1 1M18.500 18.500l1 1M19.500 4.500l-1 1M5.500 18.500l-1 1"/></svg></div>
+            <h3>Ambient glow</h3>
+            <p>The colours of a video or page softly light the browser’s frame. With the battery saver on, the glow switches itself off.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -450,6 +510,225 @@
           </ul>
           <p class="mem-note">How we measured: the same 10 popular sites (incl. Wikipedia, YouTube, GitHub, Reddit, Onet, BBC), clean profiles, Windows 11, the private memory of all the browser's processes added up, as in Task Manager's Memory column. Average of 3 Chrome runs and 4 WAVEWEB runs, December 2026. Results depend on the sites and the computer. Chrome can put tabs to sleep too (Memory Saver), so with every tab open both browsers use about the same.</p>
         </figure>
+      </div>
+    </section>
+
+    <!-- ========== ALL FEATURES (the list is written by scripts/website-features.js) ========== -->
+    <section class="section" id="all-features">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">All features</span>
+          <h2>The full list.<br /><span class="grad"><span data-fcount>125</span> features, no small print.</span></h2>
+          <p>Everything WAVEWEB has inside, in one place. Type what you are looking for, or pick a category.</p>
+        </header>
+        <div class="cat" id="cat">
+          <!-- features:start -->
+          <div class="cat-bar reveal">
+            <label class="cat-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              <input type="search" id="cat-q" placeholder="Search features…" aria-label="Search features…" autocomplete="off" />
+              <output class="cat-count" for="cat-q" aria-live="polite">125</output>
+            </label>
+            <div class="cat-chips" role="group" aria-label="Feature categories">
+              <button class="cat-chip active" type="button" data-cat="" aria-pressed="true">All<i>125</i></button>
+              <button class="cat-chip" type="button" data-cat="tabs" aria-pressed="false">Tabs and windows<i>17</i></button>
+              <button class="cat-chip" type="button" data-cat="find" aria-pressed="false">Address bar, search and history<i>13</i></button>
+              <button class="cat-chip" type="button" data-cat="privacy" aria-pressed="false">Privacy<i>11</i></button>
+              <button class="cat-chip" type="button" data-cat="security" aria-pressed="false">Security<i>6</i></button>
+              <button class="cat-chip" type="button" data-cat="passwords" aria-pressed="false">Passwords and forms<i>8</i></button>
+              <button class="cat-chip" type="button" data-cat="ai" aria-pressed="false">Wave AI<i>11</i></button>
+              <button class="cat-chip" type="button" data-cat="tools" aria-pressed="false">Tools<i>19</i></button>
+              <button class="cat-chip" type="button" data-cat="media" aria-pressed="false">Music and video<i>11</i></button>
+              <button class="cat-chip" type="button" data-cat="look" aria-pressed="false">Appearance<i>13</i></button>
+              <button class="cat-chip" type="button" data-cat="home" aria-pressed="false">New tab page<i>8</i></button>
+              <button class="cat-chip" type="button" data-cat="system" aria-pressed="false">Data and system<i>8</i></button>
+            </div>
+          </div>
+          <div class="cat-groups">
+            <section class="cat-group" data-cat="tabs">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="M3 10h18M9 5v5"/></svg></span>Tabs and windows<i>17</i></h3>
+              <ul>
+                <li><b>Vertical tabs</b><span>The tab strip on the side of the window instead of the top.</span></li>
+                <li><b>Pinned tabs</b><span>Pin the tabs that matter to keep them at hand.</span></li>
+                <li><b>Tab groups</b><span>Tabs in groups with their own name and colour.</span></li>
+                <li><b>Group by site</b><span>One command gathers tabs from the same site; your own rules do it automatically.</span></li>
+                <li><b>Workspaces</b><span>Separate sets of tabs, such as work and play, each with its own theme and colour.</span></li>
+                <li><b>Wave Canvas</b><span>All your tabs as a board: groups, sticky notes, a minimap, and the whole board can be saved.</span></li>
+                <li><b>Split view</b><span>Two pages side by side, each with its own address bar and a draggable divider.</span></li>
+                <li><b>Sleeping tabs</b><span>Unused tabs give memory back and return to the same place on the page.</span></li>
+                <li><b>Tab preview</b><span>Hovering a background tab shows a thumbnail of the page, or its title and address.</span></li>
+                <li><b>Link preview</b><span>Shift+click opens a link in a floating window instead of a new tab.</span></li>
+                <li><b>Recently closed tabs</b><span>A list of tabs you can bring back, and a shortcut that reopens the last one.</span></li>
+                <li><b>Sessions</b><span>Saved sets of tabs to open another day, with automatic saving.</span></li>
+                <li><b>Crash recovery</b><span>After a crash or a power cut the browser offers to bring your tabs back.</span></li>
+                <li><b>Tab in its own window</b><span>Move a page into a simple window of its own, and back again.</span></li>
+                <li><b>Tab menu</b><span>Duplicate, close tabs to the right or all others, copy the addresses of every tab.</span></li>
+                <li><b>Muting tabs</b><span>One command mutes or unmutes every tab.</span></li>
+                <li><b>Mouse gestures</b><span>Move with the right button held: back, forward, new tab, close tab.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="find">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>Address bar, search and history<i>13</i></h3>
+              <ul>
+                <li><b>Address bar suggestions</b><span>As you type, the bar suggests pages from your history and bookmarks.</span></li>
+                <li><b>Search shortcuts</b><span>Type “yt cats” or “wiki Kraków” and the results open on that site. You can add your own.</span></li>
+                <li><b>Choice of search engine</b><span>Google, Bing, DuckDuckGo, Brave Search or Ecosia.</span></li>
+                <li><b>Command palette</b><span>Ctrl+K opens a searchable list of the browser’s commands.</span></li>
+                <li><b>Browsing memory</b><span>Ctrl+Shift+F finds a page by what was on it, not just its title. Everything stays on your disk.</span></li>
+                <li><b>Time travel</b><span>Earlier versions of pages you return to: yesterday’s price, an older article.</span></li>
+                <li><b>History</b><span>Ctrl+H, with search. Saving history can be switched off.</span></li>
+                <li><b>Bookmarks</b><span>Ctrl+B, a bookmarks bar, and import and export as an HTML file.</span></li>
+                <li><b>Reading list</b><span>Save a link for later with one click from the page menu.</span></li>
+                <li><b>Find in page</b><span>Ctrl+F searches the text of the open page.</span></li>
+                <li><b>Zoom per site</b><span>The zoom level is remembered separately for each site.</span></li>
+                <li><b>Page menu</b><span>Open a link in the background or in incognito, search an image on Google, copy a link or image address.</span></li>
+                <li><b>Full screen</b><span>The page on the whole screen, without the browser’s bars.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="privacy">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><path d="M4 4l16 16"/></svg></span>Privacy<i>11</i></h3>
+              <ul>
+                <li><b>Ad and tracker blocking</b><span>The built-in filter works from the first launch.</span></li>
+                <li><b>Filter lists</b><span>Subscriptions to ready-made lists, your own rules, and an allow list of sites.</span></li>
+                <li><b>Privacy report</b><span>What was blocked in the last 7 days and who tried to track you.</span></li>
+                <li><b>Incognito mode</b><span>A separate, temporary profile with no history. Data is gone once the last tab closes.</span></li>
+                <li><b>No telemetry, no account</b><span>The browser collects no usage statistics and needs no sign-in.</span></li>
+                <li><b>Fingerprinting protection</b><span>Sites cannot recognise your computer by its graphics, audio or graphics card.</span></li>
+                <li><b>Encrypted DNS</b><span>DNS lookups through Cloudflare, Google or Quad9; can be switched off.</span></li>
+                <li><b>IP address protection</b><span>Video calls do not reveal your local IP address to sites.</span></li>
+                <li><b>Site permissions</b><span>Camera, microphone, location and notifications only with your consent.</span></li>
+                <li><b>Clearing data</b><span>Clear chosen data by hand, on every exit, or for a single site.</span></li>
+                <li><b>Link without tracking</b><span>Copies the page address without tracking parameters.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="security">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>Security<i>6</i></h3>
+              <ul>
+                <li><b>Safety screen</b><span>Stops sites known for phishing and malware.</span></li>
+                <li><b>Lookalike address warning</b><span>An address imitating a well-known service stops at a warning screen.</span></li>
+                <li><b>HTTPS only</b><span>Pages open over an encrypted connection; when there is none, you decide.</span></li>
+                <li><b>Safe downloads</b><span>Files that can run a program are marked, and you are asked before opening them.</span></li>
+                <li><b>Site information</b><span>The padlock shows the connection state, blocked items and this site’s settings.</span></li>
+                <li><b>Automatic updates</b><span>New versions download in the background and install when you close the browser.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="passwords">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M16 6l3 3M14 8l2 2"/></svg></span>Passwords and forms<i>8</i></h3>
+              <ul>
+                <li><b>WavePass</b><span>A password manager protected by a PIN. Passwords encrypted with AES-256-GCM, only on your disk.</span></li>
+                <li><b>Password generator</b><span>A random password of the length you choose, with or without symbols.</span></li>
+                <li><b>Login autofill</b><span>Fills in saved logins and offers to save new ones.</span></li>
+                <li><b>Password report</b><span>Shows passwords that leaked, are weak, or are used more than once.</span></li>
+                <li><b>2FA codes</b><span>WavePass shows two-step verification codes and types them into the page.</span></li>
+                <li><b>Vault auto-lock</b><span>The password vault locks itself after a period of inactivity.</span></li>
+                <li><b>Form data</b><span>Sets with your name, address, e-mail and phone fill a form in one click.</span></li>
+                <li><b>Password import</b><span>Bring passwords from another browser with a CSV file.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="ai">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>Wave AI<i>11</i></h3>
+              <ul>
+                <li><b>Assistant in a side panel</b><span>Ctrl+I opens a chat that can see the open page.</span></li>
+                <li><b>A model on your computer</b><span>The built-in Qwen3 downloads once; after that it works offline and needs no key.</span></li>
+                <li><b>A larger model on the graphics card</b><span>Qwen3 8B for cards with at least 12 GB of memory.</span></li>
+                <li><b>Cloud models</b><span>With your own key: Claude, OpenAI, Gemini, Mistral, Grok, DeepSeek, Groq, OpenRouter.</span></li>
+                <li><b>Your own server</b><span>Connect Ollama, LM Studio or another compatible server.</span></li>
+                <li><b>Page summary</b><span>The key points of an article in one click.</span></li>
+                <li><b>Page translation</b><span>With the built-in model on your computer, or through Google Translate.</span></li>
+                <li><b>Explain a passage</b><span>Select a difficult passage and ask for an explanation.</span></li>
+                <li><b>Compare tabs</b><span>2 to 4 pages set side by side in one table.</span></li>
+                <li><b>AI tab grouping</b><span>In Wave Canvas the assistant groups loose tabs by topic and names the groups.</span></li>
+                <li><b>Questions to your browsing memory</b><span>Ask something and the assistant answers from the pages you have read.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="tools">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L3 18v3h3l6.2-6.2a4 4 0 0 0 5.3-5.3l-2.7 2.7-2.3-.7-.7-2.3z"/></svg></span>Tools<i>19</i></h3>
+              <ul>
+                <li><b>Reader mode</b><span>An article without ads, with a word count and reading time. Save the text to a file.</span></li>
+                <li><b>Screenshots</b><span>The visible area, a selected region, or the whole scrolling page.</span></li>
+                <li><b>Screenshot editor</b><span>An arrow, text and blurring of details before you save or copy.</span></li>
+                <li><b>Wave Dock</b><span>WhatsApp, Discord, Spotify or any site as an app in a panel beside the page.</span></li>
+                <li><b>Watching part of a page</b><span>Select a price or a status and get told when it changes. Up to 30 items.</span></li>
+                <li><b>Actions on selected text</b><span>A bar above the selection: search, translate, ask AI, note, copy, watch.</span></li>
+                <li><b>Notes</b><span>Ctrl+M opens quick notes in the browser.</span></li>
+                <li><b>Clipboard history</b><span>A list of recently copied text.</span></li>
+                <li><b>Download manager</b><span>Ctrl+J: progress, pausing, and a download folder of your choice.</span></li>
+                <li><b>Focus mode</b><span>A work timer that covers and mutes distracting sites until the session ends.</span></li>
+                <li><b>Sharing a page</b><span>A link, a link without tracking, title with link, Markdown, a QR code or e-mail.</span></li>
+                <li><b>Send to phone</b><span>A QR code with the tab’s address to scan with your phone.</span></li>
+                <li><b>Extensions from the Chrome Web Store</b><span>Install with the “Add to WAVEWEB” button. Most work, and they update themselves.</span></li>
+                <li><b>User scripts</b><span>Your own scripts, and ready-made ones in the Tampermonkey and Greasemonkey format.</span></li>
+                <li><b>Your own page style</b><span>Your own CSS for a chosen site, applied at once.</span></li>
+                <li><b>Dark mode for any site</b><span>Darkens sites that have no dark theme of their own, separately for each domain.</span></li>
+                <li><b>Spell checking</b><span>Underlines mistakes in text fields and suggests corrections.</span></li>
+                <li><b>Performance monitor</b><span>System load and the resources the browser is using.</span></li>
+                <li><b>Developer tools</b><span>DevTools and a view of the page’s source code.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="media">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg></span>Music and video<i>11</i></h3>
+              <ul>
+                <li><b>Mini player</b><span>Control music from any tab straight from the browser’s bar.</span></li>
+                <li><b>Picture in picture</b><span>A video in a small window that stays on top.</span></li>
+                <li><b>Song lyrics</b><span>A panel with lyrics that scroll with the music; clicking a line jumps to that moment.</span></li>
+                <li><b>Full-screen lyrics</b><span>The lyrics of the playing song, large, across the whole window.</span></li>
+                <li><b>The song’s album</b><span>The panel shows the album a song comes from, or that it is a single.</span></li>
+                <li><b>Artist card</b><span>A picture, a short description and a link to Wikipedia.</span></li>
+                <li><b>Memorial plate</b><span>For artists who have died, the panel shows a quiet “In memory”.</span></li>
+                <li><b>Sponsor skipping on YouTube</b><span>Skips sponsored segments; intros, outros and self-promotion can be added.</span></li>
+                <li><b>Dislikes on YouTube</b><span>An estimated dislike count under the video. Off by default.</span></li>
+                <li><b>Discord status</b><span>Shows your friends what you are listening to. Off by default.</span></li>
+                <li><b>Ambient glow</b><span>The colours of a video or page softly light the browser’s frame.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="look">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.6 1-2 2.5-2H18a3 3 0 0 0 3-3c0-5-4-9-9-9z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/></svg></span>Appearance<i>13</i></h3>
+              <ul>
+                <li><b>12 ready-made themes</b><span>From Crimson through AMOLED to Paper, plus “same as the system”.</span></li>
+                <li><b>Your own theme</b><span>Pick three colours and the rest follows. Save a theme to a file or load someone else’s.</span></li>
+                <li><b>Theme by time of day</b><span>One theme during the day, another in the evening and at night.</span></li>
+                <li><b>Accent colour</b><span>Ready-made colours or any colour of your own.</span></li>
+                <li><b>Tab shape</b><span>Pills, classic or underlined; plus the width of tabs.</span></li>
+                <li><b>Tab colour from the site icon</b><span>The active tab takes its tint from the site’s icon.</span></li>
+                <li><b>Address bar</b><span>Full width or narrower in the centre; a short address shows the domain only.</span></li>
+                <li><b>Corners, font and size</b><span>Corner rounding, typeface and the size of the whole interface.</span></li>
+                <li><b>Glass or matte panels</b><span>Glass blurs what is underneath; matte panels are solid.</span></li>
+                <li><b>Scrollbars</b><span>Thin, wide, in the accent colour, or hidden.</span></li>
+                <li><b>Compact mode</b><span>Lower tab and navigation bars, more room for the page.</span></li>
+                <li><b>Animations</b><span>Full, reduced, or off.</span></li>
+                <li><b>Look of incognito tabs</b><span>Distinct changes the colour of the bars; discreet leaves them as they are.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="home">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg></span>New tab page<i>8</i></h3>
+              <ul>
+                <li><b>Clock and greeting</b><span>The time and a greeting that fits the time of day.</span></li>
+                <li><b>Weather</b><span>Current weather for the city you choose.</span></li>
+                <li><b>Shortcuts</b><span>Tiles for favourite sites; the name and icon fill in by themselves.</span></li>
+                <li><b>Recently and most visited</b><span>A quick way back to where you left off.</span></li>
+                <li><b>Thought of the day</b><span>A different quote every day.</span></li>
+                <li><b>Blocked counter</b><span>How many requests the browser has blocked today.</span></li>
+                <li><b>Wallpaper</b><span>Your own image, a gallery, an animated gradient or a plain background, with dimming and blur.</span></li>
+                <li><b>Page layout</b><span>One column or two.</span></li>
+              </ul>
+            </section>
+            <section class="cat-group" data-cat="system">
+              <h3><span class="cat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></span>Data and system<i>8</i></h3>
+              <ul>
+                <li><b>Import from another browser</b><span>Bookmarks and history from Chrome, Edge, Brave, Vivaldi, Opera or Firefox.</span></li>
+                <li><b>Backup and transfer</b><span>Settings, bookmarks, sessions, notes and passwords in one file, optionally with a password.</span></li>
+                <li><b>Automatic backup</b><span>Daily or weekly to a folder you choose.</span></li>
+                <li><b>Your own keyboard shortcuts</b><span>Your own keys for 40 actions, or switch off a shortcut you do not use.</span></li>
+                <li><b>Battery saver</b><span>On low battery it stops decorative animations and puts tabs to sleep sooner.</span></li>
+                <li><b>Default browser</b><span>Links from other programs open in WAVEWEB.</span></li>
+                <li><b>Two languages</b><span>The interface in Polish and in English.</span></li>
+                <li><b>A guide to start with</b><span>The first launch helps you pick a look and bring your things over.</span></li>
+              </ul>
+            </section>
+          </div>
+          <p class="cat-empty" hidden>No such feature on the list.</p>
+          <!-- features:end -->
+        </div>
       </div>
     </section>
 
@@ -673,24 +952,42 @@
 
   <!-- ========== FOOTER ========== -->
   <footer class="footer">
-    <div class="wrap foot-inner">
+    <div class="wrap foot-grid">
       <div class="foot-brand">
         <a href="#top" class="brand"><img src="../assets/icon.svg" alt="" width="26" height="26" /><span>WAVEWEB</span></a>
+        <p>A free browser for Windows. No account, no telemetry, source code public for inspection.</p>
         <p>Powered by <b class="astro">ASTROWORLD</b></p>
       </div>
-      <nav class="foot-links" aria-label="Footer">
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases" target="_blank" rel="noopener">Changelog</a>
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/PRIVACY.en.md" target="_blank" rel="noopener">Privacy policy</a>
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/LICENSE" target="_blank" rel="noopener">Licence</a>
-        <a href="switch-from-chrome/">Switch from Chrome</a>
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/issues" target="_blank" rel="noopener">Report a problem</a>
-        <a href="../" hreflang="pl" lang="pl">Polski</a>
+      <nav class="foot-col" aria-label="Product">
+        <h4>Product</h4>
+        <a href="#funkcje">Features</a>
+        <a href="#all-features">All features</a>
+        <a href="#porownanie">Compare</a>
+        <a href="#pobierz">Download</a>
       </nav>
+      <nav class="foot-col" aria-label="Help">
+        <h4>Help</h4>
+        <a href="#faq">Common questions</a>
+        <a href="switch-from-chrome/">Switch from Chrome</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases" target="_blank" rel="noopener">Changelog</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/issues" target="_blank" rel="noopener">Report a problem</a>
+      </nav>
+      <nav class="foot-col" aria-label="Legal">
+        <h4>Legal</h4>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/LICENSE" target="_blank" rel="noopener">Licence</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/PRIVACY.en.md" target="_blank" rel="noopener">Privacy policy</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">Library licences</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/SECURITY.md" target="_blank" rel="noopener">Reporting vulnerabilities</a>
+      </nav>
+    </div>
+    <div class="foot-word" aria-hidden="true">WAVEWEB</div>
+    <div class="wrap foot-bottom">
       <p class="copy">© 2025–<span id="year">2026</span> AstroWorld · All rights reserved</p>
+      <a href="../" hreflang="pl" lang="pl">Polski</a>
+      <a href="https://github.com/kuvismotionstudio-web/WAVEWEB" target="_blank" rel="noopener">GitHub</a>
     </div>
   </footer>
 
-  <script src="../script.js?v=2.6.1"></script>
+  <script src="../script.js?v=2.6.1&amp;r=2"></script>
 </body>
 </html>

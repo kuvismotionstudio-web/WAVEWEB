@@ -15,7 +15,7 @@
   <link rel="icon" href="../assets/icon-64.png" sizes="64x64" />
   <link rel="alternate" hreflang="pl" href="https://kuvismotionstudio-web.github.io/WAVEWEB/przejdz-z-chrome/" />
   <link rel="alternate" hreflang="en" href="https://kuvismotionstudio-web.github.io/WAVEWEB/en/switch-from-chrome/" />
-  <link rel="stylesheet" href="../style.css?v=2.6.1" />
+  <link rel="stylesheet" href="../style.css?v=2.6.1&amp;r=2" />
 </head>
 <body class="guide-page">
   <div class="scroll-progress" aria-hidden="true"></div>
@@ -23,7 +23,7 @@
     <div class="aurora a1"></div>
     <div class="aurora a2"></div>
     <div class="aurora a3"></div>
-    <canvas id="stars"></canvas>
+    <div class="grid-bg"></div>
     <div class="grain"></div>
   </div>
   <div class="cursor-light" aria-hidden="true"></div>
@@ -36,7 +36,8 @@
       </a>
       <nav class="nav-links" aria-label="Sekcje">
         <a href="../#funkcje">Funkcje</a>
-        <a href="../#galeria">Galeria</a>
+        <a href="../#wszystkie">Wszystkie funkcje</a>
+        <a href="../#porownanie">Porównanie</a>
         <a href="../#faq">FAQ</a>
       </nav>
       <a href="../en/switch-from-chrome/" class="lang-switch" hreflang="en" lang="en" title="English version">EN</a>
@@ -161,22 +162,40 @@
   </dialog>
 
   <footer class="footer">
-    <div class="wrap foot-inner">
+    <div class="wrap foot-grid">
       <div class="foot-brand">
         <a href="../" class="brand"><img src="../assets/icon.svg" alt="" width="26" height="26" /><span>WAVEWEB</span></a>
+        <p>Darmowa przeglądarka dla Windows. Bez konta, bez telemetrii, z kodem publicznym do wglądu.</p>
         <p>Zasilany przez <b class="astro">ASTROWORLD</b></p>
       </div>
-      <nav class="foot-links" aria-label="Stopka">
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB" target="_blank" rel="noopener">GitHub</a>
+      <nav class="foot-col" aria-label="Produkt">
+        <h4>Produkt</h4>
+        <a href="../#funkcje">Funkcje</a>
+        <a href="../#wszystkie">Wszystkie funkcje</a>
+        <a href="../#porownanie">Porównanie</a>
+        <a href="../#pobierz">Pobierz</a>
+      </nav>
+      <nav class="foot-col" aria-label="Pomoc">
+        <h4>Pomoc</h4>
+        <a href="../#faq">Częste pytania</a>
         <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/releases" target="_blank" rel="noopener">Lista zmian</a>
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/PRIVACY.md" target="_blank" rel="noopener">Polityka prywatności</a>
-        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/LICENSE" target="_blank" rel="noopener">Licencja</a>
         <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/issues" target="_blank" rel="noopener">Zgłoś problem</a>
       </nav>
+      <nav class="foot-col" aria-label="Informacje prawne">
+        <h4>Prawne</h4>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/LICENSE" target="_blank" rel="noopener">Licencja</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/PRIVACY.md" target="_blank" rel="noopener">Polityka prywatności</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">Licencje bibliotek</a>
+        <a href="https://github.com/kuvismotionstudio-web/WAVEWEB/blob/master/SECURITY.md" target="_blank" rel="noopener">Zgłaszanie luk</a>
+      </nav>
+    </div>
+    <div class="foot-word" aria-hidden="true">WAVEWEB</div>
+    <div class="wrap foot-bottom">
       <p class="copy">© 2025–<span id="year">2026</span> AstroWorld · Wszelkie prawa zastrzeżone</p>
+      <a href="https://github.com/kuvismotionstudio-web/WAVEWEB" target="_blank" rel="noopener">GitHub</a>
     </div>
   </footer>
 
-  <script src="../script.js?v=2.6.1"></script>
+  <script src="../script.js?v=2.6.1&amp;r=2"></script>
 </body>
 </html>

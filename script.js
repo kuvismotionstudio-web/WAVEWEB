@@ -124,7 +124,8 @@
   addEventListener('scroll', onScroll, { passive: true });
 
   const links = $$('.nav-links a');
-  const sections = links.map(a => a.getAttribute('href')).filter(h => /^#[\w-]+$/.test(h)).map(h => $(h)).filter(Boolean);
+  // every section is watched, so a section without a link of its own clears the highlight
+  const sections = links.some(a => /^#[\w-]+$/.test(a.getAttribute('href'))) ? $$('main section[id]') : [];
   const navObs = new IntersectionObserver(entries => {
     entries.forEach(en => {
       if (!en.isIntersecting) return;
@@ -174,6 +175,8 @@
   setupStepShots();
   setupFaqSearch();
   setupDockVideo();
+  setupCatalogue();
+  setupMarquee();
 
   if (reduced) {
     // no autoplaying video: show its poster frame
@@ -432,6 +435,83 @@
     };
     input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 80); });
     input.addEventListener('keydown', e => { if (e.key === 'Escape' && input.value) { input.value = ''; run(); } });
+  }
+
+  // ---------- All features: search and category chips ----------
+  function setupCatalogue() {
+    const box = $('#cat');
+    const input = $('#cat-q');
+    if (!box || !input) return;
+    const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L').toLowerCase();
+    const groupsBox = $('.cat-groups', box);
+    const groups = $$('.cat-group', box).map(g => ({
+      el: g,
+      id: g.dataset.cat,
+      items: $$('li', g).map(li => ({ el: li, html: li.innerHTML, text: fold(li.textContent) })),
+    }));
+    const chips = $$('.cat-chip', box);
+    const count = $('.cat-count', box);
+    const empty = $('.cat-empty', box);
+    let cat = '';
+    const mark = (root, q) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach(node => {
+        const text = node.nodeValue.normalize('NFC');
+        const f = fold(text);
+        if (f.length !== text.length || !f.includes(q)) return;
+        const frag = document.createDocumentFragment();
+        let at = 0, i;
+        while ((i = f.indexOf(q, at)) !== -1) {
+          frag.append(text.slice(at, i));
+          const m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length);
+          frag.append(m);
+          at = i + q.length;
+        }
+        frag.append(text.slice(at));
+        node.replaceWith(frag);
+      });
+    };
+    const run = () => {
+      const q = fold(input.value.trim());
+      let shown = 0;
+      groups.forEach(g => {
+        const inCat = !cat || g.id === cat;
+        let n = 0;
+        g.items.forEach(it => {
+          it.el.innerHTML = it.html;
+          const hit = inCat && (!q || it.text.includes(q));
+          it.el.hidden = !hit;
+          if (!hit) return;
+          n++;
+          if (q) mark(it.el, q);
+        });
+        g.el.hidden = n === 0;
+        if (n) g.el.classList.add('in'); // never leave a match waiting for its scroll reveal
+        shown += n;
+      });
+      count.textContent = shown;
+      empty.hidden = shown > 0;
+      groupsBox.classList.toggle('single', !!cat);
+    };
+    let timer = 0;
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 80); });
+    input.addEventListener('keydown', e => { if (e.key === 'Escape' && input.value) { input.value = ''; run(); } });
+    chips.forEach(chip => chip.addEventListener('click', () => {
+      cat = chip.dataset.cat;
+      chips.forEach(c => { c.classList.toggle('active', c === chip); c.setAttribute('aria-pressed', c === chip); });
+      run();
+    }));
+  }
+
+  // ---------- Marquee: each row is doubled so the loop has no seam; it rests while off screen ----------
+  function setupMarquee() {
+    const box = $('.marquee');
+    if (!box) return;
+    if (reduced) return; // one still row of names
+    $$('.marquee-row', box).forEach(row => { row.innerHTML += row.innerHTML; });
+    new IntersectionObserver(en => box.classList.toggle('off', !en[0].isIntersecting)).observe(box);
   }
 
   // ---------- Wave Dock video: plays only while on screen ----------
