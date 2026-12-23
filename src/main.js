@@ -1050,7 +1050,7 @@ ipcMain.on('history-clear', () => { saveJSON(historyFile, []); memory.clear(); }
 ipcMain.handle('clear-browsing-data', async (e, types) => {
   const ses = session.defaultSession;
   types = types || {};
-  if (types.history) { saveJSON(historyFile, []); memory.clear(); }
+  if (types.history) { saveJSON(historyFile, []); memory.clear(); listens.clear(); }
   if (types.cache) await ses.clearCache();
   if (types.cookies || types.indexedDB || types.localStorage) await ses.clearStorageData({ storages: ['cookies', 'localStorage', 'sessionStorage', 'indexdb', 'indexeddb'] });
   if (types.downloads || types.download) saveJSON(path.join(userDataPath, 'downloads.json'), []);
@@ -1823,6 +1823,7 @@ async function finishSession(win) {
       await ses.clearCache();
       saveJSON(historyFile, []);
       memory.clear();
+      listens.clear();
       saveJSON(path.join(userDataPath, 'downloads.json'), []);
       await ses.clearStorageData({ storages: ['cookies', 'localStorage', 'sessionStorage'] });
     }
@@ -2884,6 +2885,34 @@ ipcMain.handle('lyrics-release', async (e, query) => {
   catch (_) { return { kind: '', failed: true }; }
 });
 // "About the artist" in the lyrics panel (src/artist.js): asked when its card is opened
+// Who wrote, produced and played the song, for the panel's "About the song" card.
+ipcMain.handle('lyrics-credits', async (e, query) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return { found: false, reason: 'missing' };
+  try { return await require('./musicbrainz').credits(query); }
+  catch (_) { return { found: false, reason: 'network' }; }
+});
+// The album's label and track list, and who else recorded the song: asked by the
+// same card once the credits are in.
+ipcMain.handle('lyrics-album', async (e, query) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return { found: false, reason: 'missing' };
+  try { return await require('./musicbrainz').album(query); }
+  catch (_) { return { found: false, reason: 'network' }; }
+});
+ipcMain.handle('lyrics-versions', async (e, query) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return { found: false, reason: 'missing' };
+  try { return await require('./musicbrainz').versions(query); }
+  catch (_) { return { found: false, reason: 'network' }; }
+});
+// The opening of the song's Wikipedia article (src/artist.js)
+ipcMain.handle('lyrics-song-article', async (e, query) => {
+  if (!mainWindow || e.sender !== mainWindow.webContents) return { found: false, reason: 'missing' };
+  try { return await require('./artist').song(query); }
+  catch (_) { return { found: false, reason: 'network' }; }
+});
+// How many times a song was listened to: a local count (src/listens.js)
+const listens = require('./listens')({ file: path.join(userDataPath, 'listens.json'), loadJSON, saveJSON });
+ipcMain.handle('listens-add', (e, song) => (mainWindow && e.sender === mainWindow.webContents ? listens.add(song) : 0));
+ipcMain.handle('listens-get', (e, song) => (mainWindow && e.sender === mainWindow.webContents ? listens.get(song) : { n: 0, first: 0, last: 0 }));
 ipcMain.handle('lyrics-artist', async (e, query) => {
   if (!mainWindow || e.sender !== mainWindow.webContents) return { found: false, reason: 'missing' };
   try { return await require('./artist').about(query); }

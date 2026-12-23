@@ -31,8 +31,11 @@
   // the artist card's parts and state (its code is further down)
   const aboutBtn = $('lyrics-about-btn');
   const aboutEl = $('lyrics-about');
+  const creditsBtn = $('lyrics-credits-btn');
   const stage = $('lyrics-stage');
-  const A = { open: false, artist: '', req: 0, missed: false };
+  // kind: 'artist' (who the artist is) or 'song' (who made the song)
+  // info: the song card's answer, kept while one of its people is looked at (person)
+  const A = { open: false, kind: 'artist', artist: '', song: '', info: null, person: '', req: 0, missed: false };
   const firstArtist = q => q && q.artist ? q.artist.split(/\s*,\s*|\s+&\s+|\s+x\s+|\s+(?:feat|ft)\.?\s+/i)[0].trim() : '';
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const wikiLang = () => LANG === 'pl' ? 'pl' : 'en';
@@ -80,6 +83,7 @@
     art: '',
     release: null,      // { kind: 'album' | 'ep' | 'single', name, year } of the song shown
     artistId: '',       // MusicBrainz's id of its artist, when it has named one
+    song: null,         // { title, artist, duration } MusicBrainz was asked about
     channel: '',        // the name the page gives its player (on YouTube: the channel)
     allowedPrivate: '', // the song a private tab was allowed to look up
   };
@@ -391,19 +395,34 @@
   // A card over the words: who the artist is, from Wikidata and Wikipedia
   // (src/artist.js). Asked for when the card is opened, not before.
 
-  function aboutMessage(text, name) {
+  // a line of text in place of the card, with a button or a few under it when given
+  function cardMessage(text, buttons) {
     const box = make('div', 'ly-ab-msg', text);
-    if (name) {
-      box.append(make('br'));
-      const find = make('button', 'panel-action-btn', tr('aboutSearch'));
-      find.type = 'button';
-      find.addEventListener('click', () => { setFull(false); createTab(`https://${wikiLang()}.wikipedia.org/w/index.php?search=${encodeURIComponent(name)}`); });
-      box.append(find);
+    const list = [].concat(buttons || []);
+    if (list.length) {
+      const line = make('div', 'ly-ab-msg-btns');
+      for (const one of list) {
+        const btn = make('button', 'panel-action-btn', one.label);
+        btn.type = 'button';
+        btn.addEventListener('click', one.run);
+        line.append(btn);
+      }
+      box.append(line);
     }
     aboutEl.replaceChildren(box);
   }
-  function aboutCard(info) {
+  function aboutMessage(text, name) {
+    cardMessage(text, name && { label: tr('aboutSearch'), run: () => { setFull(false); createTab(`https://${wikiLang()}.wikipedia.org/w/index.php?search=${encodeURIComponent(name)}`); } });
+  }
+  // back: the way back to the song's card, when the artist was opened from it
+  function aboutCard(info, back) {
     const card = make('div', 'ly-ab-card');
+    if (back) {
+      const btn = make('button', 'panel-action-btn ly-cr-back', tr('crBack'));
+      btn.type = 'button';
+      btn.addEventListener('click', back);
+      card.append(btn);
+    }
     if (info.image) {
       const img = make('img', 'ly-ab-img');
       img.alt = '';
@@ -443,32 +462,412 @@
     aboutMessage(tr('aboutLoading'));
     let res = null;
     try { res = await window.electronAPI.lyricsArtist({ name, mbid: S.artistId, lang: wikiLang() }); } catch (_) {}
-    if (req !== A.req || !A.open) return;
+    if (req !== A.req || !A.open || A.kind !== 'artist') return;
     if (res && res.found) return aboutCard(res);
     const reason = res && res.reason;
     A.missed = reason === 'missing' || reason === 'ambiguous';
     aboutMessage(tr(reason === 'ambiguous' ? 'aboutAmbiguous' : reason === 'busy' ? 'aboutBusy' : reason === 'missing' ? 'aboutMissing' : 'aboutNetwork'), name);
   }
-  function aboutShow(on) {
-    on = !!on && !!firstArtist(S.query);
-    if (on === A.open) return;
+  // One card at a time: the artist's or the song's. The other button swaps them.
+  function aboutShow(on, kind = A.kind) {
+    on = !!on && (kind === 'song' ? !!creditsSong() || creditsWaits() : !!firstArtist(S.query));
+    if (on === A.open && (!on || kind === A.kind)) return;
     A.open = on;
+    A.kind = kind;
+    A.info = null;
+    A.person = '';
     A.req++;
     aboutEl.hidden = !on;
     stage.classList.toggle('ly-about-open', on);
-    aboutBtn.classList.toggle('active', on);
-    if (on) aboutLoad();
+    aboutBtn.classList.toggle('active', on && kind === 'artist');
+    creditsBtn.classList.toggle('active', on && kind === 'song');
+    if (on) (kind === 'song' ? creditsLoad : aboutLoad)();
     else { aboutEl.replaceChildren(); S.idx = -2; follow(true); }
   }
-  // called with every redraw of the heading: another artist gets another card
+  // called with every redraw of the heading: another artist, or another song, gets another card
   function aboutSync() {
     const name = firstArtist(S.query);
+    const song = creditsSong();
     aboutBtn.disabled = !name;
+    creditsBtn.disabled = !song && !creditsWaits();
     if (!A.open) return;
-    if (!name) aboutShow(false);
+    if (A.kind === 'song') {
+      if (creditsWaits()) { if (A.song !== WAITING) creditsLoad(); }
+      else if (!song) aboutShow(false);
+      else if (song.title + '\n' + song.artist !== A.song) creditsLoad();
+      else if (A.info && !A.person && S.release && S.release.kind) {
+        // the album was found after the card was drawn: its part is asked for now
+        const box = aboutEl.querySelector('.ly-cr-album');
+        if (box && !box.dataset.asked) creditsAlbum(box, A.req);
+      }
+    }
+    else if (!name) aboutShow(false);
     else if (name !== A.artist) aboutLoad();
   }
-  aboutBtn.addEventListener('click', () => aboutShow(!A.open));
+  aboutBtn.addEventListener('click', () => aboutShow(!(A.open && A.kind === 'artist'), 'artist'));
+  creditsBtn.addEventListener('click', () => aboutShow(!(A.open && A.kind === 'song'), 'song'));
+
+  /* ---------- About the song ---------- */
+  // The same card, about the song: who wrote, produced, played and mixed it, from
+  // MusicBrainz (src/musicbrainz.js). Asked for when the card is opened, not before.
+
+  // What MusicBrainz is asked about: the names the lyrics were found under (the
+  // album was looked up under them too), else what the page says is playing.
+  // Nothing while the lyrics are still being looked for (the names may yet change),
+  // and nothing from a private tab until its song may be looked up.
+  function creditsSong() {
+    const q = S.query;
+    if (!q || !q.title || S.mode === 'loading' || S.mode === 'private') return null;
+    return S.song || (q.artist ? { title: q.title, artist: q.artist, duration: S.duration } : null);
+  }
+  const creditsWaits = () => S.mode === 'loading' && !!(S.query && S.query.title);
+  const WAITING = '\n';   // in place of a song's name while the lyrics are looked for
+  // MusicBrainz names instruments in English; the common ones in Polish
+  const INSTRUMENTS_PL = {
+    guitar: 'gitara', 'electric guitar': 'gitara elektryczna', 'acoustic guitar': 'gitara akustyczna', 'classical guitar': 'gitara klasyczna',
+    'steel guitar': 'gitara stalowa', 'slide guitar': 'gitara slide', bass: 'bas', 'bass guitar': 'gitara basowa', 'electric bass guitar': 'gitara basowa',
+    'double bass': 'kontrabas', 'drums (drum set)': 'perkusja', 'drum machine': 'automat perkusyjny', percussion: 'instrumenty perkusyjne',
+    keyboard: 'klawisze', piano: 'fortepian', 'electric piano': 'pianino elektryczne', 'grand piano': 'fortepian', 'upright piano': 'pianino',
+    synthesizer: 'syntezator', 'bass synthesizer': 'syntezator basowy', organ: 'organy', 'hammond organ': 'organy Hammonda', 'pipe organ': 'organy piszczałkowe',
+    violin: 'skrzypce', viola: 'altówka', cello: 'wiolonczela', strings: 'smyczki', brass: 'instrumenty dęte blaszane', horn: 'róg', 'french horn': 'waltornia',
+    trumpet: 'trąbka', trombone: 'puzon', tuba: 'tuba', saxophone: 'saksofon', 'alto saxophone': 'saksofon altowy', 'tenor saxophone': 'saksofon tenorowy',
+    'soprano saxophone': 'saksofon sopranowy', 'baritone saxophone': 'saksofon barytonowy', flute: 'flet', clarinet: 'klarnet', oboe: 'obój', bassoon: 'fagot',
+    harmonica: 'harmonijka ustna', accordion: 'akordeon', harp: 'harfa', banjo: 'banjo', mandolin: 'mandolina', ukulele: 'ukulele', sitar: 'sitar',
+    tambourine: 'tamburyn', handclaps: 'klaskanie', 'finger snaps': 'pstrykanie', bongos: 'bongosy', congas: 'kongi', shaker: 'shaker', cowbell: 'krowi dzwonek',
+    bells: 'dzwonki', glockenspiel: 'dzwonki', xylophone: 'ksylofon', vibraphone: 'wibrafon', marimba: 'marimba', timpani: 'kotły', 'tubular bells': 'dzwony rurowe',
+    turntable: 'gramofon', 'turntable(s)': 'gramofony', sampler: 'sampler', vocoder: 'wokoder', 'talk box': 'talk box', theremin: 'theremin',
+    'other instruments': 'inne instrumenty', whistle: 'gwizdek', kazoo: 'kazoo', melodica: 'melodyka', celesta: 'czelesta', harpsichord: 'klawesyn', lute: 'lutnia',
+  };
+  const VOCALS = { 'lead vocals': 'crRvocalLead', 'background vocals': 'crRvocalBack', 'other vocals': 'crRvocalOther', rap: 'crRrap', 'spoken vocals': 'crRspoken', 'choir vocals': 'crRchoir' };
+  // "producer/executive", "instrument:guitar", "mix/assistant" in words
+  function roleText(role) {
+    const [head, how] = role.split('/');
+    const at = head.indexOf(':');
+    const kind = at < 0 ? head : head.slice(0, at);
+    const what = at < 0 ? '' : head.slice(at + 1);
+    // ("drums (drum set)" is MusicBrainz's name for the drums)
+    if (kind === 'instrument' && what) return LANG === 'pl' && INSTRUMENTS_PL[what] || what.replace(/\s+\(.*\)$/, '');
+    if (kind === 'vocal') return tr(VOCALS[what] || 'crRvocal');
+    if (kind === 'producer' && how === 'executive') return tr('crRproducerExec');
+    if (kind === 'producer' && how === 'co') return tr('crRproducerCo');
+    const text = tr('crR' + kind);
+    return how === 'assistant' ? `${text} (${tr('crAssistant')})` : how === 'additional' ? `${text} (${tr('crAdditional')})` : text;
+  }
+  // "29 listopada 2019", "listopad 2019" or "2019" from a full or a partial date
+  function creditsDate(date) {
+    const [y, m, d] = String(date || '').split('-').map(Number);
+    if (!y) return '';
+    const locale = LANG === 'pl' ? 'pl-PL' : 'en-GB';
+    if (!m) return String(y);
+    const when = new Date(Date.UTC(y, m - 1, d || 1));
+    return when.toLocaleDateString(locale, d ? { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' } : { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  }
+  // only the plain role of its group: nothing to say beside the names
+  const PLAIN = { writers: 'writer', production: 'producer' };
+  const SITE_NAMES = { genius: 'Genius', youtube: 'YouTube', spotify: 'Spotify', apple: 'Apple Music', deezer: 'Deezer', tidal: 'Tidal', bandcamp: 'Bandcamp', soundcloud: 'SoundCloud', secondhandsongs: 'SecondHandSongs' };
+  const openTab = url => { setFull(false); createTab(url); };
+  const button = (label, run, cls = 'panel-action-btn') => { const b = make('button', cls, label); b.type = 'button'; b.addEventListener('click', run); return b; };
+  const group = title => { const box = make('div', 'ly-cr-group'); box.append(make('h4', '', title)); return box; };
+  const row = (left, right) => {
+    const r = make('div', 'ly-cr-row');
+    r.append(typeof left === 'string' ? make('span', 'ly-cr-name', left) : left);
+    if (right) r.append(make('span', 'ly-cr-role', right));
+    return r;
+  };
+  // "Title – Artist" of another recording
+  const named = item => item.title && item.artist ? `${item.title} – ${item.artist}` : item.title || item.artist || '';
+  // "eng" as "angielski"; nothing for "no words" and "several languages"
+  function languageName(code) {
+    if (!code || ['zxx', 'mul', 'und', 'mis'].includes(code)) return '';
+    try {
+      const name = new Intl.DisplayNames([LANG === 'pl' ? 'pl' : 'en'], { type: 'language' }).of(code);
+      return name && name !== code ? name : '';
+    } catch (_) { return ''; }
+  }
+  const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  // is the card these answers were asked for still the one on screen?
+  const current = req => req === A.req && A.open && A.kind === 'song' && !A.person;
+  // a part of the card that could not be fetched: one quiet line and a way to try again
+  function partFailed(box, run) {
+    const line = make('div', 'ly-cr-more', tr('crPartFailed') + ' ');
+    line.append(button(tr('crRetry'), () => { line.remove(); run(); }, 'ly-cr-link'));
+    box.append(line);
+    box.hidden = false;
+  }
+
+  // The song's name, artist and album stand in the heading above: the card adds to them.
+  // What MusicBrainz said at once is drawn at once; the album's songs, the other
+  // recordings and the Wikipedia text are asked for next and take their places.
+  function creditsCard(info, scroll = 0) {
+    A.info = info;
+    A.person = '';
+    const req = A.req;
+    const more = info.more || {};
+    const card = make('div', 'ly-ab-card ly-cr');
+    const head = make('div', 'ly-cr-head');
+    head.append(make('span', 'ly-cr-kicker', tr('credits')));
+    const date = creditsDate(info.date);
+    if (date) head.append(make('span', 'ly-cr-date', tr('crReleased', { date })));
+    card.append(head);
+
+    // genres, language, and how often it was listened to
+    const chips = make('div', 'ly-ab-facts');
+    for (const genre of more.genres || []) chips.append(make('span', '', genre));
+    const language = languageName(more.language);
+    if (language) chips.append(make('span', '', tr('crLanguage', { name: language })));
+    if (more.cover) chips.append(make('span', '', tr('crCover')));
+    const heard = make('span', 'ly-cr-heard');
+    heard.hidden = true;
+    heard.title = tr('crListensTip');
+    chips.append(heard);
+    chips.hidden = chips.children.length < 2;
+    card.append(chips);
+
+    // the opening of the song's Wikipedia article
+    const article = make('div', 'ly-cr-article');
+    article.hidden = true;
+    card.append(article);
+
+    // the people; a name opens that person's card
+    for (const [key, title] of [['writers', 'crWriters'], ['production', 'crProduction'], ['performers', 'crPerformers'], ['studio', 'crStudio']]) {
+      const list = info.groups && info.groups[key] || [];
+      if (!list.length) continue;
+      const box = group(tr(title));
+      const bare = list.every(p => p.roles.length === 1 && p.roles[0] === PLAIN[key]);
+      for (const person of list) {
+        const name = button(person.name, () => personShow(person), 'ly-cr-name ly-cr-person');
+        name.title = tr('crPersonOpen');
+        box.append(row(name, bare ? '' : [...new Set(person.roles.map(roleText))].join(', ')));
+      }
+      const left = info.groups[key + 'More'];
+      if (left) box.append(make('div', 'ly-cr-more', tr('crMore', { n: left })));
+      card.append(box);
+    }
+
+    // where and when it was recorded
+    const places = new Map();
+    for (const place of more.places || []) {
+      const id = place.name + '\n' + place.city;
+      if (!places.has(id)) places.set(id, { ...place, roles: [] });
+      places.get(id).roles.push(tr('crP' + place.role));
+    }
+    if (places.size || more.recorded) {
+      const box = group(tr('crRecording'));
+      for (const place of places.values()) box.append(row(place.city && place.city !== place.name ? `${place.name}, ${place.city}` : place.name, place.roles.join(', ')));
+      if (more.recorded) box.append(row(tr('crRecordedOn'), creditsDate(more.recorded)));
+      card.append(box);
+    }
+
+    // what it is made of, and what was made of it
+    const ties = [];
+    for (const item of more.samples || []) ties.push([named(item), tr('crSamples')]);
+    for (const title of more.basedOn || []) ties.push([title, tr('crBasedOn')]);
+    for (const item of more.madeFrom || []) ties.push([named(item), tr('crFrom_' + item.kind)]);
+    for (const item of more.sampledBy || []) ties.push([named(item), tr('crSampledBy')]);
+    if (ties.length) {
+      const box = group(tr('crTies'));
+      for (const [left, right] of ties) box.append(row(left, right));
+      if (more.sampledByMore) box.append(make('div', 'ly-cr-more', tr('crMore', { n: more.sampledByMore })));
+      card.append(box);
+    }
+
+    // the album: filled in when its answer comes
+    const albumBox = make('div', 'ly-cr-group ly-cr-album');
+    albumBox.hidden = true;
+    card.append(albumBox);
+
+    // other versions: the ones the recording names, then the rest of the song's recordings
+    const versionsBox = group(tr('crVersions'));
+    for (const item of more.versions || []) versionsBox.append(row(named(item), tr('crV_' + item.kind)));
+    if (more.versionsMore) versionsBox.append(make('div', 'ly-cr-more', tr('crMore', { n: more.versionsMore })));
+    const versionsRest = make('div', 'ly-cr-rest');
+    versionsBox.append(versionsRest);
+    versionsBox.hidden = !(more.versions || []).length;
+    card.append(versionsBox);
+
+    // the song elsewhere
+    const linkBox = group(tr('crLinksH'));
+    linkBox.classList.add('ly-cr-nocopy');
+    const links = make('div', 'ly-cr-links');
+    for (const item of more.links || []) {
+      if (SITE_NAMES[item.kind] && /^https:\/\//.test(item.url)) links.append(button(SITE_NAMES[item.kind], () => openTab(item.url)));
+    }
+    links.append(button('MusicBrainz', () => openTab('https://musicbrainz.org/recording/' + info.id)));
+    linkBox.append(links);
+    card.append(linkBox);
+
+    const foot = make('div', 'ly-ab-foot');
+    const copy = button(tr('crCopy'), async () => {
+      try {
+        await navigator.clipboard.writeText(creditsText(info));
+        copy.textContent = tr('crCopied');
+        setTimeout(() => { copy.textContent = tr('crCopy'); }, 1600);
+      } catch (_) {}
+    });
+    foot.append(copy);
+    const isrc = more.isrcs && more.isrcs.length ? ' ' + tr('crIsrc', { code: more.isrcs.join(', ') }) : '';
+    foot.append(make('span', 'ly-ab-src', tr('crSource') + isrc));
+    card.append(foot);
+    aboutEl.replaceChildren(card);
+    aboutEl.scrollTop = scroll;
+
+    creditsHeard(heard, chips, req);
+    if (more.qid) creditsArticle(article, more.qid, req);
+    if (S.release && S.release.kind) creditsAlbum(albumBox, req);
+    if (more.workId) creditsVersions(versionsBox, versionsRest, req);
+  }
+
+  // "Your listens: 12", from the count kept on this computer (renderer/listens.js)
+  async function creditsHeard(el, chips, req) {
+    const q = S.query;
+    if (!q || !q.title || !q.artist) return;
+    let res = null;
+    try { res = await window.electronAPI.listensGet({ title: q.title, artist: q.artist }); } catch (_) {}
+    if (!current(req) || !el.isConnected || !res || !res.n) return;
+    el.textContent = tr('crListens', { n: res.n });
+    el.hidden = chips.hidden = false;
+  }
+  // a listen counted while the card is open shows at once
+  window.addEventListener('ww-listen', e => {
+    const q = S.query, d = e.detail || {};
+    const el = aboutEl.querySelector('.ly-cr-heard');
+    if (!el || !A.open || A.kind !== 'song' || A.person || !q || d.title !== q.title || d.artist !== q.artist || !d.n) return;
+    el.textContent = tr('crListens', { n: d.n });
+    el.hidden = el.parentElement.hidden = false;
+  });
+
+  async function creditsArticle(box, qid, req) {
+    let res = null;
+    try { res = await window.electronAPI.lyricsSongArticle({ qid, lang: wikiLang() }); } catch (_) {}
+    if (!current(req) || !box.isConnected || !res || !res.found) return;
+    box.append(make('p', 'ly-ab-text', res.text));
+    const under = make('div', 'ly-cr-under');
+    if (res.url) under.append(button(tr('aboutRead'), () => openTab(res.url), 'ly-cr-link'));
+    under.append(make('span', 'ly-ab-src', tr('crArticleSrc')));
+    box.append(under);
+    box.hidden = false;
+  }
+
+  async function creditsAlbum(box, req) {
+    const song = creditsSong();
+    if (!song) return;
+    box.dataset.asked = '1';
+    let res = null;
+    try { res = await window.electronAPI.lyricsAlbum(song); } catch (_) {}
+    if (!current(req) || !box.isConnected) return;
+    if (!res || !res.found) {
+      if (!res || res.reason === 'network') { box.append(make('h4', '', tr('crAlbumH_album'))); partFailed(box, () => { box.replaceChildren(); box.hidden = true; creditsAlbum(box, req); }); }
+      return;
+    }
+    box.append(make('h4', '', tr('crAlbumH_' + (['album', 'ep', 'single'].includes(res.kind) ? res.kind : 'album'))));
+    if (res.name) box.append(row(res.name, creditsDate(res.date)));
+    if (res.labels && res.labels.length) box.append(row(tr('crLabel'), res.labels.join(', ')));
+    const tracks = res.tracks || [];
+    const at = tracks.find(t => t.current);
+    if (at && res.total > 1) {
+      const onDisc = tracks.filter(t => t.disc === at.disc).length;
+      box.append(row(tr('crTrackAt'), res.discs > 1 ? tr('crTrackDisc', { disc: at.disc, n: at.n, of: onDisc }) : tr('crTrack', { n: at.n, of: res.total })));
+    }
+    if (tracks.length > 1) {
+      const list = make('ol', 'ly-cr-tracks');
+      list.hidden = true;
+      for (const t of tracks) {
+        const li = make('li', t.current ? 'current' : '');
+        li.append(make('span', 'ly-cr-tn', (res.discs > 1 ? t.disc + '.' : '') + t.n), make('span', 'ly-cr-tt', t.title));
+        if (t.length) li.append(make('span', 'ly-cr-tl', clock(t.length)));
+        list.append(li);
+      }
+      if (res.total > tracks.length) list.append(make('li', 'ly-cr-more', tr('crMore', { n: res.total - tracks.length })));
+      const toggle = button(tr('crTracksShow', { n: res.total }), () => {
+        list.hidden = !list.hidden;
+        toggle.textContent = list.hidden ? tr('crTracksShow', { n: res.total }) : tr('crTracksHide');
+      }, 'ly-cr-link ly-cr-toggle');
+      box.append(toggle, list);
+    }
+    box.hidden = false;
+  }
+
+  async function creditsVersions(box, rest, req) {
+    const song = creditsSong();
+    if (!song) return;
+    let res = null;
+    try { res = await window.electronAPI.lyricsVersions(song); } catch (_) {}
+    if (!current(req) || !box.isConnected) return;
+    if (!res || !res.found) {
+      if (!res || res.reason === 'network') partFailed(rest, () => creditsVersions(box, rest, req));
+      if (rest.children.length) box.hidden = false;
+      return;
+    }
+    const shown = new Set([...box.querySelectorAll('.ly-cr-row > .ly-cr-name')].map(el => el.textContent.split(' – ')[0].toLowerCase()));
+    for (const title of res.own || []) if (!shown.has(title.toLowerCase())) rest.append(row(title, ''));
+    if (res.ownMore) rest.append(make('div', 'ly-cr-more', tr('crMore', { n: res.ownMore })));
+    if (res.others && res.others.length) {
+      const line = make('p', 'ly-cr-others');
+      line.append(make('b', '', tr('crOthers') + ' '), document.createTextNode(res.others.join(', ') + (res.othersMore ? ' ' + tr('crOthersMore', { n: res.othersMore }) : '')));
+      rest.append(line);
+    }
+    box.hidden = false;
+  }
+
+  // The card as text, for "Copy": what is on screen, without the links and the user's own count.
+  function creditsText(info) {
+    const q = S.query || {};
+    const lines = [named({ title: q.title || info.title, artist: q.artist })];
+    if (!$('lyrics-album').hidden) lines.push($('lyrics-album-text').textContent);
+    const date = aboutEl.querySelector('.ly-cr-date');
+    if (date) lines.push(date.textContent);
+    const chips = [...aboutEl.querySelectorAll('.ly-ab-facts > span')].filter(el => !el.hidden && !el.classList.contains('ly-cr-heard')).map(el => el.textContent);
+    if (chips.length) lines.push(chips.join(', '));
+    for (const box of aboutEl.querySelectorAll('.ly-cr-group')) {
+      if (box.hidden || box.classList.contains('ly-cr-nocopy')) continue;
+      lines.push('', box.querySelector('h4').textContent);
+      for (const el of box.querySelectorAll('.ly-cr-row, .ly-cr-others')) {
+        if (el.classList.contains('ly-cr-others')) { lines.push(el.textContent); continue; }
+        lines.push([...el.children].map(c => c.textContent).filter(Boolean).join(' – '));
+      }
+    }
+    lines.push('', 'MusicBrainz: https://musicbrainz.org/recording/' + info.id);
+    return lines.join('\n');
+  }
+
+  // A name in the card: who that is, from Wikipedia. MusicBrainz's id of the
+  // person says exactly who is meant; with a name several people carry and no
+  // entry for that id, nothing is shown rather than the wrong person.
+  async function personShow(person) {
+    const scroll = aboutEl.scrollTop;
+    const back = () => { A.req++; if (A.info) creditsCard(A.info, scroll); };
+    A.person = person.name;
+    const req = ++A.req;
+    cardMessage(tr('crPersonLoading', { name: person.name }), { label: tr('crBack'), run: back });
+    let res = null;
+    try { res = await window.electronAPI.lyricsArtist({ name: person.name, mbid: person.id, lang: wikiLang() }); } catch (_) {}
+    if (req !== A.req || !A.open || A.kind !== 'song') return;
+    if (res && res.found) return aboutCard(res, back);
+    const reason = res && res.reason;
+    const unknown = reason === 'missing' || reason === 'ambiguous';
+    cardMessage(
+      reason === 'missing' ? tr('crPersonMissing') : reason === 'ambiguous' ? tr('crPersonAmbiguous') : reason === 'busy' ? tr('aboutBusy') : tr('aboutNetwork'),
+      [{ label: tr('crBack'), run: back }].concat(unknown ? [{ label: tr('aboutSearch'), run: () => openTab(`https://${wikiLang()}.wikipedia.org/w/index.php?search=${encodeURIComponent(person.name)}`) }] : []));
+  }
+
+  async function creditsLoad() {
+    const song = creditsSong();
+    A.song = song ? song.title + '\n' + song.artist : creditsWaits() ? WAITING : '';
+    A.info = null;
+    A.person = '';
+    const req = ++A.req;
+    if (!song && A.song !== WAITING) return cardMessage(tr('crMissing'));
+    cardMessage(tr('crLoading'));
+    if (!song) return;   // asked once the lyrics have been looked for (aboutSync)
+    let res = null;
+    try { res = await window.electronAPI.lyricsCredits(song); } catch (_) {}
+    if (req !== A.req || !A.open || A.kind !== 'song') return;
+    if (res && res.found) return creditsCard(res);
+    const reason = res && res.reason;
+    if (reason === 'empty') return cardMessage(tr('crEmpty'), res.id && { label: tr('crOpen'), run: () => openTab('https://musicbrainz.org/recording/' + res.id) });
+    if (reason === 'missing') return cardMessage(tr('crMissing'));
+    cardMessage(tr('crNetwork'), { label: tr('crRetry'), run: creditsLoad });
+  }
 
   async function lookup(query) {
     if (!query || !query.title) return;
@@ -476,6 +875,7 @@
     S.lines = [];
     S.release = null;
     S.artistId = '';
+    S.song = null;
     S.mode = 'loading';
     S.offset = 0;
     draw();
@@ -485,8 +885,9 @@
     catch (_) { res = { found: false, reason: 'network' }; }
     if (req !== S.req) return;
     // which album it is on: a separate question (to MusicBrainz), the words do not wait for it
-    if (res && res.found) askRelease(req, { title: res.title || query.title, artist: res.artist || query.artist, duration: res.duration || S.duration });
-    else if (res && res.reason !== 'network' && query.artist) askRelease(req, { title: query.title, artist: query.artist, duration: S.duration });
+    // (the song as asked about is kept: "About the song" asks MusicBrainz about the same one)
+    if (res && res.found) askRelease(req, S.song = { title: res.title || query.title, artist: res.artist || query.artist, duration: res.duration || S.duration });
+    else if (res && res.reason !== 'network' && query.artist) askRelease(req, S.song = { title: query.title, artist: query.artist, duration: S.duration });
     if (!res || !res.found) {
       S.mode = res && res.reason === 'network' ? 'network' : 'missing';
     } else if (res.instrumental && !res.synced && !res.plain) {
@@ -553,6 +954,10 @@
       S.req++;
       S.query = q;
       S.lines = [];
+      // nothing was asked about this song: the last one's album and names do not carry over
+      S.release = null;
+      S.artistId = '';
+      S.song = null;
       S.mode = 'private';
       draw();
       return;

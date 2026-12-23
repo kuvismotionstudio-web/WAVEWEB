@@ -673,6 +673,7 @@ async function initSettings() {
   $('setting-yt-dislikes').checked = settings.ytDislikes === true;
   $('setting-discord-presence').checked = settings.discordPresence === true;
   $('setting-discord-id').value = settings.discordClientId || '';
+  $('setting-listen-count').checked = settings.listenCount !== false;
   $('setting-show-bookmarks-bar').checked = settings.showBookmarksBar === true;
   $('setting-clear-on-exit').checked = settings.clearOnExit === true;
   $('setting-zoom').value = settings.zoom || 1;
@@ -735,6 +736,7 @@ function saveSettings() {
   settings.ytDislikes = $('setting-yt-dislikes').checked;
   settings.discordPresence = $('setting-discord-presence').checked;
   settings.discordClientId = $('setting-discord-id').value.replace(/\D/g, '').slice(0, 20);
+  settings.listenCount = $('setting-listen-count').checked;
   settings.clearOnExit = $('setting-clear-on-exit').checked;
   settings.showBookmarksBar = $('setting-show-bookmarks-bar').checked;
   settings.zoom = parseFloat($('setting-zoom').value);

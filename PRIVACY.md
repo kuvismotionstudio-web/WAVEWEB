@@ -43,6 +43,9 @@ nigdzie wysyłane.
   Windows.
 - **Dane rozszerzeń, własnych skryptów i stylów**, które zainstalujesz.
 - **Statystyki blokowania** reklam i trackerów.
+- **Licznik odsłuchań utworów**: tytuł, wykonawca i liczba odsłuchań muzyki granej w
+  zwykłych kartach (nigdy w prywatnych). Można go wyłączyć w ustawieniach, a
+  wyczyszczenie historii przeglądania kasuje go.
 
 Karty prywatne nie zapisują historii, a ich pliki cookie i dane witryn znikają po
 zamknięciu.
@@ -72,6 +75,7 @@ Zapytania nie zawierają plików cookie ani identyfikatora użytkownika.
 | Instalowanie rozszerzeń | Google (Chrome Web Store) | Identyfikator pobieranego rozszerzenia. |
 | Sprawdzanie wycieków haseł (WavePass) | Have I Been Pwned (api.pwnedpasswords.com) | Pierwsze 5 znaków skrótu SHA-1 hasła. Samo hasło ani jego pełny skrót nie opuszczają komputera. |
 | Tekst piosenki | LRCLIB (lrclib.net), MusicBrainz | Tytuł, wykonawca i długość utworu, przy otwartym panelu tekstu. W karcie prywatnej przeglądarka najpierw pyta. |
+| Karta „O utworze" | MusicBrainz; Wikidane, Wikipedia | Do MusicBrainz: tytuł i wykonawca utworu oraz identyfikatory jego nagrania, albumu i kompozycji w tej bazie. Do Wikidanych i Wikipedii: identyfikator utworu w Wikidanych, a po kliknięciu nazwiska – to nazwisko lub identyfikator tej osoby z MusicBrainz. Wszystko dopiero po kliknięciu przycisku; w karcie prywatnej dopiero po zgodzie na wyszukanie tekstu. |
 | Karta „O wykonawcy" | Wikidane, Wikipedia | Nazwa wykonawcy lub jego identyfikator z MusicBrainz, dopiero po kliknięciu przycisku. |
 | Wbudowany asystent AI | Hugging Face Hub | Jednorazowe pobranie wybranego modelu. Rozmowy i treść stron są przetwarzane na Twoim komputerze i nigdzie nie trafiają. |
 | Asystent AI w chmurze (po podaniu własnego klucza API) | wybrany dostawca: Anthropic, OpenAI, Google, Mistral, xAI, DeepSeek, Groq, OpenRouter albo własny serwer | Twoje pytania oraz treść strony, o którą pytasz. Obowiązują zasady wybranego dostawcy. |

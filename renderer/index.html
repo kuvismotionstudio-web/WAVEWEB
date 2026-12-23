@@ -1091,7 +1091,7 @@
           </div>
         </div>
 
-        <!-- INTEGRATIONS: YouTube helpers (renderer/youtube.js), Discord status (renderer/presence.js) -->
+        <!-- INTEGRATIONS: YouTube helpers (renderer/youtube.js), Discord status (renderer/presence.js), listen count (renderer/listens.js) -->
         <div class="settings-section" data-category="integrations">
           <div class="settings-section-title" data-i18n="settings.secIntegrations" data-i18n-mode="text">Integracje ze stronami</div>
           <div class="settings-row">
@@ -1170,6 +1170,16 @@
               <small data-i18n="integ.discordIdSub" data-i18n-mode="text">Niepotrzebny: status pokazuje się pod nazwą WAVEWEB. Wpisz tu „Application ID” własnej aplikacji z discord.com/developers/applications, jeśli wolisz inną nazwę i ikonę</small>
             </div>
             <input id="setting-discord-id" class="settings-input" type="text" inputmode="numeric" maxlength="20" placeholder="1584376702841135246" spellcheck="false" />
+          </div>
+          <div class="settings-row">
+            <div class="settings-label">
+              <span data-i18n="integ.listens" data-i18n-mode="text">Licz, ile razy słucham utworu</span>
+              <small data-i18n="integ.listensSub" data-i18n-mode="text">Liczbę odsłuchań pokazuje karta „O utworze” w panelu tekstu. Licznik zostaje tylko na tym komputerze, karty prywatne nie są liczone, a wyczyszczenie historii przeglądania kasuje go</small>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-listen-count" />
+              <span class="toggle-slider"></span>
+            </label>
           </div>
         </div>
 
@@ -1565,6 +1575,9 @@
           <button id="lyrics-about-btn" class="panel-action-btn" type="button" title="O wykonawcy" data-i18n-title="lyrics.about" disabled>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-3.6 3.4-5.6 7-5.6s6.4 2 7 5.6"/></svg>
           </button>
+          <button id="lyrics-credits-btn" class="panel-action-btn" type="button" title="O utworze" data-i18n-title="lyrics.credits" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.1"/></svg>
+          </button>
         </div>
       </div>
       <div id="lyrics-progress" hidden><i></i></div>
@@ -1584,7 +1597,7 @@
           <span id="lyrics-offset"></span>
           <button id="lyrics-genius" class="panel-action-btn" type="button" data-i18n="lyrics.genius" data-i18n-mode="text" disabled>Szukaj w Genius</button>
         </div>
-        <div id="lyrics-source" data-i18n="lyrics.source" data-i18n-mode="text">Teksty z otwartej bazy LRCLIB, album z otwartej bazy MusicBrainz. Do wyszukania wysyłany jest tytuł, wykonawca i długość utworu.</div>
+        <div id="lyrics-source" data-i18n="lyrics.source" data-i18n-mode="text">Teksty z otwartej bazy LRCLIB, album i twórcy z otwartej bazy MusicBrainz. Do wyszukania wysyłany jest tytuł, wykonawca i długość utworu.</div>
       </div>
     </div>
 
@@ -1849,6 +1862,7 @@
   <script src="presence.js"></script>
   <script src="memorial.js"></script>
   <script src="lyrics.js"></script>
+  <script src="listens.js"></script>
   <script src="extras.js"></script>
   <script src="tools.js"></script>
   <script src="daily.js"></script>

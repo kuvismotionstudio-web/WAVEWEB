@@ -41,6 +41,9 @@ anywhere.
   mechanism.
 - **Data of extensions, user scripts and styles** you install.
 - **Blocking statistics** for ads and trackers.
+- **Song listen count**: the title, artist and number of listens of music played in
+  ordinary tabs (never private ones). It can be switched off in the settings, and
+  clearing the browsing history clears it.
 
 Private tabs save no history, and their cookies and site data are gone when they
 are closed.
@@ -70,6 +73,7 @@ this list. The requests carry no cookies and no user identifier.
 | Installing extensions | Google (Chrome Web Store) | The ID of the extension being downloaded. |
 | Leaked-password check (WavePass) | Have I Been Pwned (api.pwnedpasswords.com) | The first 5 characters of the password's SHA-1 hash. The password itself and its full hash never leave the computer. |
 | Song lyrics | LRCLIB (lrclib.net), MusicBrainz | The title, artist and length of the song, while the lyrics panel is open. In a private tab the browser asks first. |
+| "About the song" card | MusicBrainz; Wikidata, Wikipedia | To MusicBrainz: the song's title and artist and the IDs of its recording, album and composition in that database. To Wikidata and Wikipedia: the song's Wikidata ID and, when you click a name, that name or the person's MusicBrainz ID. All of it only after you click the button; in a private tab only once you have allowed the lyrics search. |
 | "About the artist" card | Wikidata, Wikipedia | The artist's name or their MusicBrainz ID, only after you click the button. |
 | Built-in AI assistant | Hugging Face Hub | A one-time download of the chosen model. Conversations and page content are processed on your computer and go nowhere. |
 | Cloud AI assistant (after you enter your own API key) | the provider you choose: Anthropic, OpenAI, Google, Mistral, xAI, DeepSeek, Groq, OpenRouter or your own server | Your questions and the content of the page you ask about. The chosen provider's terms apply. |

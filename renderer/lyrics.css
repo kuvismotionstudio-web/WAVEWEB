@@ -183,9 +183,11 @@ html.ww-wow #panel-lyrics.open #lyrics-memorial.lit .ly-glow { animation: lyGlow
   72% { opacity: 0.6; scale: 0.94; }
 }
 #panel-lyrics #lyrics-actions { flex: none; display: flex; flex-direction: column; gap: 6px; }
-#panel-lyrics #lyrics-about-btn:disabled { opacity: 0.35; cursor: default; }
+#panel-lyrics #lyrics-about-btn:disabled,
+#panel-lyrics #lyrics-credits-btn:disabled { opacity: 0.35; cursor: default; }
 #panel-lyrics #lyrics-edit,
-#panel-lyrics #lyrics-about-btn {
+#panel-lyrics #lyrics-about-btn,
+#panel-lyrics #lyrics-credits-btn {
   flex: none;
   width: 30px;
   height: 30px;
@@ -196,7 +198,8 @@ html.ww-wow #panel-lyrics.open #lyrics-memorial.lit .ly-glow { animation: lyGlow
   cursor: pointer;
 }
 #panel-lyrics #lyrics-edit.active,
-#panel-lyrics #lyrics-about-btn.active { background: rgba(var(--accent-rgb), 0.22); color: var(--text-1); border-color: rgba(var(--accent-rgb), 0.4); }
+#panel-lyrics #lyrics-about-btn.active,
+#panel-lyrics #lyrics-credits-btn.active { background: rgba(var(--accent-rgb), 0.22); color: var(--text-1); border-color: rgba(var(--accent-rgb), 0.4); }
 
 /* how far into the song the music is */
 #panel-lyrics #lyrics-progress {
@@ -256,6 +259,8 @@ html.ww-wow #panel-lyrics #lyrics-about > * { animation: lyAboutIn 0.4s cubic-be
   line-height: 1.5;
 }
 #panel-lyrics .ly-ab-msg > button { margin-top: 14px; cursor: pointer; }
+#panel-lyrics .ly-ab-msg-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+#panel-lyrics .ly-ab-msg-btns > button { cursor: pointer; }
 #panel-lyrics .ly-ab-card { display: flex; flex-direction: column; gap: 12px; max-width: 46em; }
 #panel-lyrics .ly-ab-img {
   align-self: flex-start;
@@ -279,6 +284,52 @@ html.ww-wow #panel-lyrics #lyrics-about > * { animation: lyAboutIn 0.4s cubic-be
 #panel-lyrics .ly-ab-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
 #panel-lyrics .ly-ab-foot > button { cursor: pointer; }
 #panel-lyrics .ly-ab-src { font-size: 11px; color: var(--text-3); }
+/* "About the song": who wrote, produced, played and mixed it, group by group */
+#panel-lyrics .ly-cr-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; }
+#panel-lyrics .ly-cr-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(var(--accent-rgb)); }
+#panel-lyrics .ly-cr-date { font-size: 12.5px; color: var(--text-2); }
+#panel-lyrics .ly-cr-group { display: flex; flex-direction: column; }
+#panel-lyrics .ly-cr-group > h4 { margin: 6px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
+#panel-lyrics .ly-cr-row { display: flex; align-items: baseline; gap: 4px 14px; padding: 7px 0; border-top: 1px solid var(--border, rgba(255, 255, 255, 0.07)); }
+#panel-lyrics .ly-cr-name { flex: none; max-width: 62%; font-size: 14px; font-weight: 600; color: var(--text-1); overflow-wrap: anywhere; }
+#panel-lyrics .ly-cr-role { flex: 1; min-width: 0; text-align: right; font-size: 12.5px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
+#panel-lyrics .ly-cr-more { padding: 7px 0 0; font-size: 12px; color: var(--text-3); }
+/* a name opens that person's card */
+#panel-lyrics button.ly-cr-person { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: pointer; transition: color 0.15s; }
+#panel-lyrics button.ly-cr-person:hover { color: rgb(var(--accent-rgb)); text-decoration: underline; text-underline-offset: 3px; }
+#panel-lyrics button.ly-cr-person:focus-visible,
+#panel-lyrics button.ly-cr-link:focus-visible { outline: 2px solid rgba(var(--accent-rgb), 0.7); outline-offset: 2px; border-radius: 4px; }
+#panel-lyrics button.ly-cr-link { padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: rgb(var(--accent-rgb)); cursor: pointer; }
+#panel-lyrics button.ly-cr-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+#panel-lyrics .ly-cr-back { align-self: flex-start; cursor: pointer; }
+#panel-lyrics .ly-cr-article { display: flex; flex-direction: column; gap: 6px; }
+#panel-lyrics .ly-cr-under { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+#panel-lyrics .ly-cr-links { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+#panel-lyrics .ly-cr-links > button { cursor: pointer; }
+#panel-lyrics .ly-cr-others { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
+#panel-lyrics .ly-cr-others > b { color: var(--text-1); font-weight: 600; }
+#panel-lyrics .ly-cr-toggle { align-self: flex-start; margin-top: 8px; }
+#panel-lyrics .ly-cr-tracks { margin: 8px 0 0; padding: 0; list-style: none; }
+#panel-lyrics .ly-cr-tracks > li { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; font-size: 13px; color: var(--text-2); }
+#panel-lyrics .ly-cr-tracks > li.current { color: var(--text-1); font-weight: 700; }
+#panel-lyrics .ly-cr-tracks > li.current > .ly-cr-tn { color: rgb(var(--accent-rgb)); }
+#panel-lyrics .ly-cr-tn { flex: none; min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-3); }
+#panel-lyrics .ly-cr-tt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#panel-lyrics .ly-cr-tl { flex: none; font-variant-numeric: tabular-nums; color: var(--text-3); }
+#panel-lyrics .ly-cr-heard { border-color: rgba(var(--accent-rgb), 0.45); }
+/* over the whole window the cover's colours are behind the card: the faintest text would sink into them */
+#panel-lyrics.ly-full .ly-cr-group > h4,
+#panel-lyrics.ly-full .ly-cr-more,
+#panel-lyrics.ly-full .ly-cr-tn,
+#panel-lyrics.ly-full .ly-cr-tl,
+#panel-lyrics.ly-full .ly-cr .ly-ab-src { color: var(--text-2); }
+#panel-lyrics.ly-full .ly-cr-tracks > li { font-size: clamp(13px, 1.05vw, 16px); }
+#panel-lyrics.ly-full .ly-cr-others { font-size: clamp(12.5px, 1vw, 15.5px); }
+#panel-lyrics.ly-full .ly-cr-kicker { font-size: clamp(11px, 0.85vw, 13px); }
+#panel-lyrics.ly-full .ly-cr-date { font-size: clamp(12.5px, 1vw, 15.5px); }
+#panel-lyrics.ly-full .ly-cr-name { font-size: clamp(14px, 1.15vw, 18px); }
+#panel-lyrics.ly-full .ly-cr-role { font-size: clamp(12.5px, 1vw, 15.5px); }
+#panel-lyrics.ly-full .ly-cr-row { padding: 9px 0; }
 #panel-lyrics.ly-full #lyrics-about { padding: 12vh 6vw 10vh 2vw; }
 #panel-lyrics.ly-full .ly-ab-name { font-size: clamp(26px, 2.8vw, 44px); }
 #panel-lyrics.ly-full .ly-ab-desc { font-size: clamp(14px, 1.2vw, 18px); }

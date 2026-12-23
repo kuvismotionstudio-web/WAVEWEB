@@ -129,6 +129,8 @@ const GROUPS = [
     ['Tekst na pełnym ekranie', 'Duży tekst grającego utworu na całym oknie.', 'Full-screen lyrics', 'The lyrics of the playing song, large, across the whole window.'],
     ['Album utworu', 'Panel pokazuje album, z którego pochodzi utwór, albo że to singiel.', 'The song’s album', 'The panel shows the album a song comes from, or that it is a single.'],
     ['Karta o wykonawcy', 'Zdjęcie, krótki opis i link do Wikipedii.', 'Artist card', 'A picture, a short description and a link to Wikipedia.'],
+    ['Karta o utworze', 'Twórcy, gatunki, studio, sample, inne wersje i lista utworów z albumu, z bazy MusicBrainz.', 'Song card', 'Credits, genres, studio, samples, other versions and the album’s track list, from MusicBrainz.'],
+    ['Licznik odsłuchań', 'Ile razy słuchałeś utworu; liczone tylko na Twoim komputerze.', 'Listen count', 'How many times you have listened to a song; counted on your computer only.'],
     ['Tabliczka pamięci', 'Przy nieżyjących artystach panel pokazuje dyskretne „Ku pamięci”.', 'Memorial plate', 'For artists who have died, the panel shows a quiet “In memory”.'],
     ['Pomijanie sponsorów na YouTube', 'Przeskakuje wstawki sponsorowane; można dodać czołówki, zakończenia i autopromocję.', 'Sponsor skipping on YouTube', 'Skips sponsored segments; intros, outros and self-promotion can be added.'],
     ['Łapki w dół na YouTube', 'Szacowana liczba łapek w dół pod filmem. Domyślnie wyłączone.', 'Dislikes on YouTube', 'An estimated dislike count under the video. Off by default.'],

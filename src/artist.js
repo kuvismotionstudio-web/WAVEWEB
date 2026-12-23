@@ -58,6 +58,23 @@ const year = v => { const m = /^([+-])(\d{4,})-/.exec(v && v.time || ''); return
 const itemId = v => v && v.id && /^Q\d+$/.test(v.id) ? v.id : '';
 const named = (entity, langs) => { for (const l of langs) { const v = entity && entity.labels && entity.labels[l]; if (v && v.value) return v.value; } return ''; };
 
+// The opening of the entry's Wikipedia article, in the first of the languages that has one.
+async function summary(entity, langs, max) {
+  for (const l of langs) {
+    const link = entity && entity.sitelinks && entity.sitelinks[l + 'wiki'];
+    if (!link || !link.title) continue;
+    const page = await getJSON(`${WP(l)}/api/rest_v1/page/summary/${encodeURIComponent(link.title.replace(/ /g, '_'))}`);
+    if (!page || page.type === 'disambiguation' || !page.extract) continue;
+    return {
+      text: clean(page.extract, max),
+      image: page.thumbnail && /^https:\/\//.test(page.thumbnail.source || '') ? page.thumbnail.source : '',
+      url: page.content_urls && page.content_urls.desktop && /^https:\/\//.test(page.content_urls.desktop.page || '') ? page.content_urls.desktop.page : '',
+      wiki: l,
+    };
+  }
+  return { text: '', image: '', url: '', wiki: '' };
+}
+
 // { found: true, name, description, text, image, url, facts } or { found: false, reason }
 // reason: 'missing' (nobody by that name), 'ambiguous' (several), 'busy' (asked too
 // often, try in a moment), 'network'
@@ -109,18 +126,7 @@ async function about(query) {
     };
 
     // 3. the text and the picture, from the Wikipedia in the user's language when there is one
-    let text = '', image = '', url = '', wiki = '';
-    for (const l of langs) {
-      const link = entity.sitelinks && entity.sitelinks[l + 'wiki'];
-      if (!link || !link.title) continue;
-      const page = await getJSON(`${WP(l)}/api/rest_v1/page/summary/${encodeURIComponent(link.title.replace(/ /g, '_'))}`);
-      if (!page || page.type === 'disambiguation' || !page.extract) continue;
-      text = clean(page.extract, 900);
-      image = page.thumbnail && /^https:\/\//.test(page.thumbnail.source || '') ? page.thumbnail.source : '';
-      url = page.content_urls && page.content_urls.desktop && /^https:\/\//.test(page.content_urls.desktop.page || '') ? page.content_urls.desktop.page : '';
-      wiki = l;
-      break;
-    }
+    const { text, image, url, wiki } = await summary(entity, langs, 900);
     const description = clean((entity.descriptions && (entity.descriptions[lang] || entity.descriptions.en) || {}).value, 160);
     result = { found: true, name: clean(named(entity, langs), 120) || name, description, text, image, url, wiki, facts };
   } catch (err) {
@@ -131,4 +137,28 @@ async function about(query) {
   return result;
 }
 
-module.exports = { about };
+// The song's own Wikipedia article, for "About the song". Which entry it is comes
+// from MusicBrainz (the composition's link to Wikidata), so nothing is searched
+// for by name and nothing is guessed.
+// { found: true, text, url, wiki } or { found: false, reason: 'missing' | 'busy' | 'network' }
+async function song(query) {
+  const id = /^Q\d{1,12}$/.test(String(query && query.qid || '')) ? query.qid : '';
+  const lang = query && query.lang === 'pl' ? 'pl' : 'en';
+  const langs = lang === 'en' ? ['en', 'pl'] : [lang, 'en'];
+  if (!id) return { found: false, reason: 'missing' };
+  const key = 'song|' + lang + '|' + id;
+  if (cache.has(key)) return cache.get(key);
+  let result;
+  try {
+    const entity = (await entities([id], 'sitelinks', langs))[id];
+    const { text, url, wiki } = await summary(entity, langs, 700);
+    result = text ? { found: true, text, url, wiki } : { found: false, reason: 'missing' };
+  } catch (err) {
+    return { found: false, reason: err && err.busy ? 'busy' : 'network' };
+  }
+  cache.set(key, result);
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+  return result;
+}
+
+module.exports = { about, song };
