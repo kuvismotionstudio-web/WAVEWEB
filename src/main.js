@@ -706,6 +706,8 @@ function createWindow() {
     if (isMainFrame && !isInPlace) endIncognitoSession();
   });
   mainWindow.on('closed', endIncognitoSession);
+  // a menu of the UI does not outlive the window going to the background
+  mainWindow.on('blur', uiDismiss);
   // tab windows never outlive the main window, however it was closed
   mainWindow.on('closed', () => closePopouts());
 
@@ -1526,6 +1528,11 @@ function isBrowserShortcut(input, ctrl, key) {
   return PAGE_SHORTCUTS_CTRL.has(key);
 }
 
+// Tells the browser UI to close the menu it has open (if any).
+function uiDismiss() {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('ui-dismiss');
+}
+
 // popout: the window of a page that lives outside the tabs (see "A tab in its
 // own window"); its keys stay in that window instead of going to the main UI.
 function configureWebview(wc, popout) {
@@ -1555,6 +1562,8 @@ function configureWebview(wc, popout) {
     if (popout) { popoutKey(popout, wc, event, input); return; }
     const ctrl = input.control || input.meta;
     const key = (input.key || '').toLowerCase();
+    // Escape pressed in a page closes a menu of the UI too (the page still gets the key)
+    if (key === 'escape') uiDismiss();
     const sendToUi = () => {
       event.preventDefault();
       mainWindow?.webContents.send('webview-shortcut', {
@@ -1707,8 +1716,10 @@ ipcMain.handle('capture-thumb', async (e, webviewId) => {
 ipcMain.handle('capture-page', async (e, webviewId) => {
   try {
     const wc = webContents.fromId(webviewId);
-    if (!wc) return null;
-    const image = await wc.capturePage({ x: 0, y: 0, width: 1280, height: 720 });
+    if (!wc || wc.isDestroyed()) return null;
+    // a page that is not on screen never answers: give up instead of waiting for ever
+    const image = await Promise.race([wc.capturePage({ x: 0, y: 0, width: 1280, height: 720 }), new Promise(r => setTimeout(() => r(null), 1500))]);
+    if (!image || image.isEmpty()) return null;
     return image.toDataURL({ mimeType: 'image/jpeg', quality: 0.7 });
   } catch (_) {
     return null;
@@ -2909,6 +2920,22 @@ ipcMain.handle('lyrics-song-article', async (e, query) => {
   try { return await require('./artist').song(query); }
   catch (_) { return { found: false, reason: 'network' }; }
 });
+// What Genius knows about the song, asked with the user's own key (src/genius.js).
+// The key is set in the settings and stays in this process.
+const genius = require('./genius')({ userDataPath });
+const fromUi = e => !!mainWindow && e.sender === mainWindow.webContents;
+ipcMain.handle('lyrics-genius', async (e, query) => {
+  if (!fromUi(e)) return { found: false, reason: 'missing' };
+  try { return await genius.song(query); }
+  catch (_) { return { found: false, reason: 'network' }; }
+});
+ipcMain.handle('genius-key-status', e => (fromUi(e) ? genius.status() : { canStore: false, set: false, hint: '' }));
+ipcMain.handle('genius-key-set', async (e, value) => {
+  if (!fromUi(e)) return { ok: false, reason: 'format' };
+  try { return await genius.setKey(value); }
+  catch (_) { return { ok: false, reason: 'write' }; }
+});
+ipcMain.handle('genius-key-clear', e => fromUi(e) && genius.clearKey());
 // How many times a song was listened to: a local count (src/listens.js)
 const listens = require('./listens')({ file: path.join(userDataPath, 'listens.json'), loadJSON, saveJSON });
 ipcMain.handle('listens-add', (e, song) => (mainWindow && e.sender === mainWindow.webContents ? listens.add(song) : 0));

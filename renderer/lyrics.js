@@ -35,7 +35,7 @@
   const stage = $('lyrics-stage');
   // kind: 'artist' (who the artist is) or 'song' (who made the song)
   // info: the song card's answer, kept while one of its people is looked at (person)
-  const A = { open: false, kind: 'artist', artist: '', song: '', info: null, person: '', req: 0, missed: false };
+  const A = { open: false, kind: 'artist', artist: '', song: '', info: null, person: '', req: 0, missed: false, genius: false };
   const firstArtist = q => q && q.artist ? q.artist.split(/\s*,\s*|\s+&\s+|\s+x\s+|\s+(?:feat|ft)\.?\s+/i)[0].trim() : '';
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const wikiLang = () => LANG === 'pl' ? 'pl' : 'en';
@@ -609,6 +609,13 @@
     const date = creditsDate(info.date);
     if (date) head.append(make('span', 'ly-cr-date', tr('crReleased', { date })));
     card.append(head);
+    // MusicBrainz had nothing to say and the card stands on what Genius adds
+    if (info.lacking) {
+      const note = make('div', 'ly-cr-more ly-cr-lacking', info.lacking.text + ' ');
+      const b = info.lacking.button;
+      if (b) note.append(button(b.label, b.run, 'ly-cr-link'));
+      card.append(note);
+    }
 
     // genres, language, and how often it was listened to
     const chips = make('div', 'ly-ab-facts');
@@ -666,10 +673,16 @@
     for (const item of more.sampledBy || []) ties.push([named(item), tr('crSampledBy')]);
     if (ties.length) {
       const box = group(tr('crTies'));
+      box.classList.add('ly-cr-ties');
       for (const [left, right] of ties) box.append(row(left, right));
       if (more.sampledByMore) box.append(make('div', 'ly-cr-more', tr('crMore', { n: more.sampledByMore })));
       card.append(box);
     }
+
+    // what Genius adds, when the user has given their own key (src/genius.js)
+    const geniusBox = make('div', 'ly-cr-group ly-cr-genius');
+    geniusBox.hidden = true;
+    card.append(geniusBox);
 
     // the album: filled in when its answer comes
     const albumBox = make('div', 'ly-cr-group ly-cr-album');
@@ -692,8 +705,9 @@
     for (const item of more.links || []) {
       if (SITE_NAMES[item.kind] && /^https:\/\//.test(item.url)) links.append(button(SITE_NAMES[item.kind], () => openTab(item.url)));
     }
-    links.append(button('MusicBrainz', () => openTab('https://musicbrainz.org/recording/' + info.id)));
+    if (info.id) links.append(button('MusicBrainz', () => openTab('https://musicbrainz.org/recording/' + info.id)));
     linkBox.append(links);
+    linkBox.hidden = !links.children.length;
     card.append(linkBox);
 
     const foot = make('div', 'ly-ab-foot');
@@ -706,7 +720,8 @@
     });
     foot.append(copy);
     const isrc = more.isrcs && more.isrcs.length ? ' ' + tr('crIsrc', { code: more.isrcs.join(', ') }) : '';
-    foot.append(make('span', 'ly-ab-src', tr('crSource') + isrc));
+    if (!info.lacking) foot.append(make('span', 'ly-ab-src', tr('crSource') + isrc));
+    foot.hidden = !!info.lacking;   // nothing to copy until Genius has answered
     card.append(foot);
     aboutEl.replaceChildren(card);
     aboutEl.scrollTop = scroll;
@@ -715,6 +730,86 @@
     if (more.qid) creditsArticle(article, more.qid, req);
     if (S.release && S.release.kind) creditsAlbum(albumBox, req);
     if (more.workId) creditsVersions(versionsBox, versionsRest, req);
+    if (A.genius) creditsGenius(geniusBox, req, info);
+  }
+
+  // Genius's part of the card: its description of the song, the people and ties
+  // MusicBrainz has not named, and how often the song's page was read. A name
+  // opens that person's card like any other; Genius gives no id to tell two
+  // people of one name apart, so such a name gets no card (src/artist.js).
+  const GENIUS_ROWS = 16;
+  const same = s => plain(s) || String(s || '').trim().toLowerCase();
+  async function creditsGenius(box, req, info) {
+    const song = creditsSong();
+    if (!song) return;
+    const lacking = info.lacking;
+    const line = (text, cls = 'ly-cr-more') => { const el = make('div', cls, text); box.append(el); return el; };
+    box.replaceChildren(make('h4', '', 'Genius'));
+    if (lacking) { line(tr('gnLoading')); box.hidden = false; }
+    let res = null;
+    try { res = await window.electronAPI.lyricsGenius(song); } catch (_) {}
+    if (!current(req) || !box.isConnected) return;
+    box.replaceChildren(make('h4', '', 'Genius'));
+    const reason = !res ? 'network' : res.found ? (res.some ? '' : 'missing') : res.reason;
+    if (reason === 'missing' || reason === 'nokey') {
+      box.hidden = true;
+      // neither of the two knows the song: what MusicBrainz said is the whole answer
+      if (lacking) cardMessage(lacking.text, lacking.button);
+      return;
+    }
+    box.hidden = false;
+    if (reason === 'auth') return void line(tr('gnAuth'));
+    if (reason === 'limit') return void line(tr('gnLimit'));
+    if (reason) {
+      const failed = line(tr('gnFailed') + ' ');
+      failed.append(button(tr('crRetry'), () => creditsGenius(box, req, info), 'ly-cr-link'));
+      return;
+    }
+
+    if (res.text) {
+      box.append(make('p', 'ly-ab-text', res.text));
+      const under = make('div', 'ly-cr-under');
+      if (res.url) under.append(button(tr('gnRead'), () => openTab(res.url), 'ly-cr-link'));
+      under.append(make('span', 'ly-ab-src', tr('gnTextSrc')));
+      box.append(under);
+    }
+    // people MusicBrainz has named in the same part are not said twice
+    const have = key => new Set((info.groups && info.groups[key] || []).map(p => same(p.name)));
+    const rows = [];
+    const add = (names, role, known) => { for (const name of names || []) if (!known || !known.has(same(name))) rows.push([name, role]); };
+    add(res.writers, tr('crRwriter'), have('writers'));
+    add(res.producers, tr('crRproducer'), have('production'));
+    add(res.featured, tr('gnFeatured'), have('performers'));
+    for (const item of res.extra || []) add(item.names, item.label);
+    for (const [name, role] of rows.slice(0, GENIUS_ROWS)) {
+      const who = button(name, () => personShow({ name }), 'ly-cr-name ly-cr-person');
+      who.title = tr('crPersonOpen');
+      box.append(row(who, role));
+    }
+    const left = Math.max(0, rows.length - GENIUS_ROWS) + (res.extraMore || 0);
+    if (left) line(tr('crMore', { n: left }));
+
+    // the ties between songs that the card has not shown already
+    const card = box.closest('.ly-cr');
+    const shown = new Set([...card.querySelectorAll('.ly-cr-ties .ly-cr-name')].map(el => same(el.textContent.split(' – ')[0])));
+    for (const tie of res.ties || []) {
+      let skipped = 0;
+      for (const item of tie.songs) {
+        if (shown.has(same(item.title))) { skipped++; continue; }
+        box.append(row(named(item), tr('gnT_' + tie.kind)));
+      }
+      if (tie.more && skipped < tie.songs.length) line(tr('crMore', { n: tie.more }));
+    }
+    if (res.place && !(info.more && info.more.places || []).length) box.append(row(tr('gnPlace'), res.place));
+    if (res.released && !info.date) box.append(row(tr('gnReleased'), creditsDate(res.released)));
+    if (res.views) box.append(row(tr('gnViews'), res.views.toLocaleString(LANG === 'pl' ? 'pl-PL' : 'en-GB')));
+
+    const foot = make('div', 'ly-cr-under ly-cr-gfoot');
+    if (res.url && !res.text) foot.append(button(tr('gnOpen'), () => openTab(res.url), 'ly-cr-link'));
+    foot.append(make('span', 'ly-ab-src', tr('gnSource')));
+    box.append(foot);
+    if (res.url) box.dataset.url = res.url;
+    card.querySelector('.ly-ab-foot').hidden = false;
   }
 
   // "Your listens: 12", from the count kept on this computer (renderer/listens.js)
@@ -826,7 +921,10 @@
         lines.push([...el.children].map(c => c.textContent).filter(Boolean).join(' – '));
       }
     }
-    lines.push('', 'MusicBrainz: https://musicbrainz.org/recording/' + info.id);
+    lines.push('');
+    if (info.id) lines.push('MusicBrainz: https://musicbrainz.org/recording/' + info.id);
+    const genius = aboutEl.querySelector('.ly-cr-genius');
+    if (genius && !genius.hidden && genius.dataset.url) lines.push('Genius: ' + genius.dataset.url);
     return lines.join('\n');
   }
 
@@ -859,15 +957,49 @@
     if (!song && A.song !== WAITING) return cardMessage(tr('crMissing'));
     cardMessage(tr('crLoading'));
     if (!song) return;   // asked once the lyrics have been looked for (aboutSync)
-    let res = null;
-    try { res = await window.electronAPI.lyricsCredits(song); } catch (_) {}
+    // has the user given a Genius key? (asked each time: it may have been set or removed since)
+    // With a key Genius is asked at once, beside MusicBrainz, which may take long when
+    // it is busy: its answer is then at hand the moment the card is drawn.
+    const hasKey = window.electronAPI.geniusStatus().then(s => !!(s && s.set), () => false);
+    hasKey.then(on => { if (on) window.electronAPI.lyricsGenius(song).catch(() => {}); });
+    const [res, genius] = await Promise.all([window.electronAPI.lyricsCredits(song).catch(() => null), hasKey]);
     if (req !== A.req || !A.open || A.kind !== 'song') return;
+    A.genius = genius;
     if (res && res.found) return creditsCard(res);
     const reason = res && res.reason;
-    if (reason === 'empty') return cardMessage(tr('crEmpty'), res.id && { label: tr('crOpen'), run: () => openTab('https://musicbrainz.org/recording/' + res.id) });
-    if (reason === 'missing') return cardMessage(tr('crMissing'));
-    cardMessage(tr('crNetwork'), { label: tr('crRetry'), run: creditsLoad });
+    const lacking = reason === 'empty' ? { text: tr('crEmpty'), button: res.id && { label: tr('crOpen'), run: () => openTab('https://musicbrainz.org/recording/' + res.id) } }
+      : reason === 'missing' ? { text: tr('crMissing') }
+      : { text: tr('crNetwork'), button: { label: tr('crRetry'), run: creditsLoad } };
+    // with a key the card is drawn all the same: Genius may know what MusicBrainz does not
+    if (genius) return creditsCard({ found: false, id: res && res.id || '', groups: {}, more: {}, lacking });
+    cardMessage(lacking.text, lacking.button);
   }
+
+  /* ---------- The user's own Genius key (Settings → Integrations) ---------- */
+  const keyInput = $('genius-key-input'), keyStatus = $('genius-key-status');
+  async function geniusRefresh() {
+    let s = null;
+    try { s = await window.electronAPI.geniusStatus(); } catch (_) {}
+    keyStatus.textContent = s && s.set ? t('integ.geniusSet', { hint: s.hint }) : t('integ.geniusNone');
+    $('genius-key-remove').hidden = !(s && s.set);
+  }
+  $('genius-key-save').addEventListener('click', async () => {
+    const value = keyInput.value;
+    if (!value.trim()) return;
+    keyInput.value = '';
+    keyStatus.textContent = t('integ.geniusChecking');
+    let res = null;
+    try { res = await window.electronAPI.geniusKeySet(value); } catch (_) {}
+    await geniusRefresh();
+    showToast(res && res.ok ? t(res.checked ? 'integ.geniusSaved' : 'integ.geniusUnchecked') : t('integ.geniusBad_' + (res && res.reason || 'write')), 4000);
+  });
+  $('genius-key-remove').addEventListener('click', async () => {
+    try { await window.electronAPI.geniusKeyClear(); } catch (_) {}
+    await geniusRefresh();
+  });
+  keyInput.addEventListener('keydown', e => { if (e.key === 'Enter') $('genius-key-save').click(); });
+  // the texts are in (at start-up, and again when the language changes): the line says how things stand
+  window.addEventListener('i18n-applied', geniusRefresh);
 
   async function lookup(query) {
     if (!query || !query.title) return;

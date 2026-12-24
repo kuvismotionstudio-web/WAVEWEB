@@ -1091,7 +1091,7 @@
           </div>
         </div>
 
-        <!-- INTEGRATIONS: YouTube helpers (renderer/youtube.js), Discord status (renderer/presence.js), listen count (renderer/listens.js) -->
+        <!-- INTEGRATIONS: YouTube helpers (renderer/youtube.js), Discord status (renderer/presence.js), listen count (renderer/listens.js), the user's Genius key (renderer/lyrics.js, src/genius.js) -->
         <div class="settings-section" data-category="integrations">
           <div class="settings-section-title" data-i18n="settings.secIntegrations" data-i18n-mode="text">Integracje ze stronami</div>
           <div class="settings-row">
@@ -1180,6 +1180,18 @@
               <input type="checkbox" id="setting-listen-count" />
               <span class="toggle-slider"></span>
             </label>
+          </div>
+          <div class="settings-row ai-key-row">
+            <div class="settings-label">
+              <span data-i18n="integ.genius" data-i18n-mode="text">Własny klucz Genius (opcjonalnie)</span>
+              <small data-i18n="integ.geniusSub" data-i18n-mode="text">Z kluczem karta „O utworze” dokłada opis, twórców i sample z Genius. Załóż darmowe konto na genius.com/api-clients, utwórz klienta API i wklej tu „Client Access Token”. Genius pozwala na to tylko do użytku niekomercyjnego. Klucz jest szyfrowany na tym komputerze i trafia wyłącznie do Genius, razem z tytułem i wykonawcą utworu</small>
+              <small id="genius-key-status" class="genius-key-status">Brak klucza</small>
+            </div>
+            <div class="ai-key-form">
+              <input id="genius-key-input" type="password" class="settings-input" placeholder="Client Access Token" autocomplete="off" spellcheck="false" maxlength="140" />
+              <button id="genius-key-save" class="panel-action-btn" data-i18n="common.save" data-i18n-mode="text">Zapisz</button>
+              <button id="genius-key-remove" class="panel-action-btn" hidden data-i18n="common.remove" data-i18n-mode="text">Usuń</button>
+            </div>
           </div>
         </div>
 
@@ -1790,12 +1802,7 @@
   <!-- ===== TAB PREVIEW TOOLTIP ===== -->
   <div id="tab-preview" class="tab-preview hidden">
     <div class="tp-image-wrap">
-      <img id="tab-preview-img" class="tp-image" />
-      <div class="tp-loading">
-        <div class="tp-loading-dot"></div>
-        <div class="tp-loading-dot"></div>
-        <div class="tp-loading-dot"></div>
-      </div>
+      <img id="tab-preview-img" class="tp-image" alt="" />
       <div class="tp-sleep" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
         <b data-i18n="tabSleep.previewTitle" data-i18n-mode="text">Karta uśpiona</b>

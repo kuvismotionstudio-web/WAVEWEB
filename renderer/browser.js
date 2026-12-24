@@ -5259,8 +5259,52 @@ function esc(str) {
 
 // ===== GENERIC CONTEXT MENU =====
 let _ctxActiveEl = null;
+let _ctxDismiss = null;   // closes the menu that is open now and takes its listeners away
+
+// Closes the open menu, if there is one. Escape pressed in a web page and the
+// window losing focus never reach this document; the main process reports
+// them and they end up here.
+function ctxDismiss(instant) { if (_ctxDismiss) _ctxDismiss(instant); }
+window.electronAPI.on('ui-dismiss', () => ctxDismiss());
+
+// A web page is another process: a mouse press on it is never seen by this
+// document, so a menu could not close on it. While a menu is open the pages
+// therefore take no mouse input (body.ctx-open in style.css) and the press
+// lands on the box behind the page. It closes the menu like any other press,
+// and is then handed on to the page here - pressed, dragged and released at
+// the same points - so the click that closes a menu still does its job, the
+// way it does with a Windows menu.
+function ctxPassToPage(e) {
+  if (e.button > 2 || !e.target || !e.target.contains) return;
+  const wv = [...document.querySelectorAll('webview')].find(w => {
+    if (!e.target.contains(w)) return false;   // something of the UI lies on top of the page there
+    const r = w.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
+  });
+  if (!wv || typeof wv.sendInputEvent !== 'function') return;
+  e.preventDefault();   // the press must not take the keyboard focus out of the page
+  const button = ['left', 'middle', 'right'][e.button];
+  const send = (type, ev, more, held) => {
+    const r = wv.getBoundingClientRect();
+    const modifiers = [ev.shiftKey && 'shift', ev.ctrlKey && 'control', ev.altKey && 'alt', ev.metaKey && 'meta', held && button + 'ButtonDown'].filter(Boolean);
+    try { wv.sendInputEvent({ type, x: Math.round(ev.clientX - r.left), y: Math.round(ev.clientY - r.top), modifiers, ...more }); } catch (_) {}
+  };
+  if (document.activeElement !== wv) { try { wv.focus(); } catch (_) {} }
+  send('mouseMove', e);
+  send('mouseDown', e, { button, clickCount: 1 }, true);
+  const move = ev => send('mouseMove', ev, null, true);
+  const up = ev => {
+    if (ev.button !== e.button) return;
+    window.removeEventListener('mousemove', move, true);
+    window.removeEventListener('mouseup', up, true);
+    send('mouseUp', ev, { button, clickCount: 1 });
+  };
+  window.addEventListener('mousemove', move, true);
+  window.addEventListener('mouseup', up, true);
+}
 
 function createContextMenu(items, x, y, opts = {}) {
+  ctxDismiss('now');
   document.querySelectorAll('.ctx-menu, .ctx-submenu').forEach(el => el.remove());
 
   const menu = document.createElement('div');
@@ -5270,6 +5314,7 @@ function createContextMenu(items, x, y, opts = {}) {
   menu.setAttribute('role', 'menu');
 
   const allButtons = [];
+  const subs = new Set();   // the submenu boxes of this menu that are on screen
 
   // Optional smart header
   if (opts.header) {
@@ -5380,6 +5425,7 @@ function createContextMenu(items, x, y, opts = {}) {
         _ctxStack.push(subEl);
         buildItems(subEl, item.submenu);
         document.body.appendChild(subEl);
+        subs.add(subEl);
         requestAnimationFrame(() => {
           // sizes from the layout, not from the box on screen: the menu may still be growing in
           const rr = { width: subEl.offsetWidth, height: subEl.offsetHeight };
@@ -5389,7 +5435,7 @@ function createContextMenu(items, x, y, opts = {}) {
       }
       function hideSub() {
         if (subTimeout) clearTimeout(subTimeout);
-        subTimeout = setTimeout(() => { if (subEl) { subEl.remove(); subEl = null; _ctxStack.pop(); } }, 150);
+        subTimeout = setTimeout(() => { if (subEl) { subEl.remove(); subs.delete(subEl); subEl = null; _ctxStack.pop(); } }, 150);
       }
       btn.addEventListener('mouseenter', () => { if (subTimeout) clearTimeout(subTimeout); showSub(); });
       btn.addEventListener('mouseleave', hideSub);
@@ -5455,25 +5501,41 @@ function createContextMenu(items, x, y, opts = {}) {
     menu.style.transformOrigin = `${Math.round(ox)}px ${Math.round(oy)}px`;
   });
 
+  // instant: true = no closing animation; 'now' = taken away at once (another menu is about to open)
+  let closed = false;
   function closeMenu(instant) {
-    menu.classList.add('closing');
-    const t = instant ? 0 : 120;
+    if (closed) return;
+    closed = true;
+    if (_ctxDismiss === closeMenu) _ctxDismiss = null;
+    document.body.classList.remove('ctx-open');
     window.removeEventListener('keydown', onKey);
-    setTimeout(() => { menu.remove(); document.querySelectorAll('.ctx-submenu').forEach(s => s.remove()); _ctxActiveEl = null; }, t);
+    document.removeEventListener('mousedown', onOutside, true);
+    document.removeEventListener('wheel', onWheel, true);
+    const gone = () => {
+      menu.remove();
+      subs.forEach(s => s.remove());
+      subs.clear();
+      // only this menu's own highlight: another menu may be open by now
+      if (_ctxActiveEl && allButtons.includes(_ctxActiveEl)) _ctxActiveEl = null;
+    };
+    if (instant === 'now') { gone(); return; }
+    menu.classList.add('closing');
+    setTimeout(gone, instant ? 0 : 120);
   }
+  _ctxDismiss = closeMenu;
+  document.body.classList.add('ctx-open');
 
-  const close = (e) => {
-    if (e && e.button === 2) return;
+  // A press of any mouse button outside the menu closes it; so does the wheel
+  // (the pages do not scroll while they take no mouse input).
+  const inMenu = e => !!(e.target && e.target.closest && e.target.closest('.ctx-menu, .ctx-submenu'));
+  const onOutside = (e) => {
+    if (inMenu(e)) return;
     closeMenu();
-    document.removeEventListener('click', close);
-    document.removeEventListener('contextmenu', close);
-    window.removeEventListener('blur', close);
+    ctxPassToPage(e);
   };
-  setTimeout(() => {
-    document.addEventListener('click', close);
-    document.addEventListener('contextmenu', close);
-    window.removeEventListener('blur', close);
-  }, 0);
+  const onWheel = (e) => { if (!inMenu(e)) closeMenu(); };
+  document.addEventListener('mousedown', onOutside, true);
+  document.addEventListener('wheel', onWheel, { capture: true, passive: true });
 
   function onKey(e) {
     const enabled = allButtons.filter(b => !b.disabled);
@@ -7805,7 +7867,6 @@ window.electronAPI.onUserScriptsStatus?.(() => {
     tabPreviewEl.classList.toggle('is-sleeping', !!tab.sleeping);
     if (tab.sleeping) {
       tabPreviewImg.style.opacity = '0';
-      tabPreviewEl.querySelector('.tp-loading').style.display = 'none';
       tabPreviewEl.querySelector('.tp-sleep-sub').textContent = tab.sleepMemKB > 0
         ? t('tabSleep.previewMem', { mem: fmtMem(tab.sleepMemKB) })
         : t('tabSleep.previewWake');
@@ -7815,23 +7876,25 @@ window.electronAPI.onUserScriptsStatus?.(() => {
 
     if (mode === 'text') { tabPreviewEl.classList.remove('hidden'); return; }
 
-    // Show loading dots, hide image
-    tabPreviewImg.style.opacity = '0';
-    tabPreviewEl.querySelector('.tp-loading').style.display = 'flex';
-    tabPreviewEl.classList.remove('hidden');
-
-    // Capture webview thumbnail via IPC
-    const wvId = tab.webview.getWebContentsId?.();
-    if (!wvId) { hideTabPreview(); return; }
-
-    window.electronAPI.capturePage(wvId).then(dataUrl => {
-      if (activePreviewTab !== id || !dataUrl) return;
-      tabPreviewImg.src = dataUrl;
+    // A page that is not on screen is not painted, so it cannot be captured
+    // now (asking for a capture never got an answer, and the preview waited
+    // for ever). The picture is the one kept when the tab was last on screen
+    // (canvasRememberTab, on leaving a tab), as long as the tab is still on
+    // that site. A tab that has no picture yet - opened in the background and
+    // never looked at - shows its title and address only.
+    const kept = tab.thumb && tab.thumb.src && sameSite(tab.thumb.url, tab.url) ? tab.thumb.src : '';
+    if (kept) {
+      if (tabPreviewImg.getAttribute('src') !== kept) tabPreviewImg.src = kept;
       tabPreviewImg.style.opacity = '1';
-      tabPreviewEl.querySelector('.tp-loading').style.display = 'none';
-    }).catch(() => {
-      hideTabPreview();
-    });
+    } else {
+      tabPreviewImg.style.opacity = '0';
+      tabPreviewEl.classList.add('tp-text');
+    }
+    tabPreviewEl.classList.remove('hidden');
+  }
+
+  function sameSite(a, b) {
+    try { return new URL(a).host === new URL(b).host; } catch (_) { return false; }
   }
 
   function hideTabPreview() {

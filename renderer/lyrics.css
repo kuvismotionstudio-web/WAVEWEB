@@ -245,6 +245,8 @@ html.ww-wow #panel-lyrics.open #lyrics-memorial.lit .ly-glow { animation: lyGlow
   padding: 8px 20px 28px;
 }
 #panel-lyrics #lyrics-about[hidden] { display: none; }
+/* the card's parts are flex boxes, which would show through their own "hidden" */
+#panel-lyrics #lyrics-about [hidden] { display: none; }
 #panel-lyrics #lyrics-stage.ly-about-open #lyrics-body,
 #panel-lyrics #lyrics-stage.ly-about-open #lyrics-follow { visibility: hidden; }
 #panel-lyrics #lyrics-stage.ly-about-open #lyrics-body .ly-w,
@@ -304,6 +306,11 @@ html.ww-wow #panel-lyrics #lyrics-about > * { animation: lyAboutIn 0.4s cubic-be
 #panel-lyrics .ly-cr-back { align-self: flex-start; cursor: pointer; }
 #panel-lyrics .ly-cr-article { display: flex; flex-direction: column; gap: 6px; }
 #panel-lyrics .ly-cr-under { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+#panel-lyrics .ly-cr-genius > .ly-ab-text { margin-top: 2px; }
+#panel-lyrics .ly-cr-genius > .ly-cr-under { margin: 6px 0 4px; }
+#panel-lyrics .ly-cr-genius > .ly-cr-gfoot { margin: 8px 0 0; }
+#panel-lyrics .ly-cr-lacking { padding: 0; font-size: 12.5px; line-height: 1.5; }
+.genius-key-status { display: block; margin-top: 4px; font-weight: 600; }
 #panel-lyrics .ly-cr-links { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
 #panel-lyrics .ly-cr-links > button { cursor: pointer; }
 #panel-lyrics .ly-cr-others { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
