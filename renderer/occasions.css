@@ -1,0 +1,138 @@
+/* ===== WAVEWEB — occasions: holidays and special days =====
+   The sky over the new tab page, a string of lights, a web in the corner and
+   the mark in the title bar. What flies (snow, hearts, confetti, bats,
+   fireworks) is drawn on a canvas by occasions.js; here is only what stands
+   still or sways. The lights twinkle and the spider swings by opacity and
+   transform alone, only while <html> carries "ww-wow" (animations fully on),
+   and the new tab page is display:none while a site is shown, so nothing here
+   runs behind a page. */
+
+/* A holder of no height stuck to the top of the scrolling page; the sky hangs
+   from it and is as tall as the visible part of the page (set by occasions.js). */
+#occ-sky-hold {
+  position: sticky;
+  top: 0;
+  flex: none;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+}
+#occ-sky {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+#occ-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482990;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+#occ-sky > canvas,
+#occ-fx > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#occ-fx > canvas[hidden] { display: none; }
+#occ-garnish { position: absolute; inset: 0; }
+
+/* ---------- a string of lights across the top ---------- */
+.occ-lights {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  background-repeat: repeat-x;
+  background-size: 96px 44px;
+}
+.occ-lights > i {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat-x;
+  background-size: 384px 44px;
+}
+html.ww-wow .occ-lights > i {
+  will-change: opacity;
+  animation: occTwinkle 2.8s ease-in-out var(--dl) infinite both;
+}
+@keyframes occTwinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* ---------- a web in the corner ---------- */
+.occ-web {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 160px;
+  height: 160px;
+  color: rgba(var(--ink-rgb), 0.26);
+}
+.occ-web-net { position: absolute; inset: 0; width: 100%; height: 100%; }
+.occ-spider {
+  position: absolute;
+  top: 0;
+  right: 92px;
+  width: 22px;
+  height: 96px;
+  color: rgba(var(--ink-rgb), 0.5);
+  transform-origin: 50% 0;
+  background: linear-gradient(currentColor, currentColor) 50% 0 / 1px 76px no-repeat;
+}
+.occ-spider > svg { position: absolute; left: 0; bottom: 0; width: 22px; height: 22px; }
+html.ww-wow .occ-spider {
+  will-change: transform;
+  animation: occSwing 3.6s ease-in-out infinite alternate both;
+}
+@keyframes occSwing {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
+}
+
+/* ---------- the mark in the title bar ---------- */
+#occ-badge {
+  -webkit-app-region: no-drag;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--g1, var(--accent));
+  cursor: pointer;
+  transition: background 0.15s ease, scale 0.15s ease;
+}
+#occ-badge[hidden] { display: none; }
+#occ-badge svg { width: 15px; height: 15px; filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 60%, transparent)); }
+#occ-badge:hover { background: rgba(var(--ink-rgb), 0.09); scale: 1.08; }
+#occ-badge:active { scale: 0.94; }
+#occ-badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* white on a light bar would vanish: the bar's own text colour instead */
+html.occ-light #occ-badge { color: color-mix(in srgb, var(--g1, var(--accent)) 55%, var(--text-1)); }
+
+/* ---------- the greeting on an occasion ---------- */
+/* the colours of the day (set by the clock in browser.js) instead of the ones
+   for the time of day; on a light theme they are darkened to stay readable */
+#newtab-page #newtab-greet[data-occ] { --g1: var(--og1); --g2: var(--og2); }
+html.occ-light #newtab-page #newtab-greet[data-occ] {
+  --g1: color-mix(in srgb, var(--og1) 58%, #101018);
+  --g2: color-mix(in srgb, var(--og2) 58%, #101018);
+}
+/* a longer wish must not push the clock off a narrow page */
+#newtab-greet[data-occ] .greet-text { white-space: normal; }
+#newtab-greet[data-occ] .greet-sub { font-variant-numeric: tabular-nums; }

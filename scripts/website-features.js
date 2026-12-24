@@ -151,6 +151,7 @@ const GROUPS = [
     ['Paski przewijania', 'Cienkie, szerokie, w kolorze akcentu albo ukryte.', 'Scrollbars', 'Thin, wide, in the accent colour, or hidden.'],
     ['Tryb kompaktowy', 'Niższe paski kart i nawigacji, więcej miejsca na stronę.', 'Compact mode', 'Lower tab and navigation bars, more room for the page.'],
     ['Animacje', 'Pełne, ograniczone albo wyłączone.', 'Animations', 'Full, reduced, or off.'],
+    ['Okazje i święta', 'W Boże Narodzenie, Halloween, Nowy Rok i inne takie dni nowa karta wita życzeniami, a w tle pada śnieg, lecą nietoperze albo strzelają fajerwerki. Można wyłączyć.', 'Occasions and holidays', 'At Christmas, Halloween, New Year and on other such days the new tab page greets you with a wish, with snow, bats or fireworks in the background. Can be turned off.'],
     ['Wygląd kart incognito', 'Wyraźny zmienia kolor pasków, dyskretny zostawia je bez zmian.', 'Look of incognito tabs', 'Distinct changes the colour of the bars; discreet leaves them as they are.'],
   ] },
   { id: 'home', pl: 'Nowa karta', en: 'New tab page', items: [

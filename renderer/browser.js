@@ -1045,13 +1045,30 @@ function updateClock() {
     const part = hour >= 5 && hour < 12 ? 'Morning' : hour >= 12 && hour < 18 ? 'Afternoon' : hour >= 18 && hour < 23 ? 'Evening' : 'Night';
     // Rebuilt only when the time of day (or the language) changes: this runs
     // every second and would otherwise restart the entrance animation.
-    const stamp = part + ':' + LANG + ':' + (DICT ? 1 : 0);
+    // On a holiday the wish takes the place of the greeting (occasions.js)
+    const occ = wwOccasions.greet(now);
+    const stamp = part + ':' + LANG + ':' + (DICT ? 1 : 0) + ':' + (occ ? occ.id : '');
     if (greetEl.dataset.stamp !== stamp) {
       greetEl.dataset.stamp = stamp;
       greetEl.dataset.part = part.toLowerCase();
-      const letters = [...t('startpage.greet' + part)].map((ch, i) =>
+      if (occ) {
+        // the colours of the day; occasions.css turns them into the greeting's own
+        greetEl.dataset.occ = occ.id;
+        greetEl.style.setProperty('--og1', occ.g1);
+        greetEl.style.setProperty('--og2', occ.g2);
+      } else {
+        delete greetEl.dataset.occ;
+        greetEl.style.removeProperty('--og1');
+        greetEl.style.removeProperty('--og2');
+      }
+      const letters = [...(occ ? occ.text : t('startpage.greet' + part))].map((ch, i) =>
         ch === ' ' ? ' ' : `<span style="--i:${i}">${esc(ch)}</span>`).join('');
-      greetEl.innerHTML = `<span class="greet-icon"><span class="greet-bob">${GREET_ICONS[part]}</span></span><span class="greet-body"><span class="greet-text">${letters}</span><span class="greet-sub">${esc(t('startpage.greetSub' + part))}</span></span>`;
+      const sub = occ ? (occ.live || occ.sub || t('startpage.greet' + part)) : t('startpage.greetSub' + part);
+      greetEl.innerHTML = `<span class="greet-icon"><span class="greet-bob">${occ ? occ.icon : GREET_ICONS[part]}</span></span><span class="greet-body"><span class="greet-text">${letters}</span><span class="greet-sub">${esc(sub)}</span></span>`;
+    } else if (occ && occ.live) {
+      // the countdown: only the words change, nothing is rebuilt
+      const subEl = greetEl.querySelector('.greet-sub');
+      if (subEl && subEl.textContent !== occ.live) subEl.textContent = occ.live;
     }
   }
   wwLook.clock(now);
@@ -2257,6 +2274,9 @@ btnHome.addEventListener('click', () => {
     const tab = tabs.find(t => t.id === activeTabId);
     if (tab) {
       if (tab.webview) { tab.webview.remove(); tab.webview = null; }
+      // the page that failed to load is gone with its view: so is its cover
+      tab.loadError = null;
+      errorRefresh();
       tab.url = '';
       tab.title = wwT('ui.newTab', null, 'Nowa karta');
       setTabTitle(tab.id, wwT('ui.newTab', null, 'Nowa karta'));
@@ -2278,6 +2298,9 @@ function goHome() {
     const tab = tabs.find(t => t.id === activeTabId);
     if (tab) {
       if (tab.webview) { tab.webview.remove(); tab.webview = null; }
+      // the page that failed to load is gone with its view: so is its cover
+      tab.loadError = null;
+      errorRefresh();
       tab.url = '';
       tab.title = wwT('ui.newTab', null, 'Nowa karta');
       setTabTitle(tab.id, wwT('ui.newTab', null, 'Nowa karta'));
