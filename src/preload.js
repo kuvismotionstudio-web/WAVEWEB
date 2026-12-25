@@ -222,6 +222,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Appearance: size of the whole interface, colour of a site icon
   uiZoom: (factor) => { const f = Number(factor); if (f >= 0.8 && f <= 1.5) webFrame.setZoomFactor(f); },
   faviconData: (url) => ipcRenderer.invoke('favicon-data', url),
+  usagePulse: () => ipcRenderer.invoke('usage-pulse'),
+  mediaCtl: (req) => ipcRenderer.invoke('media-ctl', req),
+  siteAppInfo: () => ipcRenderer.invoke('site-app-info'),
+  siteAppCreate: (info) => ipcRenderer.invoke('site-app-create', info),
+  siteAppRemove: (info) => ipcRenderer.invoke('site-app-remove', info),
+  siteAppOpen: (id) => ipcRenderer.invoke('site-app-open', id),
 
   // Auto Updater
   updateCheck: () => ipcRenderer.send('update-check'),

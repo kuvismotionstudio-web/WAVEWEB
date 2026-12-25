@@ -95,6 +95,9 @@ function launchUrlFromArgs(argv) {
 }
 // A link the browser was started with; the window takes it once it is ready.
 let pendingLaunchUrl = launchUrlFromArgs(process.argv);
+// Started from the shortcut of a site installed as an app (src/site-apps.js)
+let pendingSiteApp = require('./site-apps').idFromArgs(process.argv);
+let siteApps = null;
 ipcMain.handle('take-launch-url', () => {
   const url = pendingLaunchUrl;
   pendingLaunchUrl = null;
@@ -147,6 +150,9 @@ if (!gotTheLock) {
   app.quit();
 } else {
   app.on('second-instance', (event, commandLine) => {
+    // the shortcut of an installed site: its own window, the browser stays where it is
+    const appId = require('./site-apps').idFromArgs(commandLine);
+    if (appId && siteApps && siteApps.open(appId)) return;
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
@@ -694,6 +700,15 @@ function createWindow() {
   });
 
   mainWindow.once('ready-to-show', () => {
+    // Started from the shortcut of a site installed as an app: the app's window
+    // is what was asked for, so the browser itself waits minimized on the taskbar.
+    const appId = pendingSiteApp;
+    pendingSiteApp = null;
+    if (appId && siteApps && siteApps.open(appId)) {
+      mainWindow.once('restore', () => { if (!mainWindow.isDestroyed()) mainWindow.maximize(); });
+      mainWindow.minimize();
+      return;
+    }
     mainWindow.maximize();
     mainWindow.show();
   });
@@ -2189,6 +2204,18 @@ ipcMain.on('ext-storage-set', (e, extId, items) => {
   saveJSON(extStorageFile, all);
 });
 
+// Sound and video controls of a page (volume, speed, loop, frame)
+require('./media-ctl').setup({ ipcMain, webContents, getMainWindow: () => mainWindow });
+
+// Time on sites (renderer/usage.js): is the main window in front, and for how
+// many seconds has nobody touched the keyboard or the mouse
+ipcMain.handle('usage-pulse', (e) => {
+  if (!mainWindow || mainWindow.isDestroyed() || e.sender !== mainWindow.webContents) return null;
+  let idle = 0;
+  try { idle = require('electron').powerMonitor.getSystemIdleTime(); } catch (_) {}
+  return { focused: mainWindow.isFocused() && !mainWindow.isMinimized(), idle };
+});
+
 // Get system info for settings
 ipcMain.handle('get-system-info', () => ({
   platform: process.platform,
@@ -3109,10 +3136,19 @@ function popoutKey(win, wc, event, input) {
   if (plain && input.key === 'F11') return take(() => win.setFullScreen(!win.isFullScreen()));
 }
 
+// Brings the main window in front, also from the taskbar
+function revealMain() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
 function popoutMenu(win, wc, params) {
   const pl = (loadJSON(settingsFile, {}).lang || 'pl') === 'pl';
   const L = (a, b) => (pl ? a : b);
   const items = [];
+  const isApp = !!(popouts.get(win.webContents.id) || {}).app;
   if (isWebUrl(params.linkURL)) {
     items.push(
       { label: L('Otwórz link w głównym oknie', 'Open link in the main window'), click: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('open-link-newtab', params.linkURL, false); } },
@@ -3135,6 +3171,13 @@ function popoutMenu(win, wc, params) {
     { type: 'separator' },
     { label: L('Kopiuj adres strony', 'Copy page address'), click: () => clipboard.writeText(wc.getURL()) },
   );
+  // a site installed as an app has no bar: this is its way into the browser
+  if (isApp) {
+    items.push({ type: 'separator' }, {
+      label: L('Otwórz tę stronę w WAVEWEB', 'Open this page in WAVEWEB'),
+      click: () => { if (mainWindow && !mainWindow.isDestroyed() && isWebUrl(wc.getURL())) { mainWindow.webContents.send('open-link-newtab', wc.getURL()); revealMain(); } },
+    });
+  }
   Menu.buildFromTemplate(items).popup({ window: win });
 }
 
@@ -3142,7 +3185,7 @@ function popoutMenu(win, wc, params) {
 // recently closed tabs first.
 function closePopouts() {
   popouts.forEach(entry => {
-    if (!entry.returned && mainWindow && !mainWindow.isDestroyed()) {
+    if (!entry.returned && !entry.app && mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('popout-closed', { url: entry.url, title: entry.title });
     }
     entry.returned = true;
@@ -3152,7 +3195,23 @@ function closePopouts() {
 
 ipcMain.handle('popout-open', (e, info) => {
   if (!mainWindow || e.sender !== mainWindow.webContents) return false;
-  if (!info || !isWebUrl(info.url) || popouts.size >= 12) return false;
+  // what makes a window an installed app is never taken from the page of the UI
+  return openPageWindow(info && typeof info === 'object' ? { ...info, app: null } : null);
+});
+// info.app (from site-apps.js only): { id, name, icon, appId, relaunch } makes the
+// window the window of a site installed as an app: no bar, its own taskbar icon.
+function openPageWindow(info) {
+  if (!info || !isWebUrl(info.url)) return false;
+  const asApp = info.app && typeof info.app === 'object' ? info.app : null;
+  if (asApp) {
+    // one window per app: a second click on the shortcut brings it forward
+    const open = [...popouts.values()].find(entry => entry.app && entry.app.id === asApp.id);
+    if (open) {
+      try { if (open.win.isMinimized()) open.win.restore(); open.win.focus(); } catch (_) {}
+      return true;
+    }
+  }
+  if (popouts.size >= 12) return false;
   const { screen } = require('electron');
   const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
   const color = (v, fallback) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : fallback);
@@ -3164,6 +3223,7 @@ ipcMain.handle('popout-open', (e, info) => {
   const init = {
     url: info.url,
     title: str(info.title, 300),
+    app: !!asApp,
     labels,
     look: {
       bg: color(look.bg, '#0b0b13'), bar: color(look.bar, '#12121c'), field: color(look.field, '#191926'),
@@ -3180,6 +3240,7 @@ ipcMain.handle('popout-open', (e, info) => {
     width, height, minWidth: 480, minHeight: 360,
     backgroundColor: init.look.bg,
     title: init.title || 'WAVEWEB',
+    ...(asApp && asApp.icon ? { icon: asApp.icon } : {}),
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -3191,8 +3252,14 @@ ipcMain.handle('popout-open', (e, info) => {
     },
   });
   win.removeMenu();
+  // its own button on the taskbar, with the site's icon, instead of joining the browser's
+  if (asApp && process.platform === 'win32') {
+    try {
+      win.setAppDetails({ appId: asApp.appId, ...(asApp.icon ? { appIconPath: asApp.icon, appIconIndex: 0 } : {}), relaunchCommand: asApp.relaunch, relaunchDisplayName: asApp.name });
+    } catch (_) {}
+  }
   const id = win.webContents.id;
-  const entry = { win, init, url: init.url, title: init.title, returned: false };
+  const entry = { win, init, url: init.url, title: init.title, returned: false, app: asApp };
   popouts.set(id, entry);
   win.webContents.on('will-attach-webview', (event, prefs, params) => {
     // the one page of this window: normal session, the same page helper as a tab
@@ -3218,12 +3285,16 @@ ipcMain.handle('popout-open', (e, info) => {
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => {
     popouts.delete(id);
-    if (!entry.returned && mainWindow && !mainWindow.isDestroyed()) {
+    // a tab pulled out goes to the recently closed tabs; an app's window does not
+    if (!entry.returned && !entry.app && mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('popout-closed', { url: entry.url, title: entry.title });
     }
   });
   win.loadFile(path.join(__dirname, '../renderer/popout.html'));
   return true;
+}
+siteApps = require('./site-apps').setup({
+  ipcMain, app, shell, getMainWindow: () => mainWindow, loadSettings: () => loadJSON(settingsFile, {}), openWindow: openPageWindow,
 });
 ipcMain.handle('popout-init', (e) => {
   const entry = popouts.get(e.sender.id);
@@ -3235,7 +3306,8 @@ ipcMain.on('popout-state', (e, state) => {
   if (isWebUrl(state.url)) entry.url = state.url;
   if (typeof state.title === 'string') {
     entry.title = state.title.slice(0, 300);
-    try { entry.win.setTitle(entry.title || 'WAVEWEB'); } catch (_) {}
+    const shown = entry.app ? entry.app.name + (entry.title && entry.title !== entry.app.name ? ' – ' + entry.title : '') : entry.title;
+    try { entry.win.setTitle(shown || 'WAVEWEB'); } catch (_) {}
   }
 });
 ipcMain.on('popout-visit', (e, visit) => {
@@ -3248,6 +3320,8 @@ ipcMain.on('popout-visit', (e, visit) => {
 ipcMain.on('popout-return', (e) => {
   const entry = popouts.get(e.sender.id);
   if (!entry) return;
+  // an app's window has no "back to tabs": it is not a tab that was pulled out
+  if (entry.app) return;
   entry.returned = true;
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('popout-returned', { url: entry.url, title: entry.title });

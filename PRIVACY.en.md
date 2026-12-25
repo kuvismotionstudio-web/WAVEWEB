@@ -42,6 +42,13 @@ anywhere.
 - **Your Genius key**, if you enter one: encrypted by Windows' own mechanism.
 - **Data of extensions, user scripts and styles** you install.
 - **Blocking statistics** for ads and trackers.
+- **Time on sites**: how long on a given day a tab with a given site was in front,
+  for the last 30 days (never from private tabs). Counting can be switched off and
+  the statistics cleared in the “Time on sites” window; clearing the browsing
+  history clears them too. Daily site limits are kept in the settings.
+- **Sites installed as apps**: their list in the settings, icons in the app's data
+  folder, and the desktop or Start menu shortcuts you create yourself.
+- **Your own occasions** (name and date) that you add in the settings.
 - **Song listen count**: the title, artist and number of listens of music played in
   ordinary tabs (never private ones). It can be switched off in the settings, and
   clearing the browsing history clears it.

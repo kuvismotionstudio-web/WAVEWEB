@@ -65,3 +65,7 @@ body {
 @media (prefers-reduced-motion: reduce) { #progress::after { animation: none; width: 100%; opacity: 0.6; } }
 #page { flex: 1; min-height: 0; width: 100%; background: #fff; }
 @media (max-width: 620px) { #return-text { display: none; } #return { padding: 0 9px; } }
+/* the window of a site installed as an app: the page alone (keys and the
+   right-click menu still go back, forward and reload) */
+:root.app #bar { display: none; }
+:root.app #progress { margin-top: 0; }

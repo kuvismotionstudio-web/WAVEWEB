@@ -65,6 +65,19 @@ const wwOccasions = (function () {
   };
   const RISING = { hearts: 1, embers: 1 };
 
+  // An occasion of the user's own (a birthday, an anniversary, a premiere) picks
+  // one of these effects; the icon and the colours come with it.
+  const OWN_LOOK = {
+    confetti: ['balloon', ['#6ad1ff', '#ffd15c'], 'Konfetti'],
+    fireworks: ['spark', ['#ffd76a', '#ff7ad9'], 'Fajerwerki'],
+    hearts: ['heart', ['#ff8fb1', '#ff3d6e'], 'Serca'],
+    petals: ['flower', ['#ff9ec4', '#c77dff'], 'Płatki'],
+    snow: ['gift', ['#9ad8ff', '#e9f6ff'], 'Śnieg'],
+    embers: ['candle', ['#ffcf8a', '#ff9d4d'], 'Światełka'],
+  };
+  const OWN_MAX = 24;
+  const OWN_SOON = [0, 3, 7, 30];   // days of counting down before the day
+
   // ---------- dates ----------
   function easter(y) {
     const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
@@ -74,6 +87,8 @@ const wwOccasions = (function () {
     return new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1);
   }
   function span(o, y) {
+    // an own occasion with a year happens once, in that year
+    if (o.year) y = o.year;
     if (o.md) return [new Date(y, o.md[0] - 1, o.md[1]), new Date(y, o.md[0] - 1, o.md[2] || o.md[1])];
     const e = easter(y);
     const at = n => new Date(e.getFullYear(), e.getMonth(), e.getDate() + n);
@@ -81,16 +96,18 @@ const wwOccasions = (function () {
   }
   const lang = () => (typeof LANG === 'string' ? LANG : 'pl');
   const mine = () => LIST.filter(o => !o.only || o.only === lang());
+  // The user's own days come first: a birthday on Christmas Eve is a birthday
+  const all = () => own.concat(mine());
   const dayOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   function find(now) {
     const day = dayOf(now).getTime();
-    return mine().find(o => { const [a, b] = span(o, now.getFullYear()); return day >= a.getTime() && day <= b.getTime(); }) || null;
+    return all().find(o => { const [a, b] = span(o, now.getFullYear()); return day >= a.getTime() && day <= b.getTime(); }) || null;
   }
   // The next one that has not started yet
   function next(now) {
     const day = dayOf(now).getTime();
     let best = null;
-    for (const o of mine()) {
+    for (const o of all()) {
       for (const y of [now.getFullYear(), now.getFullYear() + 1]) {
         const start = span(o, y)[0];
         if (start.getTime() > day && (!best || start < best.start)) best = { o, start };
@@ -106,21 +123,52 @@ const wwOccasions = (function () {
     if (v !== full) return v;
     return args ? fallback.replace(/\{(\w+)\}/g, (m, name) => (name in args ? args[name] : m)) : fallback;
   }
-  const nameOf = o => tr('n_' + o.id, o.name);
-  const wishOf = o => tr('w_' + o.id, o.wish);
+  const nameOf = o => (o.own ? o.name : tr('n_' + o.id, o.name));
+  const wishOf = o => (o.own ? o.name : tr('w_' + o.id, o.wish));
 
   // ---------- what is saved ----------
-  const state = { on: true, fx: true };
+  // own: the user's own days as saved, { id, name, m, d, y (0: every year), air, soon }
+  const state = { on: true, fx: true, own: [] };
+  let own = [];   // the same days in the shape of the calendar above
+  // Whatever was read from a file is checked piece by piece before it is used
+  function cleanOwn(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    const ids = new Set();
+    for (const raw of list) {
+      if (!raw || typeof raw !== 'object' || out.length >= OWN_MAX) continue;
+      const name = typeof raw.name === 'string' ? raw.name.replace(/\s+/g, ' ').trim().slice(0, 60).trim() : '';
+      const m = Math.floor(Number(raw.m)), d = Math.floor(Number(raw.d)), y = Math.floor(Number(raw.y)) || 0;
+      // 29 February stays: in a year without one it is kept on 1 March
+      if (!name || !(m >= 1 && m <= 12) || !(d >= 1 && d <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1])) continue;
+      let id = typeof raw.id === 'string' && /^own-[a-z0-9]{1,16}$/.test(raw.id) ? raw.id : '';
+      while (!id || ids.has(id)) id = 'own-' + Math.random().toString(36).slice(2, 10);
+      ids.add(id);
+      out.push({
+        id, name, m, d, y: y >= 1900 && y <= 2200 ? y : 0,
+        air: OWN_LOOK[raw.air] ? raw.air : raw.air === '' ? '' : 'confetti',
+        soon: OWN_SOON.includes(Number(raw.soon)) ? Number(raw.soon) : 0,
+      });
+    }
+    return out;
+  }
+  function shapeOwn() {
+    own = state.own.map(e => {
+      const look = OWN_LOOK[e.air] || OWN_LOOK.confetti;
+      return { id: e.id, own: true, md: [e.m, e.d], year: e.y, air: e.air, icon: look[0], g: look[1], name: e.name, wish: e.name, soon: e.soon };
+    });
+  }
   function take(o) {
     if (!o || typeof o !== 'object') return;
     if (typeof o.on === 'boolean') state.on = o.on;
     if (typeof o.fx === 'boolean') state.fx = o.fx;
+    if (Array.isArray(o.own)) { state.own = cleanOwn(o.own); shapeOwn(); }
   }
   try { take(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (_) {}
   function save() {
     localStorage.setItem(KEY, JSON.stringify(state));
     // `settings` belongs to browser.js; the settings file is what a backup carries
-    try { settings.occasions = { on: state.on, fx: state.fx }; window.electronAPI.settingsSet(settings); } catch (_) {}
+    try { settings.occasions = { on: state.on, fx: state.fx, own: state.own }; window.electronAPI.settingsSet(settings); } catch (_) {}
   }
 
   // ---------- the day ----------
@@ -506,6 +554,26 @@ const wwOccasions = (function () {
     return out;
   }
 
+  // A line for an ordinary day: an own occasion that is a few days away and asked
+  // for a countdown ("In 3 days: ..."). Empty when there is none.
+  function soon(now) {
+    if (!state.on || shown) return '';
+    const day = dayOf(now).getTime();
+    let best = null;
+    for (const o of own) {
+      if (!o.soon) continue;
+      for (const y of [now.getFullYear(), now.getFullYear() + 1]) {
+        const start = span(o, y)[0].getTime();
+        const days = Math.round((start - day) / 86400000);
+        if (days >= 1 && days <= o.soon && (!best || days < best.days)) best = { o, days };
+      }
+    }
+    if (!best) return '';
+    return best.days === 1
+      ? tr('soon1', 'Jutro: {name}', { name: best.o.name })
+      : tr('soonN', 'Za {n} dni: {name}', { n: best.days, name: best.o.name });
+  }
+
   // ---------- settings ----------
   let panel = null;
   function row(title, sub, control) {
@@ -540,7 +608,7 @@ const wwOccasions = (function () {
 
     const now = new Date();
     const pickBox = el('select', 'settings-select');
-    [['', tr('lookAuto', 'Według kalendarza')]].concat(mine().map(o => [o.id, nameOf(o)])).forEach(([v, text]) => {
+    [['', tr('lookAuto', 'Według kalendarza')]].concat(all().map(o => [o.id, nameOf(o)])).forEach(([v, text]) => {
       const opt = el('option', '', text);
       opt.value = v;
       pickBox.append(opt);
@@ -560,13 +628,101 @@ const wwOccasions = (function () {
       row(tr('fx', 'Efekty w tle'), tr('fxSub', 'Śnieg, konfetti, serca i podobne na nowej karcie. Działają tylko przy animacjach ustawionych na „Pełne”.'),
         toggle(state.fx, v => { state.fx = v; save(); paint(true); })),
       row(tr('look', 'Zobacz okazję'), (nowLine ? nowLine + '. ' : '') + tr('lookSub', 'Wybierz dowolną, żeby zobaczyć ją teraz. Podgląd znika po ponownym uruchomieniu.'), pickBox),
+      ownBox(),
     );
     before.insertAdjacentElement('afterend', panel);
+  }
+
+  // The user's own days: the list, and a small form to add one
+  const loc = () => (lang() === 'pl' ? 'pl-PL' : 'en-US');
+  function ownWhen(e) {
+    const date = new Date(e.y || 2000, e.m - 1, e.d);
+    return e.y
+      ? date.toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric' })
+      : date.toLocaleDateString(loc(), { day: 'numeric', month: 'long' }) + ', ' + tr('yearly', 'co roku');
+  }
+  function ownChanged() {
+    shapeOwn();
+    save();
+    if (shown && shown.own && !own.some(o => o.id === shown.id)) shown = null;
+    dayKey = '';
+    refreshDay(new Date());
+    paint(true);
+    buildSettings();
+    kick();
+  }
+  function ownBox() {
+    const box = el('div', 'occ-own');
+    box.append(el('div', 'occ-own-title', tr('ownTitle', 'Własne okazje')));
+    box.append(el('div', 'occ-own-sub', tr('ownSub', 'Urodziny, rocznica, premiera: w ten dzień nowa karta świętuje tak samo jak w święta.')));
+    const list = el('div', 'occ-own-list');
+    state.own.forEach(e => {
+      const item = el('div', 'occ-own-item');
+      const icon = el('span', 'occ-own-icon');
+      const look = OWN_LOOK[e.air] || OWN_LOOK.confetti;
+      icon.innerHTML = svg(ICON[look[0]]);
+      icon.style.color = look[1][0];
+      const text = el('div', 'occ-own-text');
+      text.append(el('span', '', e.name), el('small', '', ownWhen(e)));
+      const del = el('button', 'occ-own-del', '×');
+      del.type = 'button';
+      del.title = tr('ownRemove', 'Usuń');
+      del.setAttribute('aria-label', tr('ownRemove', 'Usuń') + ': ' + e.name);
+      del.addEventListener('click', () => { state.own = state.own.filter(x => x.id !== e.id); ownChanged(); });
+      item.append(icon, text, del);
+      list.append(item);
+    });
+    if (state.own.length) box.append(list);
+
+    const form = el('form', 'occ-own-form');
+    const name = el('input', 'settings-input occ-own-name');
+    name.type = 'text';
+    name.maxLength = 60;
+    name.placeholder = tr('ownName', 'np. Urodziny Ani');
+    name.setAttribute('aria-label', tr('ownNameLabel', 'Nazwa okazji'));
+    const date = el('input', 'settings-input');
+    date.type = 'date';
+    date.min = '1900-01-01';
+    date.max = '2200-12-31';
+    date.setAttribute('aria-label', tr('ownDate', 'Data'));
+    const select = (label, options, value) => {
+      const s = el('select', 'settings-select');
+      s.setAttribute('aria-label', label);
+      options.forEach(([v, text]) => { const opt = el('option', '', text); opt.value = v; s.append(opt); });
+      s.value = value;
+      return s;
+    };
+    const repeat = select(tr('ownRepeat', 'Powtarzanie'), [['1', tr('yearlyCap', 'Co roku')], ['0', tr('onceCap', 'Tylko raz')]], '1');
+    const air = select(tr('ownAir', 'Efekt'),
+      Object.keys(OWN_LOOK).map(k => [k, tr('air_' + k, OWN_LOOK[k][2])]).concat([['', tr('air_none', 'Bez efektu')]]), 'confetti');
+    const soonBox = select(tr('ownSoon', 'Odliczanie'),
+      OWN_SOON.map(n => [String(n), n ? tr('soonOpt', 'Odliczaj {n} dni wcześniej', { n }) : tr('soonOff', 'Bez odliczania')]), '7');
+    const addBtn = el('button', 'ww-btn-accent occ-own-add', tr('ownAdd', 'Dodaj okazję'));
+    addBtn.type = 'submit';
+    const note = el('div', 'occ-own-note');
+    note.setAttribute('role', 'status');
+    form.append(name, date, repeat, air, soonBox, addBtn, note);
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const text = name.value.replace(/\s+/g, ' ').trim();
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.value);
+      if (!text) { note.textContent = tr('ownNeedName', 'Wpisz nazwę okazji.'); name.focus(); return; }
+      if (!m) { note.textContent = tr('ownNeedDate', 'Wybierz datę.'); date.focus(); return; }
+      if (state.own.length >= OWN_MAX) { note.textContent = tr('ownFull', 'To już {n} okazji: usuń którąś, żeby dodać nową.', { n: OWN_MAX }); return; }
+      const added = cleanOwn(state.own.concat([{
+        name: text, m: Number(m[2]), d: Number(m[3]), y: repeat.value === '1' ? 0 : Number(m[1]), air: air.value, soon: Number(soonBox.value),
+      }]));
+      if (added.length === state.own.length) { note.textContent = tr('ownNeedDate', 'Wybierz datę.'); return; }
+      state.own = added;
+      ownChanged();
+    });
+    box.append(form);
+    return box;
   }
   // The greeting is rebuilt by the clock; do not wait a second for it
   function kick() { try { if (typeof updateClock === 'function') updateClock(); } catch (_) {} }
   function look(id) {
-    shown = LIST.find(o => o.id === id) || null;
+    shown = own.find(o => o.id === id) || LIST.find(o => o.id === id) || null;
     paint(true);
     kick();
     if (shown) celebrate(fxL); else { wipe(fxL); fxL.canvas.hidden = true; }
@@ -645,7 +801,9 @@ const wwOccasions = (function () {
   else start();
 
   return {
-    greet, look, current: () => current(), list: () => mine().map(o => o.id),
+    greet, soon, look, current: () => current(), list: () => all().map(o => o.id),
+    // the user's own days, for checks: read them, or replace them all
+    _own: list => { if (list) { state.own = cleanOwn(list); ownChanged(); } return state.own.map(e => ({ ...e })); },
     // for checks: what the calendar says for a date, and what is flying now
     _find: find, _next: next, _easter: easter,
     _stat: () => ({ sky: skyL ? skyL.list.length : 0, fx: fxL ? fxL.list.length : 0, loop: !!frame }),

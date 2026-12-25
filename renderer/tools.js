@@ -50,7 +50,8 @@ function focusRefresh() {
     if (blocked !== !!tab.focusMuted) {
       // Throws until the page is ready; the flag is set only once it worked,
       // so the next tick tries again.
-      try { tab.webview.setAudioMuted(blocked || !!tab.muted); tab.focusMuted = blocked; } catch (_) {}
+      // usageMuted: the page has used up its daily limit (usage.js)
+      try { tab.webview.setAudioMuted(blocked || !!tab.muted || !!tab.usageMuted); tab.focusMuted = blocked; } catch (_) {}
     }
   });
   const pill = $('focus-pill');

@@ -44,6 +44,13 @@ nigdzie wysyłane.
 - **Klucz do Genius**, jeśli go podasz: zaszyfrowany mechanizmem systemu Windows.
 - **Dane rozszerzeń, własnych skryptów i stylów**, które zainstalujesz.
 - **Statystyki blokowania** reklam i trackerów.
+- **Czas na stronach**: ile czasu danego dnia karta z daną witryną była na wierzchu,
+  z ostatnich 30 dni (nigdy z kart prywatnych). Liczenie można wyłączyć, a statystyki
+  wyczyścić w oknie „Czas na stronach”; kasuje je też wyczyszczenie historii
+  przeglądania. Dzienne limity stron są zapisane w ustawieniach.
+- **Strony zainstalowane jako aplikacje**: ich lista w ustawieniach, ikony w katalogu
+  danych aplikacji i skróty na pulpicie lub w menu Start, które sam utworzysz.
+- **Własne okazje** (nazwa i data), które dodasz w ustawieniach.
 - **Licznik odsłuchań utworów**: tytuł, wykonawca i liczba odsłuchań muzyki granej w
   zwykłych kartach (nigdy w prywatnych). Można go wyłączyć w ustawieniach, a
   wyczyszczenie historii przeglądania kasuje go.

@@ -14,6 +14,8 @@
   [['--bg', look.bg], ['--bar', look.bar], ['--field', look.field], ['--text', look.text], ['--dim', look.dim], ['--accent', look.accent]]
     .forEach(([name, value]) => { if (value) root.style.setProperty(name, value); });
   root.classList.toggle('light', !!look.light);
+  // the window of a site installed as an app: the page alone, no bar
+  root.classList.toggle('app', !!init.app);
   const L = init.labels || {};
   $('back').title = L.back || 'Wstecz';
   $('forward').title = L.forward || 'Dalej';

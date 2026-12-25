@@ -37,6 +37,7 @@ const GROUPS = [
     ['Ostatnio zamknięte karty', 'Lista kart do przywrócenia i skrót, który otwiera ostatnią.', 'Recently closed tabs', 'A list of tabs you can bring back, and a shortcut that reopens the last one.'],
     ['Sesje', 'Zapisane zestawy kart do otwarcia innego dnia, z automatycznym zapisem.', 'Sessions', 'Saved sets of tabs to open another day, with automatic saving.'],
     ['Przywracanie po awarii', 'Po awarii albo zaniku prądu przeglądarka proponuje przywrócenie kart.', 'Crash recovery', 'After a crash or a power cut the browser offers to bring your tabs back.'],
+    ['Strona jako aplikacja', 'Skrót na pulpicie z ikoną strony otwiera ją we własnym oknie, bez pasków przeglądarki. Działa razem z WAVEWEB, tylko w Windows.', 'Site as an app', 'A desktop shortcut with the site’s icon opens it in a window of its own, without the browser’s bars. Runs together with WAVEWEB, Windows only.'],
     ['Karta w osobnym oknie', 'Stronę przeniesiesz do prostego, osobnego okna i z powrotem.', 'Tab in its own window', 'Move a page into a simple window of its own, and back again.'],
     ['Menu karty', 'Duplikowanie, zamykanie kart po prawej lub pozostałych, kopiowanie adresów wszystkich kart.', 'Tab menu', 'Duplicate, close tabs to the right or all others, copy the addresses of every tab.'],
     ['Wyciszanie kart', 'Jedno polecenie wycisza albo odcisza wszystkie karty.', 'Muting tabs', 'One command mutes or unmutes every tab.'],
@@ -111,6 +112,8 @@ const GROUPS = [
     ['Notatki', 'Ctrl+M otwiera szybkie notatki w przeglądarce.', 'Notes', 'Ctrl+M opens quick notes in the browser.'],
     ['Historia schowka', 'Lista ostatnio skopiowanych tekstów.', 'Clipboard history', 'A list of recently copied text.'],
     ['Menedżer pobierania', 'Ctrl+J: postęp, wstrzymywanie i własny folder pobierania.', 'Download manager', 'Ctrl+J: progress, pausing, and a download folder of your choice.'],
+    ['Czas na stronach', 'Ile czasu dziennie spędzasz na której stronie, z wykresem tygodnia. Dane zostają w komputerze, liczenie można wyłączyć.', 'Time on sites', 'How much time a day you spend on which site, with a chart of the week. The data stays on your computer and counting can be switched off.'],
+    ['Dzienne limity stron', 'Po wykorzystaniu limitu strona jest zasłaniana i wyciszana do końca dnia; można dodać sobie 15 minut.', 'Daily site limits', 'Once a site has used up its limit it is covered and muted for the rest of the day; you can give yourself 15 more minutes.'],
     ['Tryb skupienia', 'Timer pracy, który do końca sesji zasłania i wycisza rozpraszające strony.', 'Focus mode', 'A work timer that covers and mutes distracting sites until the session ends.'],
     ['Udostępnianie strony', 'Link, link bez śledzenia, tytuł z linkiem, Markdown, kod QR albo e-mail.', 'Sharing a page', 'A link, a link without tracking, title with link, Markdown, a QR code or e-mail.'],
     ['Wyślij na telefon', 'Kod QR z adresem karty do zeskanowania telefonem.', 'Send to phone', 'A QR code with the tab’s address to scan with your phone.'],
@@ -124,6 +127,7 @@ const GROUPS = [
   ] },
   { id: 'media', pl: 'Muzyka i wideo', en: 'Music and video', items: [
     ['Mini-odtwarzacz', 'Sterowanie muzyką z dowolnej karty prosto z paska przeglądarki.', 'Mini player', 'Control music from any tab straight from the browser’s bar.'],
+    ['Dźwięk i wideo na karcie', 'Prędkość od 0,25× do 4×, głośność do 400% tam, gdzie strona na to pozwala, pętla fragmentu A–B i zapis klatki filmu jako obrazu.', 'Sound and video on a tab', 'Speed from 0.25× to 4×, volume up to 400% where the site allows it, an A–B loop of a fragment, and saving a video frame as a picture.'],
     ['Obraz w obrazie', 'Film w małym okienku zawsze na wierzchu.', 'Picture in picture', 'A video in a small window that stays on top.'],
     ['Tekst utworu', 'Panel z tekstem przewijanym razem z muzyką; kliknięcie linijki przeskakuje do tego miejsca.', 'Song lyrics', 'A panel with lyrics that scroll with the music; clicking a line jumps to that moment.'],
     ['Tekst na pełnym ekranie', 'Duży tekst grającego utworu na całym oknie.', 'Full-screen lyrics', 'The lyrics of the playing song, large, across the whole window.'],
@@ -152,6 +156,7 @@ const GROUPS = [
     ['Tryb kompaktowy', 'Niższe paski kart i nawigacji, więcej miejsca na stronę.', 'Compact mode', 'Lower tab and navigation bars, more room for the page.'],
     ['Animacje', 'Pełne, ograniczone albo wyłączone.', 'Animations', 'Full, reduced, or off.'],
     ['Okazje i święta', 'W Boże Narodzenie, Halloween, Nowy Rok i inne takie dni nowa karta wita życzeniami, a w tle pada śnieg, lecą nietoperze albo strzelają fajerwerki. Można wyłączyć.', 'Occasions and holidays', 'At Christmas, Halloween, New Year and on other such days the new tab page greets you with a wish, with snow, bats or fireworks in the background. Can be turned off.'],
+    ['Własne okazje', 'Urodziny, rocznica albo premiera: nowa karta świętuje je jak święta, a wcześniej może odliczać dni.', 'Your own occasions', 'A birthday, an anniversary or a launch: the new tab page celebrates it like a holiday and can count down the days before.'],
     ['Wygląd kart incognito', 'Wyraźny zmienia kolor pasków, dyskretny zostawia je bez zmian.', 'Look of incognito tabs', 'Distinct changes the colour of the bars; discreet leaves them as they are.'],
   ] },
   { id: 'home', pl: 'Nowa karta', en: 'New tab page', items: [

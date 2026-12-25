@@ -1047,7 +1047,9 @@ function updateClock() {
     // every second and would otherwise restart the entrance animation.
     // On a holiday the wish takes the place of the greeting (occasions.js)
     const occ = wwOccasions.greet(now);
-    const stamp = part + ':' + LANG + ':' + (DICT ? 1 : 0) + ':' + (occ ? occ.id : '');
+    // an ordinary day may still carry a line of its own: "In 3 days: ..."
+    const soon = occ ? '' : wwOccasions.soon(now);
+    const stamp = part + ':' + LANG + ':' + (DICT ? 1 : 0) + ':' + (occ ? occ.id + '|' + occ.text : '') + ':' + soon;
     if (greetEl.dataset.stamp !== stamp) {
       greetEl.dataset.stamp = stamp;
       greetEl.dataset.part = part.toLowerCase();
@@ -1063,7 +1065,7 @@ function updateClock() {
       }
       const letters = [...(occ ? occ.text : t('startpage.greet' + part))].map((ch, i) =>
         ch === ' ' ? ' ' : `<span style="--i:${i}">${esc(ch)}</span>`).join('');
-      const sub = occ ? (occ.live || occ.sub || t('startpage.greet' + part)) : t('startpage.greetSub' + part);
+      const sub = occ ? (occ.live || occ.sub || t('startpage.greet' + part)) : (soon || t('startpage.greetSub' + part));
       greetEl.innerHTML = `<span class="greet-icon"><span class="greet-bob">${occ ? occ.icon : GREET_ICONS[part]}</span></span><span class="greet-body"><span class="greet-text">${letters}</span><span class="greet-sub">${esc(sub)}</span></span>`;
     } else if (occ && occ.live) {
       // the countdown: only the words change, nothing is rebuilt
@@ -3303,9 +3305,12 @@ $('history-clear-btn').addEventListener('click', async () => {
       if (range === 'all') {
         await window.electronAPI.historyClear();
         localStorage.removeItem('ww_search_history');
+        if (typeof wwUsage !== 'undefined') wwUsage.clear();
       } else {
         const ms = parseInt(range, 10);
         await window.electronAPI.historyClearRange(ms);
+        // time on sites is kept by the day: the days this range reaches into go
+        if (typeof wwUsage !== 'undefined') wwUsage.clear(Math.ceil(ms / 86400000) + 1);
         // the new tab's "recently visited" list goes too; entries saved before
         // they carried a time can't be dated, so they are dropped as well
         const cutoff = Date.now() - ms;
@@ -4924,6 +4929,8 @@ $('clear-all-data-btn').addEventListener('click', async () => {
   if (!Object.values(types).some(Boolean)) return showToast(t('toast.pickDataType'));
   if (!confirm(t('settingsLbl.clearDataConfirm'))) return;
   await window.electronAPI.clearBrowsingData(types);
+  // time on sites is a record of where you have been: it goes with the history
+  if (types.history && typeof wwUsage !== 'undefined') wwUsage.clear();
   showToast(t('toast.clearedSelected'));
 });
 
@@ -5655,7 +5662,8 @@ function muteTab(tabId) {
   const tab = tabs.find(t => t.id === tabId);
   if (!tab?.webview) return;
   tab.muted = !tab.muted;
-  tab.webview.setAudioMuted(tab.muted);
+  // a page covered by focus mode or by its daily limit stays silent either way
+  tab.webview.setAudioMuted(tab.muted || !!tab.focusMuted || !!tab.usageMuted);
   const tabEl = document.querySelector(`[data-tab-id="${tabId}"]`);
   if (tabEl) {
     let muteEl = tabEl.querySelector('.tab-muted');
@@ -5674,7 +5682,7 @@ function muteAllTabs(muted = true) {
   tabs.forEach(t => {
     if (t.webview) {
       t.muted = muted;
-      t.webview.setAudioMuted(muted);
+      t.webview.setAudioMuted(muted || !!t.focusMuted || !!t.usageMuted);
       const tabEl = document.querySelector(`[data-tab-id="${t.id}"]`);
       if (tabEl) {
         let muteEl = tabEl.querySelector('.tab-muted');
@@ -5963,7 +5971,10 @@ function togglePiP() {
 
 // ===== CLEAR BROWSING DATA =====
 function clearBrowsingData() {
-  window.electronAPI.clearBrowsingData({ history: true, cache: true, cookies: true, download: true }).then(() => showToast(t('toast.clearedBrowsing')));
+  window.electronAPI.clearBrowsingData({ history: true, cache: true, cookies: true, download: true }).then(() => {
+    if (typeof wwUsage !== 'undefined') wwUsage.clear();
+    showToast(t('toast.clearedBrowsing'));
+  });
 }
 
 // ===== KEYBOARD SHORTCUTS =====
