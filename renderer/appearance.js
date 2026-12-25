@@ -407,7 +407,8 @@ const wwLook = (function () {
     const bar = byId('url-bar');
     if (!bar || !shortEl) return;
     let host = '';
-    if (look.urlShort && document.activeElement !== bar) {
+    // streamer mode (streamer.js) shows the short address whatever the look says
+    if ((look.urlShort || window.wwStreamOn) && document.activeElement !== bar) {
       try {
         const u = new URL(bar.value);
         if (u.protocol === 'http:' || u.protocol === 'https:') host = u.hostname.replace(/^www\./, '');
@@ -438,6 +439,7 @@ const wwLook = (function () {
       get() { return own.get.call(this); },
       set(v) { own.set.call(this, v); shortRefresh(); },
     });
+    window.wwShortUrlRefresh = shortRefresh;
     bar.addEventListener('focus', shortRefresh);
     bar.addEventListener('blur', () => setTimeout(shortRefresh, 0));
     shortRefresh();

@@ -25,6 +25,7 @@
     'btn-watch':      { key: 'watch.menu',     fallback: 'Obserwowane' },
     'btn-focus':      { key: 'focus.title',    fallback: 'Tryb skupienia' },
     'btn-usage':      { key: 'usage.title',    fallback: 'Czas na stronach' },
+    'btn-year':       { key: 'year.title',     fallback: 'Rok w WAVEWEB' },
     'btn-notes':      { key: 'nav.notes',      short: 'Ctrl+M' },
     'btn-clipboard':  { key: 'nav.clipboard' },
     'btn-scripts':    { key: 'nav.scripts' },
@@ -32,6 +33,9 @@
     'btn-sessions':   { key: 'nav.sessions',   short: 'Ctrl+Shift+E', fallback: 'Sesje' },
     'btn-extensions': { key: 'nav.extensions', fallback: 'Rozszerzenia' },
     'btn-siteapp':    { key: 'sapp.title',     fallback: 'Strona jako aplikacja' },
+    'btn-gamer':      { key: 'gamer.title',    fallback: 'Tryb gracza' },
+    'btn-streamer':   { key: 'streamer.title', fallback: 'Tryb streamera' },
+    'btn-remote':     { key: 'remote.title',   fallback: 'Pilot z telefonu' },
     'btn-perf':       { key: 'nav.perf' },
     'btn-settings':   { key: 'common.settings', fallback: 'Ustawienia' }
   };

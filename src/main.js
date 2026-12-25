@@ -2206,6 +2206,17 @@ ipcMain.on('ext-storage-set', (e, extId, items) => {
 
 // Sound and video controls of a page (volume, speed, loop, frame)
 require('./media-ctl').setup({ ipcMain, webContents, getMainWindow: () => mainWindow });
+// The sound of a tab, measured by the interface (spectrum, moving with the music)
+require('./audio-tap').setup({ ipcMain, webContents, getMainWindow: () => mainWindow });
+// Gamer mode: a speed limit for the network of tabs and a lower priority for them
+require('./gamer').setup({ ipcMain, app, webContents, getMainWindow: () => mainWindow });
+// Streamer mode: e-mail addresses on pages are covered while it is on
+require('./streamer').setup({ ipcMain, app, webContents, webFrameMain: require('electron').webFrameMain, getMainWindow: () => mainWindow });
+// Remote control from a phone on the home network (off until switched on)
+const phoneRemote = require('./remote').setup({ ipcMain, app, userDataPath, loadJSON, saveJSON, getMainWindow: () => mainWindow, path });
+app.whenReady().then(() => setTimeout(() => {
+  phoneRemote.autoStart().then(data => { if (data && data.on && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('remote-started', data); }).catch(() => {});
+}, 2500));
 
 // Time on sites (renderer/usage.js): is the main window in front, and for how
 // many seconds has nobody touched the keyboard or the mouse
@@ -2966,6 +2977,7 @@ ipcMain.handle('genius-key-clear', e => fromUi(e) && genius.clearKey());
 // How many times a song was listened to: a local count (src/listens.js)
 const listens = require('./listens')({ file: path.join(userDataPath, 'listens.json'), loadJSON, saveJSON });
 ipcMain.handle('listens-add', (e, song) => (mainWindow && e.sender === mainWindow.webContents ? listens.add(song) : 0));
+ipcMain.handle('listens-year', (e, year) => (mainWindow && e.sender === mainWindow.webContents ? listens.year(year) : null));
 ipcMain.handle('listens-get', (e, song) => (mainWindow && e.sender === mainWindow.webContents ? listens.get(song) : { n: 0, first: 0, last: 0 }));
 ipcMain.handle('lyrics-artist', async (e, query) => {
   if (!mainWindow || e.sender !== mainWindow.webContents) return { found: false, reason: 'missing' };

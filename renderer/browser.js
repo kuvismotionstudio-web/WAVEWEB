@@ -1047,9 +1047,13 @@ function updateClock() {
     // every second and would otherwise restart the entrance animation.
     // On a holiday the wish takes the place of the greeting (occasions.js)
     const occ = wwOccasions.greet(now);
-    // an ordinary day may still carry a line of its own: "In 3 days: ..."
-    const soon = occ ? '' : wwOccasions.soon(now);
-    const stamp = part + ':' + LANG + ':' + (DICT ? 1 : 0) + ':' + (occ ? occ.id + '|' + occ.text : '') + ':' + soon;
+    // the countdown to an own occasion: "In 3 days: ...", also on a holiday
+    const soon = wwOccasions.soon(now);
+    // Under a wish: the running countdown, the day's other occasions and the
+    // countdown to an own one; with none of them, the day's own line
+    const more = occ ? [occ.live, occ.also, soon].filter(Boolean).join(' · ') : '';
+    const sub = occ ? (more || occ.sub || t('startpage.greet' + part)) : (soon || t('startpage.greetSub' + part));
+    const stamp = part + ':' + LANG + ':' + (DICT ? 1 : 0) + ':' + (occ ? occ.id + '|' + occ.text + '|' + occ.also : '') + ':' + soon;
     if (greetEl.dataset.stamp !== stamp) {
       greetEl.dataset.stamp = stamp;
       greetEl.dataset.part = part.toLowerCase();
@@ -1065,12 +1069,11 @@ function updateClock() {
       }
       const letters = [...(occ ? occ.text : t('startpage.greet' + part))].map((ch, i) =>
         ch === ' ' ? ' ' : `<span style="--i:${i}">${esc(ch)}</span>`).join('');
-      const sub = occ ? (occ.live || occ.sub || t('startpage.greet' + part)) : (soon || t('startpage.greetSub' + part));
       greetEl.innerHTML = `<span class="greet-icon"><span class="greet-bob">${occ ? occ.icon : GREET_ICONS[part]}</span></span><span class="greet-body"><span class="greet-text">${letters}</span><span class="greet-sub">${esc(sub)}</span></span>`;
     } else if (occ && occ.live) {
       // the countdown: only the words change, nothing is rebuilt
       const subEl = greetEl.querySelector('.greet-sub');
-      if (subEl && subEl.textContent !== occ.live) subEl.textContent = occ.live;
+      if (subEl && subEl.textContent !== sub) subEl.textContent = sub;
     }
   }
   wwLook.clock(now);
@@ -1980,7 +1983,8 @@ function setTabTitle(id, title) {
   const tab = tabs.find(t => t.id === id);
   if (tab) tab.title = title || t('common.untitled');
   const el = document.querySelector(`[data-tab-id="${id}"] .tab-title`);
-  if (el) el.textContent = title || t('common.untitled');
+  // streamer mode covers e-mail addresses in what is shown; tab.title keeps the real one
+  if (el) el.textContent = window.wwStreamMask ? window.wwStreamMask(title || t('common.untitled')) : (title || t('common.untitled'));
 }
 
 function setTabFavicon(id, url) {
@@ -2190,6 +2194,8 @@ function onNavigated(id, url, saveToHistory = true) {
     });
     tab.histPending = url;
     tab.histAt = Date.now();
+    // one more page for the summary of the year (year.js)
+    if (typeof wwYear !== 'undefined') wwYear._page();
   }
 
   // Track top sites
@@ -6110,14 +6116,16 @@ async function buildSuggestions(query) {
   }
 
   // History matches
-  const history = incognito ? [] : await window.electronAPI.historyGet();
+  // streamer mode: nothing of the user's own past is suggested while the screen is shared
+  const hush = !!window.wwStreamOn;
+  const history = incognito || hush ? [] : await window.electronAPI.historyGet();
   const histMatches = history.filter(h =>
     h.url?.toLowerCase().includes(q) || h.title?.toLowerCase().includes(q)
   ).slice(0, 4);
   histMatches.forEach(h => items.push({ type: 'history', icon: '🕐', title: h.title || h.url, url: h.url }));
 
   // Bookmark matches
-  const bookmarks = await window.electronAPI.bookmarksGet();
+  const bookmarks = hush ? [] : await window.electronAPI.bookmarksGet();
   const bmMatches = bookmarks.filter(b =>
     b.url?.toLowerCase().includes(q) || b.title?.toLowerCase().includes(q)
   ).slice(0, 3);

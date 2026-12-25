@@ -55,6 +55,12 @@ module.exports = function initExtras({ userDataPath, loadJSON, saveJSON, getMain
   });
 
   function handlePermissionRequest(webContents, permission, callback, details, incognito) {
+    // The browser's own interface listening to the sound of a tab: the request
+    // arrives as "media" from the interface itself, and src/audio-tap.js then
+    // decides which tab it gets. A page asking to capture the screen is refused.
+    const win = getMainWindow();
+    const own = !!win && !win.isDestroyed() && webContents === win.webContents;
+    if (permission === 'display-capture' || (own && permission === 'media')) { callback(own); return; }
     const kinds = kindsFor(permission, details);
     if (!kinds) { callback(AUTO_ALLOW.includes(permission)); return; }
     const origin = originOf((details && details.requestingUrl) || webContents.getURL());

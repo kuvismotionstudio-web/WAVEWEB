@@ -70,6 +70,7 @@ const GROUPS = [
     ['Uprawnienia witryn', 'Kamera, mikrofon, lokalizacja i powiadomienia tylko za Twoją zgodą.', 'Site permissions', 'Camera, microphone, location and notifications only with your consent.'],
     ['Czyszczenie danych', 'Wybrane dane wyczyścisz ręcznie, przy każdym wyjściu albo dla jednej witryny.', 'Clearing data', 'Clear chosen data by hand, on every exit, or for a single site.'],
     ['Link bez śledzenia', 'Kopiuje adres strony bez parametrów śledzących.', 'Link without tracking', 'Copies the page address without tracking parameters.'],
+    ['Tryb streamera', 'Przed udostępnieniem ekranu ukrywa zakładki, podpowiedzi z historii, ostatnio odwiedzane strony i pogodę, skraca adres do nazwy strony i zakrywa adresy e‑mail na stronach.', 'Streamer mode', 'Before you share the screen it hides bookmarks, history suggestions, recently visited sites and the weather, shortens the address to the site name and covers e‑mail addresses on pages.'],
   ] },
   { id: 'security', pl: 'Bezpieczeństwo', en: 'Security', items: [
     ['Ekran bezpieczeństwa', 'Zatrzymuje strony znane z phishingu i złośliwego oprogramowania.', 'Safety screen', 'Stops sites known for phishing and malware.'],
@@ -114,6 +115,7 @@ const GROUPS = [
     ['Menedżer pobierania', 'Ctrl+J: postęp, wstrzymywanie i własny folder pobierania.', 'Download manager', 'Ctrl+J: progress, pausing, and a download folder of your choice.'],
     ['Czas na stronach', 'Ile czasu dziennie spędzasz na której stronie, z wykresem tygodnia. Dane zostają w komputerze, liczenie można wyłączyć.', 'Time on sites', 'How much time a day you spend on which site, with a chart of the week. The data stays on your computer and counting can be switched off.'],
     ['Dzienne limity stron', 'Po wykorzystaniu limitu strona jest zasłaniana i wyciszana do końca dnia; można dodać sobie 15 minut.', 'Daily site limits', 'Once a site has used up its limit it is covered and muted for the rest of the day; you can give yourself 15 more minutes.'],
+    ['Rok w WAVEWEB', 'Podsumowanie roku w slajdach: czas w sieci, ulubione strony, pora dnia, muzyka i karta do zapisania jako obraz. Liczone tylko na Twoim komputerze.', 'The year in WAVEWEB', 'A summary of the year in slides: time online, favourite sites, time of day, music and a card you can save as a picture. Counted on your computer only.'],
     ['Tryb skupienia', 'Timer pracy, który do końca sesji zasłania i wycisza rozpraszające strony.', 'Focus mode', 'A work timer that covers and mutes distracting sites until the session ends.'],
     ['Udostępnianie strony', 'Link, link bez śledzenia, tytuł z linkiem, Markdown, kod QR albo e-mail.', 'Sharing a page', 'A link, a link without tracking, title with link, Markdown, a QR code or e-mail.'],
     ['Wyślij na telefon', 'Kod QR z adresem karty do zeskanowania telefonem.', 'Send to phone', 'A QR code with the tab’s address to scan with your phone.'],
@@ -128,6 +130,10 @@ const GROUPS = [
   { id: 'media', pl: 'Muzyka i wideo', en: 'Music and video', items: [
     ['Mini-odtwarzacz', 'Sterowanie muzyką z dowolnej karty prosto z paska przeglądarki.', 'Mini player', 'Control music from any tab straight from the browser’s bar.'],
     ['Dźwięk i wideo na karcie', 'Prędkość od 0,25× do 4×, głośność do 400% tam, gdzie strona na to pozwala, pętla fragmentu A–B i zapis klatki filmu jako obrazu.', 'Sound and video on a tab', 'Speed from 0.25× to 4×, volume up to 400% where the site allows it, an A–B loop of a fragment, and saving a video frame as a picture.'],
+    ['Korektor dźwięku', 'Dziesięć pasm i sześć gotowych ustawień dla wszystkiego, co gra w kartach, o ile strona pozwala przetwarzać swój dźwięk.', 'Sound equalizer', 'Ten bands and six presets for everything playing in tabs, as long as the page lets its sound be processed.'],
+    ['Mikser głośności kart', 'Osobny suwak głośności dla każdej karty, która gra.', 'Tab volume mixer', 'A separate volume slider for each tab that is playing.'],
+    ['Widmo dźwięku', 'Panel dźwięku pokazuje na żywo widmo tego, co gra.', 'Sound spectrum', 'The sound panel shows a live spectrum of what is playing.'],
+    ['Pilot z telefonu', 'Telefon w tej samej sieci Wi‑Fi steruje odtwarzaniem: pauza, przewijanie, głośność, następny utwór. Bez konta i aplikacji, po zeskanowaniu kodu.', 'Phone remote', 'A phone on the same Wi‑Fi controls playback: pause, seeking, volume, next song. No account or app, just scan a code.'],
     ['Obraz w obrazie', 'Film w małym okienku zawsze na wierzchu.', 'Picture in picture', 'A video in a small window that stays on top.'],
     ['Tekst utworu', 'Panel z tekstem przewijanym razem z muzyką; kliknięcie linijki przeskakuje do tego miejsca.', 'Song lyrics', 'A panel with lyrics that scroll with the music; clicking a line jumps to that moment.'],
     ['Tekst na pełnym ekranie', 'Duży tekst grającego utworu na całym oknie.', 'Full-screen lyrics', 'The lyrics of the playing song, large, across the whole window.'],
@@ -141,6 +147,7 @@ const GROUPS = [
     ['Łapki w dół na YouTube', 'Szacowana liczba łapek w dół pod filmem. Domyślnie wyłączone.', 'Dislikes on YouTube', 'An estimated dislike count under the video. Off by default.'],
     ['Status na Discordzie', 'Pokazuje znajomym, czego słuchasz. Domyślnie wyłączone.', 'Discord status', 'Shows your friends what you are listening to. Off by default.'],
     ['Poświata Ambient', 'Kolory filmu lub strony delikatnie podświetlają ramkę przeglądarki.', 'Ambient glow', 'The colours of a video or page softly light the browser’s frame.'],
+    ['W rytm muzyki', 'Poświata ramki i światło za zegarem nowej karty błyskają przy uderzeniach basu. Domyślnie wyłączone.', 'In time with the music', 'The glow of the frame and the light behind the new tab clock flash on bass hits. Off by default.'],
   ] },
   { id: 'look', pl: 'Wygląd', en: 'Appearance', items: [
     ['12 gotowych motywów', 'Od Karmazynu przez AMOLED po Papier, a do tego „jak w systemie”.', '12 ready-made themes', 'From Crimson through AMOLED to Paper, plus “same as the system”.'],
@@ -175,6 +182,7 @@ const GROUPS = [
     ['Kopia automatyczna', 'Codziennie albo co tydzień do wybranego folderu.', 'Automatic backup', 'Daily or weekly to a folder you choose.'],
     ['Własne skróty klawiszowe', 'Własne klawisze dla 40 akcji albo wyłączenie skrótu, którego nie używasz.', 'Your own keyboard shortcuts', 'Your own keys for 40 actions, or switch off a shortcut you do not use.'],
     ['Oszczędzanie baterii', 'Przy słabej baterii zatrzymuje ozdobne animacje i szybciej usypia karty.', 'Battery saver', 'On low battery it stops decorative animations and puts tabs to sleep sooner.'],
+    ['Tryb gracza', 'Na czas grania: limit prędkości sieci dla kart, wstrzymane pobieranie, niższy priorytet procesora i usypianie kart powyżej progu pamięci.', 'Gamer mode', 'While you play: a network speed limit for tabs, downloads on hold, a lower processor priority and tabs put to sleep above a memory threshold.'],
     ['Domyślna przeglądarka', 'Linki z innych programów otwierają się w WAVEWEB.', 'Default browser', 'Links from other programs open in WAVEWEB.'],
     ['Dwa języki', 'Interfejs po polsku i po angielsku.', 'Two languages', 'The interface in Polish and in English.'],
     ['Przewodnik na start', 'Pierwsze uruchomienie pomaga wybrać wygląd i przenieść swoje rzeczy.', 'A guide to start with', 'The first launch helps you pick a look and bring your things over.'],

@@ -1,6 +1,6 @@
 # WAVEWEB Privacy Policy
 
-Last updated: 21 December 2026 · [Wersja polska](./PRIVACY.md)
+Last updated: 25 December 2026 · [Wersja polska](./PRIVACY.md)
 
 WAVEWEB is a web browser for Windows, published by AstroWorld ("we"). This document
 describes what data the browser stores, which services it connects to and what it
@@ -52,6 +52,21 @@ anywhere.
 - **Song listen count**: the title, artist and number of listens of music played in
   ordinary tabs (never private ones). It can be switched off in the settings, and
   clearing the browsing history clears it.
+- **Summary of the year (“The year in WAVEWEB”)**: yearly totals, that is the time
+  spent on each site and, for each day, the total time, the number of pages opened
+  and the hours they were opened at (never from private tabs), plus the number of
+  song listens in the year and the number of ads stopped. Clearing the browsing
+  history clears these totals (except the number of ads stopped). The summary card
+  becomes a picture file only when you save it yourself.
+- **Phone remote**: the random code of the remote's address and the chosen network.
+  The remote works only when you turn it on, and answers only devices on your local
+  network that know the address with the code. They see the title, artist and state
+  of what is playing (never from private tabs) and, with the lyrics panel open, the
+  current lines of the lyrics. Nothing goes through the internet.
+- **Sound and mode settings**: the equalizer, “In time with the music”, streamer mode
+  and gamer mode. The sound spectrum and the movement in time with the music come
+  from measuring the sound of the playing tab inside the browser; the sound is not
+  recorded or saved.
 
 Private tabs save no history, and their cookies and site data are gone when they
 are closed.

@@ -99,9 +99,17 @@ const wwOccasions = (function () {
   // The user's own days come first: a birthday on Christmas Eve is a birthday
   const all = () => own.concat(mine());
   const dayOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  function find(now) {
+  // Every occasion of the day, own ones first: the first leads (greeting, badge,
+  // effect), the rest are named in the line under the greeting
+  function findAll(now) {
     const day = dayOf(now).getTime();
-    return all().find(o => { const [a, b] = span(o, now.getFullYear()); return day >= a.getTime() && day <= b.getTime(); }) || null;
+    return all().filter(o => { const [a, b] = span(o, now.getFullYear()); return day >= a.getTime() && day <= b.getTime(); });
+  }
+  const find = now => findAll(now)[0] || null;
+  // "A, B and C" in the language of the interface
+  function names(list) {
+    const words = list.slice(0, 3).map(nameOf);
+    try { return new Intl.ListFormat(typeof LANG === 'string' ? LANG : 'pl', { style: 'long', type: 'conjunction' }).format(words); } catch (_) { return words.join(', '); }
   }
   // The next one that has not started yet
   function next(now) {
@@ -174,6 +182,7 @@ const wwOccasions = (function () {
   // ---------- the day ----------
   let today = null;       // the occasion the calendar gives for the current date
   let dayKey = '';
+  let todayRest = [];     // the day's other occasions, named under the greeting
   let shown = null;       // an occasion picked in settings to look at; not saved
   let welcome = '';       // "id:year" still waiting for its one greeting burst
   let sky, fx, badge, garnish;
@@ -523,7 +532,9 @@ const wwOccasions = (function () {
     const key = now.getFullYear() + '-' + now.getMonth() + '-' + now.getDate() + ':' + lang();
     if (key === dayKey) return;
     dayKey = key;
-    today = find(now);
+    const list = findAll(now);
+    today = list[0] || null;
+    todayRest = list.slice(1);
     const tag = today ? today.id + ':' + now.getFullYear() : '';
     welcome = tag && localStorage.getItem(SEEN) !== tag ? tag : '';
     paint();
@@ -545,7 +556,9 @@ const wwOccasions = (function () {
         celebrate(skyL);
       }
     }
-    const out = { id: o.id, text: wishOf(o), sub: o.sub ? tr('s_' + o.id, o.sub) : '', icon: svg(ICON[o.icon]), g1: o.g[0], g2: o.g[1], live: '' };
+    const out = { id: o.id, text: wishOf(o), sub: o.sub ? tr('s_' + o.id, o.sub) : '', icon: svg(ICON[o.icon]), g1: o.g[0], g2: o.g[1], live: '', also: '' };
+    // the day's other occasions (not while one is only being looked at from settings)
+    if (o === today && !shown && todayRest.length) out.also = tr('also', 'Dziś także: {names}', { names: names(todayRest) });
     if (o.countdown && o === today) {
       const left = Math.max(0, Math.floor((new Date(now.getFullYear() + 1, 0, 1) - now) / 1000));
       const two = n => String(n).padStart(2, '0');
@@ -554,24 +567,28 @@ const wwOccasions = (function () {
     return out;
   }
 
-  // A line for an ordinary day: an own occasion that is a few days away and asked
-  // for a countdown ("In 3 days: ..."). Empty when there is none.
+  // The countdown line: the nearest own occasion that is a few days away and asked
+  // for one ("In 3 days: ..."); several on that same day are named together.
+  // Empty when there is none.
   function soon(now) {
     if (!state.on || shown) return '';
     const day = dayOf(now).getTime();
-    let best = null;
+    let best = 0;
+    let who = [];
     for (const o of own) {
       if (!o.soon) continue;
       for (const y of [now.getFullYear(), now.getFullYear() + 1]) {
         const start = span(o, y)[0].getTime();
         const days = Math.round((start - day) / 86400000);
-        if (days >= 1 && days <= o.soon && (!best || days < best.days)) best = { o, days };
+        if (days < 1 || days > o.soon) continue;
+        if (!best || days < best) { best = days; who = [o]; }
+        else if (days === best && !who.includes(o)) who.push(o);
       }
     }
     if (!best) return '';
-    return best.days === 1
-      ? tr('soon1', 'Jutro: {name}', { name: best.o.name })
-      : tr('soonN', 'Za {n} dni: {name}', { n: best.days, name: best.o.name });
+    return best === 1
+      ? tr('soon1', 'Jutro: {name}', { name: names(who) })
+      : tr('soonN', 'Za {n} dni: {name}', { n: best, name: names(who) });
   }
 
   // ---------- settings ----------

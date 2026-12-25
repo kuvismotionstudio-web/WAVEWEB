@@ -29,7 +29,8 @@
     const want = wanted();
     if (!want) paused = false;
     const on = want && !paused;
-    const still = on || wwLook.calm();
+    // gamer mode (gamer.js) rests the decoration as well
+    const still = on || wwLook.calm() || !!window.wwGamerCalm;
     if (still !== calm) {
       calm = still;
       window.wwPowerSave = still;

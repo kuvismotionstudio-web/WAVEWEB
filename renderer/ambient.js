@@ -46,7 +46,10 @@
   function place() {
     const r = area.getBoundingClientRect();
     top.style.cssText = `left:0;top:0;width:${innerWidth}px;height:${Math.max(0, r.top)}px`;
-    side.style.cssText = `left:0;top:${r.top}px;width:${Math.max(0, r.left)}px;height:${r.height}px`;
+    // with no tab strip at the side the band has no width; left in the page it
+    // would still cross-fade, and a layer without a size is animated frame by
+    // frame by the interface instead of the graphics card
+    side.style.cssText = r.left >= 2 ? `left:0;top:${r.top}px;width:${r.left}px;height:${r.height}px` : 'display:none';
   }
   new ResizeObserver(place).observe(area);
   addEventListener('resize', place);

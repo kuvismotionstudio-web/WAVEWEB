@@ -96,7 +96,8 @@
   }
 
   window.formOnMessage = (tab, wv, e) => {
-    if (e.channel === 'form-field') offer(tab, wv, e.args[0] || {});
+    // streamer mode: saved personal data is not offered while the screen is shared
+    if (e.channel === 'form-field') { if (window.wwStreamOn) hide(); else offer(tab, wv, e.args[0] || {}); }
     else if (e.channel === 'form-field-clear') hide();
     else if (e.channel === 'form-key') { if (chipPick && chipTab === tab.id) chipPick(e.args[0]); }
     else if (e.channel === 'form-seen') remember(tab, e.args[0]);

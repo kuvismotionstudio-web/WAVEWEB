@@ -75,6 +75,8 @@ const wwUsage = (function () {
     const list = days[key] || (days[key] = {});
     list[host] = Math.min(86400, (list[host] || 0) + sec);
     dirty = true;
+    // the yearly totals (year.js) grow with the same seconds
+    if (typeof wwYear !== 'undefined') wwYear._time(host, sec, key);
   }
   const total = day => Object.values(days[day] || {}).reduce((a, b) => a + b, 0);
 
@@ -408,11 +410,15 @@ const wwUsage = (function () {
 
   // Forgets what was counted: everything, or the last `daysBack` days
   function clear(daysBack) {
+    // the yearly totals (year.js) lose the same days
     if (daysBack) {
       const from = dayKey(dayAgo(daysBack - 1));
-      Object.keys(days).forEach(day => { if (day >= from) delete days[day]; });
+      const gone = {};
+      Object.keys(days).forEach(day => { if (day >= from) { gone[day] = days[day]; delete days[day]; } });
+      if (typeof wwYear !== 'undefined') wwYear._forget(from, gone);
     } else {
       days = {};
+      if (typeof wwYear !== 'undefined') wwYear._forget();
     }
     localStorage.removeItem(MORE);
     dirty = true;

@@ -10,7 +10,8 @@
 // the media elements of that frame.
 const HELPER = `(() => {
   if (window.__wwMedia) return;
-  const S = { rate: 1, rateSet: false, vol: 1, a: null, b: null, el: null, ctx: null, gains: new Map(), vol0: new WeakMap() };
+  const S = { rate: 1, rateSet: false, vol: 1, eq: null, a: null, b: null, el: null, ctx: null, chains: new Map(), vol0: new WeakMap() };
+  const BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
   const all = () => [...document.querySelectorAll('video,audio')].filter(m => m.currentSrc || m.srcObject || m.readyState > 0);
   const area = m => (m.tagName === 'VIDEO' ? Math.max(1, m.clientWidth * m.clientHeight) : 1);
   const score = m => (m.paused || m.ended ? 0 : 1e9) + area(m);
@@ -23,20 +24,39 @@ const HELPER = `(() => {
     if (!src || src.startsWith('blob:') || src.startsWith('data:')) return true;
     try { return new URL(src, location.href).origin === location.origin || !!m.crossOrigin; } catch (_) { return false; }
   }
+  const eqOn = () => !!S.eq && S.eq.some(v => v !== 0);
+  // element -> equalizer (ten bands) -> volume -> speakers
+  function chainOf(m) {
+    let ch = S.chains.get(m);
+    if (ch || (S.vol === 1 && !eqOn())) return ch || null;
+    try {
+      if (!S.ctx) S.ctx = new AudioContext();
+      const filters = BANDS.map((hz, i) => {
+        const f = S.ctx.createBiquadFilter();
+        f.type = i === 0 ? 'lowshelf' : i === BANDS.length - 1 ? 'highshelf' : 'peaking';
+        f.frequency.value = hz;
+        f.Q.value = 1.4;
+        f.gain.value = 0;
+        return f;
+      });
+      const gain = S.ctx.createGain();
+      let node = S.ctx.createMediaElementSource(m);
+      for (const f of filters) { node.connect(f); node = f; }
+      node.connect(gain).connect(S.ctx.destination);
+      ch = { filters, gain };
+      S.chains.set(m, ch);
+    } catch (_) { return null; }
+    return ch;
+  }
   function applyVol(m) {
     if (boostable(m)) {
-      let gain = S.gains.get(m);
-      if (!gain) {
-        if (S.vol === 1) return;
-        try {
-          if (!S.ctx) S.ctx = new AudioContext();
-          gain = S.ctx.createGain();
-          S.ctx.createMediaElementSource(m).connect(gain).connect(S.ctx.destination);
-          S.gains.set(m, gain);
-        } catch (_) { return; }
-      }
+      const ch = chainOf(m);
+      if (!ch) return;
       if (S.ctx.state !== 'running') S.ctx.resume().catch(() => {});
-      gain.gain.value = S.vol;
+      let top = 0;
+      ch.filters.forEach((f, i) => { const db = S.eq ? S.eq[i] || 0 : 0; if (f.gain.value !== db) f.gain.value = db; if (db > top) top = db; });
+      // bands turned up make the whole louder; the volume gives half of that back so it does not crackle
+      ch.gain.gain.value = S.vol * Math.pow(10, -top / 40);
       return;
     }
     // not routed: only quieter is possible, by the element's own volume
@@ -50,7 +70,7 @@ const HELPER = `(() => {
   // a new film in the same player starts at the site's own speed and volume
   ['loadedmetadata', 'play'].forEach(type => document.addEventListener(type, e => {
     const m = e.target;
-    if (m && (m.tagName === 'VIDEO' || m.tagName === 'AUDIO')) { applyRate(m); if (S.vol !== 1) applyVol(m); }
+    if (m && (m.tagName === 'VIDEO' || m.tagName === 'AUDIO')) { applyRate(m); if (S.vol !== 1 || eqOn()) applyVol(m); }
   }, true));
   document.addEventListener('timeupdate', e => {
     if (e.target === S.el && S.a !== null && S.b !== null && S.el.currentTime >= S.b) { try { S.el.currentTime = S.a; } catch (_) {} }
@@ -60,17 +80,29 @@ const HELPER = `(() => {
     state() {
       const m = main();
       if (S.el && !S.el.isConnected) { S.el = null; S.a = S.b = null; }
-      if (!m) return { has: false, rate: S.rate, vol: S.vol };
+      if (!m) return { has: false, rate: S.rate, vol: S.vol, eq: S.eq };
       return {
         has: true, video: m.tagName === 'VIDEO' && m.videoWidth > 0, playing: !m.paused && !m.ended, area: area(m),
         t: num(m.currentTime), d: num(m.duration), rate: num(m.playbackRate) || 1, vol: S.vol,
-        boost: all().some(boostable), a: S.a, b: S.b, w: num(m.videoWidth), h: num(m.videoHeight),
+        boost: all().some(boostable), eq: S.eq, a: S.a, b: S.b, w: num(m.videoWidth), h: num(m.videoHeight),
       };
     },
     set(o) {
       if (o && typeof o.rate === 'number') { S.rate = Math.min(4, Math.max(0.25, o.rate)); S.rateSet = true; }
       if (o && typeof o.vol === 'number') S.vol = Math.min(4, Math.max(0, o.vol));
+      if (o && 'eq' in o) S.eq = Array.isArray(o.eq) && o.eq.length === BANDS.length ? o.eq.map(v => Math.min(12, Math.max(-12, Number(v) || 0))) : null;
       applyAll();
+      return this.state();
+    },
+    // play, pause, jump: asked for by the remote control on a phone
+    act(o) {
+      const m = main();
+      if (!m || !o) return this.state();
+      try {
+        if (o.do === 'toggle') { if (m.paused) { const p = m.play(); if (p) p.catch(() => {}); } else m.pause(); }
+        else if (o.do === 'seek' && typeof o.by === 'number') m.currentTime = Math.max(0, Math.min(isFinite(m.duration) ? m.duration : 1e7, m.currentTime + o.by));
+        else if (o.do === 'to' && typeof o.t === 'number' && isFinite(m.duration)) m.currentTime = Math.max(0, Math.min(m.duration, o.t));
+      } catch (_) {}
       return this.state();
     },
     a() { const m = main(); if (!m) return this.state(); S.el = m; S.a = m.currentTime; if (S.b !== null && S.b <= S.a + 0.2) S.b = null; return this.state(); },
@@ -104,12 +136,13 @@ const HELPER = `(() => {
 
 const OPS = { state: 'state()', a: 'a()', b: 'b()', clear: 'clear()', frame: 'frame()' };
 const num = (v, lo, hi, fallback) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback);
+const cleanEq = v => (Array.isArray(v) && v.length === 10 ? v.map(x => num(x, -12, 12, 0)) : null);
 const timeOrNull = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 
 // What a frame said about itself, reduced to plain checked values
 function cleanState(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const out = { has: raw.has === true, rate: num(raw.rate, 0.25, 4, 1), vol: num(raw.vol, 0, 4, 1) };
+  const out = { has: raw.has === true, rate: num(raw.rate, 0.25, 4, 1), vol: num(raw.vol, 0, 4, 1), eq: cleanEq(raw.eq) };
   if (!out.has) return out;
   return Object.assign(out, {
     video: raw.video === true, playing: raw.playing === true, area: num(raw.area, 0, 1e9, 0),
@@ -156,11 +189,23 @@ function setup({ ipcMain, webContents, getMainWindow }) {
       const want = {};
       if (typeof req.rate === 'number' && Number.isFinite(req.rate)) want.rate = Math.min(4, Math.max(0.25, req.rate));
       if (typeof req.vol === 'number' && Number.isFinite(req.vol)) want.vol = Math.min(4, Math.max(0, req.vol));
+      if ('eq' in req) want.eq = cleanEq(req.eq);
       if (!Object.keys(want).length) return null;
       // speed and volume go to every frame: the page and the players inside it
       const states = (await Promise.all(frames.map(f => run(f, 'set(' + JSON.stringify(want) + ')', true)))).map(cleanState);
       const best = states.map((s, i) => [s, frames[i]]).sort((x, y) => rank(y[0]) - rank(x[0]))[0];
       return best && best[0] ? Object.assign(best[0], { inFrame: best[1] !== top }) : null;
+    }
+    if (req.op === 'act') {
+      const want = req.do === 'toggle' ? { do: 'toggle' }
+        : req.do === 'seek' && typeof req.by === 'number' && Number.isFinite(req.by) ? { do: 'seek', by: Math.min(600, Math.max(-600, req.by)) }
+        : req.do === 'to' && typeof req.t === 'number' && Number.isFinite(req.t) && req.t >= 0 ? { do: 'to', t: req.t } : null;
+      if (!want) return null;
+      const states = (await Promise.all(frames.map(f => run(f, 'state()')))).map(cleanState);
+      const best = states.map((s, i) => [s, frames[i]]).sort((x, y) => rank(y[0]) - rank(x[0]))[0];
+      if (!best || !best[0] || !best[0].has) return null;
+      const state = cleanState(await run(best[1], 'act(' + JSON.stringify(want) + ')', true));
+      return state ? Object.assign(state, { inFrame: best[1] !== top }) : null;
     }
     if (!OPS[req.op]) return null;
     const states = (await Promise.all(frames.map(f => run(f, 'state()')))).map(cleanState);

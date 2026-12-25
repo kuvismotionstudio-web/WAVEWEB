@@ -1144,6 +1144,16 @@
   }
   // browser.js calls this from openPanel('lyrics')
   window.wwLyricsOpened = start;
+  // the line being sung and its neighbours, for the remote control on a phone
+  // (renderer/remote.js); only for the page whose words are shown here
+  window.wwLyricsNow = wv => {
+    if (S.mode !== 'synced' || !S.lines.length || !S.src || (wv && S.src.wv !== wv)) return null;
+    const at = songTime() - S.offset;
+    let idx = -1;
+    for (let i = 0; i < S.lines.length; i++) { if (S.lines[i].t <= at + 0.05) idx = i; else break; }
+    const words = i => (S.lines[i] && S.lines[i].text) || '';
+    return { prev: idx > 0 ? words(idx - 1) : '', cur: idx >= 0 ? words(idx) : '', next: words(idx + 1) };
+  };
 
   /* ---------- Full screen ---------- */
   // The panel covers the whole window (the look is in lyrics.css, "ly-full") and the

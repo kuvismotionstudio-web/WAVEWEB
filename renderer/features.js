@@ -31,6 +31,7 @@ function mediaTrack(key, wv, info) {
     src.dismissed = false;
     src.startedAt = Date.now();
     mediaRefresh();
+    window.dispatchEvent(new CustomEvent('ww-media-start', { detail: src }));   // the equalizer follows (mediactl.js)
   });
   wv.addEventListener('media-paused', () => {
     src.playing = false;

@@ -1,6 +1,6 @@
 # Polityka prywatności WAVEWEB
 
-Ostatnia aktualizacja: 21 grudnia 2026 · [English version](./PRIVACY.en.md)
+Ostatnia aktualizacja: 25 grudnia 2026 · [English version](./PRIVACY.en.md)
 
 WAVEWEB to przeglądarka internetowa dla systemu Windows, wydawana przez AstroWorld
 („my"). Ten dokument opisuje, jakie dane przeglądarka zapisuje, z jakimi usługami
@@ -54,6 +54,20 @@ nigdzie wysyłane.
 - **Licznik odsłuchań utworów**: tytuł, wykonawca i liczba odsłuchań muzyki granej w
   zwykłych kartach (nigdy w prywatnych). Można go wyłączyć w ustawieniach, a
   wyczyszczenie historii przeglądania kasuje go.
+- **Podsumowanie roku („Rok w WAVEWEB”)**: roczne sumy, czyli czas przy poszczególnych
+  witrynach oraz dla każdego dnia łączny czas, liczba otwartych stron i godziny, o
+  których je otwierano (nigdy z kart prywatnych), a do tego liczba odsłuchań utworów
+  w danym roku i liczba zatrzymanych reklam. Wyczyszczenie historii przeglądania
+  kasuje te sumy (poza liczbą zatrzymanych reklam). Karta podsumowania staje się
+  plikiem obrazu tylko wtedy, gdy sam ją zapiszesz.
+- **Pilot z telefonu**: losowy kod adresu pilota i wybrana sieć. Pilot działa tylko
+  wtedy, gdy go włączysz, i odpowiada wyłącznie urządzeniom z Twojej sieci lokalnej,
+  które znają adres z kodem. Widzą one tytuł, wykonawcę i stan tego, co gra (nigdy z
+  kart prywatnych), a przy otwartym panelu tekstu także bieżące linijki tekstu. Nic
+  nie przechodzi przez internet.
+- **Ustawienia dźwięku i trybów**: korektor, „W rytm muzyki”, tryb streamera i tryb
+  gracza. Widmo dźwięku i ruch w rytm muzyki powstają z pomiaru dźwięku grającej
+  karty wewnątrz przeglądarki; dźwięk nie jest nagrywany ani zapisywany.
 
 Karty prywatne nie zapisują historii, a ich pliki cookie i dane witryn znikają po
 zamknięciu.
